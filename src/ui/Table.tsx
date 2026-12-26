@@ -148,7 +148,7 @@ function Laid({ g, size, view, theme, hand, faceUp, canAct, gameKey, opponents, 
 
   const market = view?.marketCount ?? DECK.length
   const stuck = canAct && !!view && !hand.some((id) => fits(view, id))
-  const pick = view?.pick && !view.result ? view.pick : null
+  const pick = view?.pick ?? 0
 
   return (
     <>
@@ -168,7 +168,7 @@ function Laid({ g, size, view, theme, hand, faceUp, canAct, gameKey, opponents, 
         onClick={onDraw}
         disabled={!canAct}
         data-silent
-        aria-label={pick && canAct ? `Pick ${pick.count} from the market` : `Go to market. ${market} cards left`}
+        aria-label={pick && canAct ? `Pick ${pick} from the market` : `Go to market. ${market} cards left`}
       >
         {Array.from({ length: Math.min(4, Math.ceil(market / 10)) }, (_, i) => (
           <img key={i} src={getCardBack(theme)} alt="" style={{ transform: `translate(${-i * 1.6}px, ${-i * 2.2}px)` }} />
@@ -180,8 +180,8 @@ function Laid({ g, size, view, theme, hand, faceUp, canAct, gameKey, opponents, 
       <div className="need-row" style={{ left: g.hoop.inner.x, width: g.hoop.inner.w, top: g.plaqueY }}>
         <AnimatePresence mode="wait" initial={false}>
           {pick ? (
-            <Need key={`p${pick.count}`} reduce={reduce} hot>
-              Pick {pick.count} <small>or play a {pick.n}</small>
+            <Need key={`p${pick}`} reduce={reduce} hot>
+              Pick {pick} <small>or play a 2</small>
             </Need>
           ) : view?.called && !view.result ? (
             <Need key={view.called + view.pile.length} reduce={reduce}>

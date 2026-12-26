@@ -3,7 +3,7 @@
 //   medium  sensible rules of thumb
 //   hard    imagines many possible deals of the unseen cards, plays each one out, picks the best move
 import {
-  DECK, GENERAL_MARKET, HOLD_ON, PICK_THREE, PICK_TWO, SHAPES, SUSPENSION, apply, nextSeat, playable, points, shuffle,
+  DECK, GENERAL_MARKET, HOLD_ON, PICK_TWO, SHAPES, SUSPENSION, apply, isCloser, nextSeat, playable, points, shuffle,
   type Action, type GameState, type Rand, type Shape, type View,
 } from '../../shared/game'
 
@@ -40,10 +40,12 @@ export function policy(v: Pick<View, 'pile' | 'called' | 'pick'>, hand: number[]
       // leave ourselves something to follow with
       for (const o of hand) if (o !== id && (DECK[o].shape === c.shape || DECK[o].n === c.n)) s += 0.6
       const danger = nextCount <= 2 ? 5 : nextCount === 3 ? 2 : 0.5
-      if (c.n === PICK_TWO || c.n === PICK_THREE) s += danger
+      if (c.n === PICK_TWO) s += danger
       else if (c.n === SUSPENSION || c.n === GENERAL_MARKET) s += danger * 0.8 + 1
       else if (c.n === HOLD_ON) s += hand.some((o) => o !== id && (DECK[o].shape === c.shape || DECK[o].n === HOLD_ON)) ? 2.5 : -1.5
     }
+    // the last card has to be a plain one, so don't get stuck with a special
+    if (hand.length <= 3 && !hand.some((o) => o !== id && isCloser(o))) s -= hand.length > 1 ? 4 : 0
     if (s > top) [best, top] = [id, s]
   }
   return toAction(best, hand, rand)

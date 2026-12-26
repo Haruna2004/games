@@ -2,7 +2,7 @@
 // Every mode ends up as a View (what one seat may know), so the table never cares which it is.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { DECK, MAX_SEATS, SHAPES, apply, fits, isLegal, newGame, nextSeat, viewFor, type Action, type GameState, type Seat, type Shape, type View } from '../shared/game'
+import { DECK, MAX_SEATS, apply, fits, isLegal, newGame, nextSeat, viewFor, type Action, type GameState, type Seat, type Shape, type View } from '../shared/game'
 import { REACTIONS, TURN_MS, normalizeCode, randomCode } from '../shared/protocol'
 import { haptic, playSound, unlockAudio } from './audio/sound'
 import { askBot, type Level } from './bot/client'
@@ -104,7 +104,7 @@ function callouts(v: View): [Seat, string][] {
       const n = DECK[e.card].n
       const special =
         e.shape ? `I need ${SHAPE_NAME[e.shape].toLowerCase()}!`
-        : v.pick ? `Pick ${v.pick.count}!`
+        : v.pick ? `Pick ${v.pick}!`
         : n === 1 ? 'Hold on!'
         : n === 8 ? 'Suspension!'
         : n === 14 ? 'General market!'
@@ -112,6 +112,7 @@ function callouts(v: View): [Seat, string][] {
       const text = v.result ? 'Check up!' : v.counts[e.seat] === 1 ? 'Last card!' : special
       if (text) out.push([e.seat, text])
     } else if (e.k === 'draw' && e.why === 'penalty') out.push([e.seat, `Picked ${e.n}`])
+    else if (e.k === 'draw' && e.why === 'closer') out.push([e.seat, 'Needs a closer!'])
     else if (e.k === 'draw' && e.why === 'timeout') out.push([e.seat, 'Too slow!'])
   }
   return out
@@ -165,7 +166,7 @@ export default function App() {
       hand: v.hand.filter((c) => c !== pending.card),
       pile: [...v.pile, pending.card],
       called: pending.shape ?? null,
-      pick: null,
+      pick: 0,
       turn: -1,
       events: [{ k: 'play', seat: v.seat!, card: pending.card }],
     }
@@ -467,8 +468,7 @@ export default function App() {
   }
   const tapCard = (card: number) => {
     if (!view || !canAct || !fits(view, card)) return
-    // nothing left to follow with means no need to ask for a shape
-    if (DECK[card].shape === 'whot') return view.hand.length === 1 ? act({ t: 'play', card, shape: SHAPES[0] }) : setSheet({ id: 'shape', card })
+    if (DECK[card].shape === 'whot') return setSheet({ id: 'shape', card })
     act({ t: 'play', card })
   }
   // the turn can run out while the shape sheet is open

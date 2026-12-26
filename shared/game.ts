@@ -32,15 +32,18 @@ export const DECK: readonly Card[] = [
 /** Cards with a job. */
 export const HOLD_ON = 1
 export const PICK_TWO = 2
-export const PICK_THREE = 5
 export const SUSPENSION = 8
 export const GENERAL_MARKET = 14
-const SPECIAL = new Set([HOLD_ON, PICK_TWO, PICK_THREE, SUSPENSION, GENERAL_MARKET, WHOT])
+const SPECIAL = new Set([HOLD_ON, PICK_TWO, SUSPENSION, GENERAL_MARKET, WHOT])
+/** You can only finish on a plain card. */
+export const isCloser = (id: number) => !SPECIAL.has(DECK[id].n)
+
+type DrawWhy = 'choice' | 'penalty' | 'market' | 'timeout' | 'closer' // closer = last card wasn't a plain one
 
 export type Event =
   | { k: 'deal' }
   | { k: 'play'; seat: Seat; card: number; shape?: Shape }
-  | { k: 'draw'; seat: Seat; n: number; why: 'choice' | 'penalty' | 'market' | 'timeout' }
+  | { k: 'draw'; seat: Seat; n: number; why: DrawWhy }
   | { k: 'skip'; seat: Seat }
   | { k: 'out'; seat: Seat }
 
@@ -59,7 +62,7 @@ interface Common {
   turn: Seat
   starter: Seat
   called: Shape | null // the shape asked for by the Whot card on top
-  pick: { n: typeof PICK_TWO | typeof PICK_THREE; count: number } | null // a penalty waiting for `turn`
+  pick: number // cards `turn` must pick, unless they pass it on with a 2
   ply: number
   events: Event[] // what the last action did, in order
   result: Result | null
@@ -97,12 +100,12 @@ export function newGame(active: boolean[], starter: Seat, rand: Rand = secure): 
   const seats = Array.from({ length: MAX_SEATS }, (_, i) => !!active[i])
   const hands = seats.map((on) => (on ? market.splice(-HAND_SIZE) : []))
   // the first card up is always a plain one, so nobody starts with a penalty
-  const at = market.findLastIndex((id) => !SPECIAL.has(DECK[id].n))
+  const at = market.findLastIndex((id) => isCloser(id))
   const pile = market.splice(at, 1)
   return {
     active: seats, hands, market, pile,
     turn: seats[starter] ? starter : nextSeat(seats, starter),
-    starter, called: null, pick: null, ply: 0, events: [{ k: 'deal' }], result: null,
+    starter, called: null, pick: 0, ply: 0, events: [{ k: 'deal' }], result: null,
   }
 }
 
@@ -116,7 +119,7 @@ type Table = Pick<Common, 'pile' | 'called' | 'pick'>
 /** Does this card go on the pile right now? */
 export function fits(t: Table, id: number): boolean {
   const c = DECK[id]
-  if (t.pick) return c.n === t.pick.n // only the same number passes a penalty on
+  if (t.pick) return c.n === PICK_TWO // only another 2 passes it on
   if (c.shape === 'whot') return true
   if (t.called) return c.shape === t.called
   const top = DECK[t.pile[t.pile.length - 1]]
@@ -143,8 +146,8 @@ export function apply(s: GameState, a: Action, why: 'choice' | 'timeout' = 'choi
   const g: GameState = { ...s, hands: s.hands.slice(), market: s.market.slice(), ply: s.ply + 1, events: [] }
 
   if (a.t === 'draw') {
-    draw(g, me, s.pick?.count ?? 1, s.pick ? 'penalty' : why)
-    g.pick = null
+    draw(g, me, s.pick || 1, s.pick ? 'penalty' : why)
+    g.pick = 0
     g.turn = nextSeat(g.active, me)
     return countIfDry(g)
   }
@@ -154,7 +157,8 @@ export function apply(s: GameState, a: Action, why: 'choice' | 'timeout' = 'choi
   g.pile = [...g.pile, a.card]
   g.called = card.shape === 'whot' ? a.shape! : null
   g.events.push(card.shape === 'whot' ? { k: 'play', seat: me, card: a.card, shape: a.shape } : { k: 'play', seat: me, card: a.card })
-  if (!g.hands[me].length) return finish(g, me, 'empty')
+  const last = !g.hands[me].length
+  if (last && isCloser(a.card)) return finish(g, me, 'empty')
 
   const next = nextSeat(g.active, me)
   g.turn = next
@@ -163,8 +167,7 @@ export function apply(s: GameState, a: Action, why: 'choice' | 'timeout' = 'choi
       g.turn = me
       break
     case PICK_TWO:
-    case PICK_THREE:
-      g.pick = { n: card.n, count: (g.pick?.count ?? 0) + (card.n === PICK_TWO ? 2 : 3) }
+      g.pick += 2
       break
     case SUSPENSION:
       g.events.push({ k: 'skip', seat: next })
@@ -173,9 +176,15 @@ export function apply(s: GameState, a: Action, why: 'choice' | 'timeout' = 'choi
     case GENERAL_MARKET:
       for (let p = next; p !== me; p = nextSeat(g.active, p)) draw(g, p, 1, 'market')
       g.turn = me
-      return countIfDry(g)
+      break
   }
-  return g
+  // the special card still does its job, but its player needs a closer: off to market.
+  // Nothing in hand to hold on with, so a 1 or 14 passes the turn as well.
+  if (last) {
+    draw(g, me, 1, 'closer')
+    if (card.n === HOLD_ON || card.n === GENERAL_MARKET) g.turn = next
+  }
+  return countIfDry(g)
 }
 
 /** A player leaves mid-game. Their cards go under the market; the last one in wins. */
@@ -191,13 +200,13 @@ export function dropOut(s: GameState, seat: Seat, rand: Rand = secure): GameStat
   }
   if (s.turn === seat) {
     g.turn = nextSeat(active, seat)
-    g.pick = null // the penalty was theirs, not the next player's
+    g.pick = 0 // the penalty was theirs, not the next player's
   }
   if (active.filter(Boolean).length === 1) return finish(g, active.indexOf(true), 'forfeit')
   return g
 }
 
-function draw(g: GameState, seat: Seat, want: number, why: 'choice' | 'penalty' | 'market' | 'timeout') {
+function draw(g: GameState, seat: Seat, want: number, why: DrawWhy) {
   const n = Math.min(want, g.market.length)
   if (!n) return
   g.hands[seat] = [...g.hands[seat], ...g.market.splice(-n).reverse()]
@@ -215,7 +224,7 @@ function countIfDry(g: GameState): GameState {
 
 function finish(g: GameState, winner: Seat | null, reason: EndReason): GameState {
   g.result = { winner, reason, totals: g.hands.map(handPoints) }
-  g.pick = null
+  g.pick = 0
   return g
 }
 

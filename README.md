@@ -2,7 +2,7 @@
 
 # Whot
 
-**The classic card game, embroidered.** (Working title.)
+**The classic card game, embroidered.**
 
 A cozy Naija-style Whot table on linen, inside a wooden hoop.
 Play the computer, pass the phone round, invite friends with a link, or find a stranger online.
@@ -10,6 +10,8 @@ Play the computer, pass the phone round, invite friends with a link, or find a s
 <img src="public/og-image.png" alt="Embroidered Whot cards fanned over a wooden hoop" width="100%" />
 
 </div>
+
+### [▶ Play at whot.harunafaruk.com](https://whot.harunafaruk.com)
 
 ## Ways to play
 
@@ -25,12 +27,11 @@ Play the computer, pass the phone round, invite friends with a link, or find a s
 |---|---|---|
 | 1 | Hold on | Play again |
 | 2 | Pick two | Next player picks 2, or passes it on with another 2 (it adds up) |
-| 5 | Pick three | Next player picks 3, or passes it on with another 5 |
 | 8 | Suspension | Next player misses a turn |
 | 14 | General market | Everyone else picks 1, you play again |
 | 20 | Whot | Goes on anything except a pick, and you call the next shape |
 
-You can finish on any card. If the market runs out, lowest count wins and stars count double.
+You need a closer: nobody can finish on 1, 2, 8, 14 or 20. Play one of those last and it still does its job, then you go to market. If the market runs out, lowest count wins and stars count double.
 All of it lives in [`shared/game.ts`](shared/game.ts).
 
 ## How it's built
@@ -38,7 +39,7 @@ All of it lives in [`shared/game.ts`](shared/game.ts).
 Same bones as [Stitch Four](https://github.com/haruna2004/stitchfour): Vite, React, Motion, canvas sprites, a PWA, and PartyServer on Cloudflare Durable Objects.
 
 - **Hidden cards stay hidden.** The server holds the deck and sends each player a `View` with only their own hand.
-- **Slow or gone.** 45 seconds a turn, then the server goes to market for you. Miss two in a row, or drop off for 60 seconds, and you're out of that game.
+- **Slow or gone.** 45 seconds a turn, then the server goes to market for you. Miss three in a row, or drop off for 60 seconds, and you're out of that game.
 - **Hard bot.** It imagines many possible deals of the unseen cards, plays each out, and picks the move that wins most.
 
 ```
@@ -58,7 +59,7 @@ bun install
 bun run dev      # app + local rooms at http://localhost:5173
 bun run test
 bun run build
-bun run deploy   # your Cloudflare account; set `routes` in wrangler.jsonc for a domain
+bun run deploy   # your Cloudflare account; change `routes` in wrangler.jsonc first
 ```
 
 ## Credits

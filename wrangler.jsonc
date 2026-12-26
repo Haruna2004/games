@@ -2,8 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "whot",
   "main": "./party/index.ts",
-  // Add your domain here once the name is settled:
-  // "routes": [{ "pattern": "whot.example.com", "custom_domain": true }],
+  "routes": [{ "pattern": "whot.harunafaruk.com", "custom_domain": true }],
   "workers_dev": true,
   "compatibility_date": "2026-10-01",
   "assets": {

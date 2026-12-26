@@ -3,7 +3,7 @@ import type { Seat, Shape, View } from './game'
 
 export const PARTY = 'whot-room' // kebab-case of the WhotRoom binding
 export const TURN_MS = 45_000 // then the server goes to market for you
-export const MAX_STRIKES = 2 // turns missed in a row before you're out of the game
+export const MAX_STRIKES = 3 // turns missed in a row before you're out of the game
 export const REDEAL_MS = 15_000 // once two players want another game, the rest get this long to join in
 export const RECONNECT_MS = 60_000
 export const NAME_MAX = 20

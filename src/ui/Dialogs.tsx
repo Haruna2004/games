@@ -116,7 +116,6 @@ export function ShapeSheet({ theme, held, onPick, onClose }: { theme: Theme; hel
 const RULES: [n: number, card: number, name: string, what: string][] = [
   [1, 0, 'Hold on', 'Play again.'],
   [2, 1, 'Pick two', 'Next player picks 2, or passes it on with another 2.'],
-  [5, 4, 'Pick three', 'Next player picks 3, or passes it on with another 5.'],
   [8, 6, 'Suspension', 'Next player misses a turn.'],
   [14, 11, 'General market', 'Everyone else picks 1. You play again.'],
   [20, DECK.length - 1, 'Whot', 'Goes on anything except a pick. You call the next shape.'],
@@ -126,6 +125,9 @@ export function Rules({ theme }: { theme: Theme }) {
   return (
     <>
       <p className="sheet-text">Match the top card by shape or number. Can't, or don't want to? Go to market. First to finish their cards wins.</p>
+      <p className="sheet-text">
+        <strong>You need a closer.</strong> You can't finish on 1, 2, 8, 14 or 20. If one of those is your last card, it still does its job, then you go to market.
+      </p>
       <ul className="rules">
         {RULES.map(([n, card, name, what]) => (
           <li key={n}>
