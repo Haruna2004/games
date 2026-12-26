@@ -5,7 +5,7 @@ import '@kit/styles/base.css'
 import '@kit/styles/controls.css'
 import '@kit/ui/Sheet.css'
 import './hub.css'
-import { discardQueued, initAnalytics, track } from '@kit/lib/analytics'
+import { initAnalytics, track } from '@kit/lib/analytics'
 import { setupBeacon } from '@kit/lib/beacon'
 import { getProfile, updateProfile, type ThemePref } from '@kit/lib/profile'
 import { connectGroup, forgetGroup, gameUrl, groupLink, rememberGroup, rememberedGroup, type GroupConnection } from '@kit/net/group'
@@ -251,14 +251,6 @@ function drawSettings() {
       drawSettings()
     },
   }, h('span', { class: 'switch-knob' }))
-  const stats = h('button', {
-    type: 'button', role: 'switch', class: `switch${p.analytics ? ' is-on' : ''}`, ariaChecked: String(p.analytics), ariaLabel: 'Share anonymous usage stats',
-    onclick: () => {
-      updateProfile({ analytics: !getProfile().analytics })
-      if (!getProfile().analytics) discardQueued()
-      drawSettings()
-    },
-  }, h('span', { class: 'switch-knob' }))
   settings.replaceChildren(
     h('h2', {}, 'You'),
     h('label', { class: 'field' }, h('span', { class: 'section-title' }, 'Your name'), name),
@@ -272,7 +264,6 @@ function drawSettings() {
           drawSettings()
         },
       }, t[0].toUpperCase() + t.slice(1)))),
-    h('div', { class: 'row' }, h('span', { class: 'row-label' }, 'Share anonymous usage stats'), stats),
     h('p', { class: 'field-note' }, 'Used in every game. Saved on this device only.'),
     h('button', { type: 'button', class: 'btn is-primary is-wide', onclick: () => settings.close() }, 'Done'),
   )

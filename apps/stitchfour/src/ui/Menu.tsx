@@ -1,7 +1,7 @@
 // Main menu (from the spool button).
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Level } from '../bot/search'
-import { discardQueued, track } from '@kit/lib/analytics'
+import { track } from '@kit/lib/analytics'
 import { canVibrate } from '@kit/lib/hooks'
 import { LEVELS, LEVEL_INFO } from '../lib/levels'
 import { updateSettings, type Mode, type Settings, type ThemePref } from '../lib/settings'
@@ -54,10 +54,6 @@ export function Menu({ settings, mode, canNewGame, matched, onHome, onNewGame, o
     if (theme === settings.theme) return
     updateSettings({ theme })
     track('setting', { key: 'theme', value: theme })
-  }
-  const setAnalytics = (analytics: boolean) => {
-    updateSettings({ analytics })
-    if (!analytics) discardQueued()
   }
 
   return (
@@ -114,7 +110,6 @@ export function Menu({ settings, mode, canNewGame, matched, onHome, onNewGame, o
               ))}
             </div>
           </div>
-          <Toggle label="Share anonymous usage stats" on={settings.analytics} onChange={setAnalytics} />
         </div>
       </Section>
 

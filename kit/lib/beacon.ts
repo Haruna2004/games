@@ -1,12 +1,11 @@
 // Cloudflare Web Analytics (cookie-less page views). Production only, and only when
 // VITE_CF_BEACON_TOKEN was set at build time. Loads late and never blocks the game.
-import { getProfile } from './profile'
 
 const SRC = 'https://static.cloudflareinsights.com/beacon.min.js'
 
 export function setupBeacon() {
   const token = import.meta.env.VITE_CF_BEACON_TOKEN as string | undefined
-  if (!import.meta.env.PROD || !token || !getProfile().analytics) return
+  if (!import.meta.env.PROD || !token) return
 
   const inject = () => {
     if (document.querySelector(`script[src="${SRC}"]`)) return

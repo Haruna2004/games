@@ -10,7 +10,6 @@ export interface Profile {
   theme: ThemePref
   sound: boolean
   haptics: boolean
-  analytics: boolean // share anonymous usage stats
 }
 
 const KEY = 'games:profile' // index.html files read the theme from here before first paint
@@ -22,7 +21,6 @@ function load(): Profile {
     theme: 'system',
     sound: true,
     haptics: true,
-    analytics: true,
   }
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') }
@@ -56,4 +54,4 @@ export function onProfile(l: () => void) {
   return () => void listeners.delete(l)
 }
 
-export const PROFILE_KEYS = ['name', 'clientId', 'theme', 'sound', 'haptics', 'analytics'] as const satisfies (keyof Profile)[]
+export const PROFILE_KEYS = ['name', 'clientId', 'theme', 'sound', 'haptics'] as const satisfies (keyof Profile)[]

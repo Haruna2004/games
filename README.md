@@ -49,7 +49,7 @@ To try it locally, make the table once: `bunx wrangler d1 migrations apply games
 
 ## Usage counts
 
-Pages send anonymous events (`kit/lib/analytics.ts`), and `server/events.ts` adds them up per day in D1. No ids, names or room codes are sent or kept: each device notes for itself whether it has been counted. Players can switch it off in settings, and automated browsers are skipped.
+Pages send anonymous events (`kit/lib/analytics.ts`), and `server/events.ts` adds them up per day in D1. No ids, names or room codes are sent or kept: each device notes for itself whether it has been counted. Automated browsers are skipped.
 Every three full days (UTC) a report goes to Telegram at 07:00 UTC, with growth against the three days before (`server/report.ts`). See it any time with `bun run stats`, or `bun run stats 1` for the last finished one.
 
 ## Add a game

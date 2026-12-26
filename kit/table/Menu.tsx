@@ -1,6 +1,6 @@
 // Main menu (from the spool button).
 import { useEffect, useState, type ReactNode } from 'react'
-import { discardQueued, track } from '../lib/analytics'
+import { track } from '../lib/analytics'
 import { canVibrate } from '../lib/hooks'
 import type { GameSettings, Level, Mode, ThemePref } from '../lib/settings'
 import { updateProfile } from '../lib/profile'
@@ -64,10 +64,6 @@ export function Menu({ title, game, levels, players, rules, settings, mode, canN
     updateProfile({ theme: pref })
     track('setting', { key: 'theme', value: pref })
   }
-  const setAnalytics = (analytics: boolean) => {
-    updateProfile({ analytics })
-    if (!analytics) discardQueued()
-  }
 
   return (
     <Sheet title={title} onClose={onClose}>
@@ -129,7 +125,6 @@ export function Menu({ title, game, levels, players, rules, settings, mode, canN
               ))}
             </div>
           </div>
-          <Toggle label="Share anonymous usage stats" on={settings.analytics} onChange={setAnalytics} />
         </div>
       </Section>
 

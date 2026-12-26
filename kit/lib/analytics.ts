@@ -2,7 +2,6 @@
 // Events queue in memory + localStorage and go out in small batches. Failures are silent.
 import type { EventMap, EventName } from '../shared/events'
 import { MAX_EVENTS, periodOf } from '../shared/events'
-import { getProfile } from './profile'
 
 const KEY = 'games:events'
 const ENDPOINT = '/api/event'
@@ -51,7 +50,7 @@ type Args<E extends EventName> = Record<never, never> extends EventMap[E] ? [pro
 
 export function track<E extends EventName>(e: E, ...args: Args<E>) {
   try {
-    if (!enabled || !getProfile().analytics) return
+    if (!enabled) return
     const props = args[0] ?? {}
     if (!send) return console.debug('[analytics]', e, props)
     write([...read(), { ...props, game, t: Date.now(), e }])
@@ -68,7 +67,6 @@ export async function flush(beacon = false) {
   timer = undefined
   try {
     if (!send || !navigator.onLine) return
-    if (!getProfile().analytics) return discardQueued()
     // up to 4 batches per call; a batch is taken out of the queue first so other tabs don't resend it
     for (let i = 0; i < 4; i++) {
       const all = read()
@@ -96,11 +94,6 @@ export async function flush(beacon = false) {
   }
 }
 
-/** Opt-out: forget anything not yet sent. */
-export function discardQueued() {
-  write([])
-}
-
 let game = ''
 
 const SEEN = 'games:seen'
@@ -108,7 +101,7 @@ const AWAY_MS = 30 * 60_000 // gone this long = a new visit
 
 /** Counts a visit, and this device once per report. It remembers that here, so the server needs no ids. */
 function countVisit() {
-  if (!enabled || !send || !getProfile().analytics) return
+  if (!enabled || !send) return
   try {
     const now = Date.now()
     const seen = JSON.parse(localStorage.getItem(SEEN) ?? 'null') as { at: number; period: number } | null
