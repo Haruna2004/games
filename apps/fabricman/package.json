@@ -1,0 +1,30 @@
+{
+  "name": "fabricman",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "assets": "bun scripts/gen-assets.ts",
+    "deploy": "bun run build && wrangler deploy",
+    "media": "bun scripts/media.ts"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@napi-rs/canvas": "1.1.0",
+    "@types/node": "24",
+    "sharp": "0.35.5",
+    "typescript": "~6.0.2",
+    "vite": "8.3.5",
+    "vite-plugin-pwa": "2.0.0",
+    "vitest": "5.0.5",
+    "wrangler": "4.151.1"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "5.3.0",
+    "@fontsource/lora": "5.3.0"
+  }
+}
