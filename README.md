@@ -4,10 +4,10 @@
 
 **The classic card game, embroidered.**
 
-A cozy Naija-style Whot table on linen, inside a wooden hoop.
+A cozy Naija-style Whot table on linen.
 Play the computer, pass the phone round, invite friends with a link, or find a stranger online.
 
-<img src="public/og-image.png" alt="Embroidered Whot cards fanned over a wooden hoop" width="100%" />
+<img src="public/og-image.png" alt="Embroidered Whot cards fanned on linen" width="100%" />
 
 </div>
 
@@ -46,7 +46,7 @@ Same bones as [Stitch Four](https://github.com/haruna2004/stitchfour): Vite, Rea
 shared/    rules, online protocol, names
 src/
   bot/     computer players (in a worker)
-  render/  canvas drawing: cards, hoop, stitches
+  render/  canvas drawing: cards, stitches
   ui/      table, sheets, labels
   net/     room + matchmaking clients
 party/     Cloudflare Worker: rooms, lobby, rate limits, link previews

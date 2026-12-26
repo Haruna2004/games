@@ -1,7 +1,7 @@
 // Embroidered Whot cards: cream cotton with burgundy satin stitch, after the classic deck.
 // Each face is drawn once per theme and cached as an image URL.
 import { DECK, type Shape } from '../../shared/game'
-import { rectStitches } from './hoop'
+import { rectStitches } from './table'
 import { PALETTE, type Palette, type RGB, type Theme } from './palette'
 import { css, drawStitches, mix, rng, shadow, type Ctx, type Stitch } from './thread'
 

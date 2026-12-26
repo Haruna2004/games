@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { PALETTE } from '../src/render/palette'
 import { CARD_RATIO, drawCardBack, drawCardFace, setCanvasMaker } from '../src/render/cards'
-import { drawTable, hoopLayout, rectStitches } from '../src/render/hoop'
+import { rectStitches } from '../src/render/table'
 import { drawStitches, rng, type Ctx, type Stitch } from '../src/render/thread'
 import { DECK } from '../shared/game'
 
@@ -38,7 +38,7 @@ drawStitches(ctx, rectStitches({ x: 22, y: 22, w: W - 44, h: H - 44, r: 28 }, 17
   color: pal.ring, width: 2.6, pal, rand: rng(3), tone: 0.08, shadow: 0.8, light: 0.7,
 })
 
-// --- the hoop, tilted, with a hand of cards fanned across it
+// --- a hand of cards
 setCanvasMaker((w, h) => createCanvas(Math.round(w), Math.round(h)) as unknown as HTMLCanvasElement)
 const card = (id: number | null, x: number, y: number, w: number, deg: number) => {
   const c = createCanvas(w * S, w * S * CARD_RATIO)
@@ -55,22 +55,16 @@ const card = (id: number | null, x: number, y: number, w: number, deg: number) =
   ctx.restore()
 }
 const find = (shape: string, n: number) => DECK.find((c) => c.shape === shape && c.n === n)!.id
-ctx.save()
-ctx.translate(850, 322)
-ctx.rotate((4 * Math.PI) / 180)
-drawTable(ctx, hoopLayout(-300, -275, 600, 540, 64), [], pal)
-ctx.restore()
-card(null, 675, 345, 176, -24)
-card(find('star', 7), 765, 312, 176, -12)
-card(find('triangle', 14), 858, 302, 176, 0)
-card(find('cross', 11), 950, 314, 176, 12)
-card(find('circle', 8), 1036, 350, 176, 24)
+card(null, 690, 362, 184, -24)
+card(find('star', 7), 775, 328, 184, -12)
+card(find('triangle', 14), 862, 318, 184, 0)
+card(find('cross', 11), 950, 330, 184, 12)
+card(find('circle', 8), 1030, 366, 184, 24)
 
 // --- title block
 const TX = 84
 ctx.fillStyle = INK
 ctx.textBaseline = 'alphabetic'
-ctx.font = '700 132px Lora'
 ctx.font = '700 170px Lora'
 ctx.fillText('Whot', TX - 6, 330)
 

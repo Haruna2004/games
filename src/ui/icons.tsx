@@ -61,14 +61,6 @@ export function HelpIcon({ size = 24, className }: P) {
 }
 
 /** Three cards falling into order. */
-export function SortIcon({ size = 16, className }: P) {
-  return (
-    <svg className={className} width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden>
-      <path d="M3 12.5V9.5M8 12.5V6.5M13 12.5V3.5" />
-    </svg>
-  )
-}
-
 export function ChatIcon({ size = 24, className }: P) {
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 24 24" aria-hidden>

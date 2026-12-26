@@ -1,4 +1,4 @@
-// The table: linen in a wooden hoop with the market and the pile, opponents above, your hand below.
+// The table: linen with the market and the pile, opponents above, your hand below.
 // Every visible card is one absolutely placed element keyed by card id, so a card that goes
 // from market to hand to pile simply glides to its next place.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -6,7 +6,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { DECK, MAX_SEATS, fits, type Seat, type View } from '../../shared/game'
 import type { Theme } from '../lib/theme'
 import { CARD_RATIO, getCardBack, getCardFace, getShape } from '../render/cards'
-import { drawTable, hoopLayout } from '../render/hoop'
+import { drawPlaces } from '../render/table'
 import { PALETTE } from '../render/palette'
 import { SHAPE_NAME } from './Dialogs'
 import './Table.css'
@@ -23,7 +23,7 @@ interface Props {
   opponents: { seat: Seat; node: ReactNode }[]
   onPlay: (card: number) => void
   onDraw: () => void
-  overlay: ReactNode // over the hoop
+  overlay: ReactNode // over the piles
   handOverlay: ReactNode // over your hand
 }
 
@@ -46,16 +46,16 @@ const MAX_ROW = 8
 function geometry(W: number, H: number, opps: number) {
   const wide = W > H * 1.25 && H < 520
   const oppH = opps ? 78 : 0
-  let hoopBox: Rect
+  let area: Rect
   let hand: Rect
   let anchors: { x: number; y: number }[]
   let cardW: number
   if (wide) {
-    // landscape phone: opponents, hoop, hand from left to right
+    // landscape phone: opponents, piles, hand from left to right
     const col = 138
     const hw = Math.min(H * 1.12, (W - col) * 0.5)
-    hoopBox = { x: col + 8, y: 0, w: hw, h: H }
-    const x = hoopBox.x + hw + 14
+    area = { x: col + 8, y: 0, w: hw, h: H }
+    const x = area.x + hw + 14
     hand = { x, y: 0, w: W - x, h: H }
     cardW = Math.min(76, hand.w / 4.4, H / 3.1)
     anchors = Array.from({ length: opps }, (_, i) => ({ x: col / 2, y: ((i + 0.5) / opps) * H + 8 }))
@@ -65,21 +65,20 @@ function geometry(W: number, H: number, opps: number) {
     hand = { x: 0, y: H - handH, w: W, h: handH }
     const free = H - handH - oppH - 10
     const w = Math.min(W, 520)
-    const h = Math.min(free, w * 0.86)
-    hoopBox = { x: (W - w) / 2, y: oppH + (free - h) / 2, w, h }
+    area = { x: (W - w) / 2, y: oppH + 4, w, h: free }
     anchors = Array.from({ length: opps }, (_, i) => ({ x: ((i + 0.5) / opps) * W, y: oppH / 2 + 8 }))
   }
-  const cell = Math.min(hoopBox.w / 8.2, hoopBox.h / 6.4)
-  const hoop = hoopLayout(hoopBox.x + 2, hoopBox.y, hoopBox.w - 4, hoopBox.h - 6, cell)
-  const plaque = 40 // the "what's needed" patch under the piles
-  const pileH = Math.min(hoop.inner.h - plaque - cell * 0.95, (hoop.inner.w * 0.36) * CARD_RATIO)
-  const pileW = pileH / CARD_RATIO
-  const cy = hoop.inner.y + (hoop.inner.h - plaque) / 2 + cell * 0.08
-  const cx = hoop.inner.x + hoop.inner.w / 2
-  const off = pileW / 2 + Math.min(cell * 0.45, 24)
+  const plaque = 46 // the "what's needed" patch under the piles
+  const gap = Math.min(34, area.w * 0.07)
+  const pileW = Math.min((area.h - plaque - 26) / CARD_RATIO, (area.w - gap) / 2 - 14, area.w * 0.38, 210)
+  const pileH = pileW * CARD_RATIO
+  // piles and patch sit together in the middle of the free space
+  const cy = area.y + (area.h - plaque) / 2
+  const cx = area.x + area.w / 2
+  const off = (pileW + gap) / 2
   const market: Spot = { x: cx - off, y: cy, w: pileW, rot: 0 }
   const pile: Spot = { x: cx + off, y: cy, w: pileW, rot: 0 }
-  return { wide, hoop, hand, anchors, cardW, market, pile, plaqueY: hoop.inner.y + hoop.inner.h - plaque - 2, oppW: wide ? 138 : W / Math.max(1, opps) }
+  return { wide, area, hand, anchors, cardW, market, pile, plaqueY: cy + pileH / 2 + 12, oppW: wide ? 138 : W / Math.max(1, opps) }
 }
 type Geometry = ReturnType<typeof geometry>
 
@@ -152,10 +151,10 @@ function Laid({ g, size, view, theme, hand, faceUp, canAct, gameKey, opponents, 
 
   return (
     <>
-      <HoopCanvas g={g} size={size} theme={theme} />
+      <PlacesCanvas g={g} size={size} theme={theme} />
 
       {opponents.map((o, i) => (
-        <div key={o.seat} className="opp" style={{ left: g.anchors[i].x - g.oppW / 2, top: g.anchors[i].y - 26, width: g.oppW }}>
+        <div key={o.seat} className={`opp${!g.wide && i > 0 && i === opponents.length - 1 ? ' is-last' : ''}`} style={{ left: g.anchors[i].x - g.oppW / 2, top: g.anchors[i].y - 26, width: g.oppW }}>
           {o.node}
         </div>
       ))}
@@ -177,7 +176,7 @@ function Laid({ g, size, view, theme, hand, faceUp, canAct, gameKey, opponents, 
       </button>
 
       {/* what the next card must be */}
-      <div className="need-row" style={{ left: g.hoop.inner.x, width: g.hoop.inner.w, top: g.plaqueY }}>
+      <div className="need-row" style={{ left: g.area.x, width: g.area.w, top: g.plaqueY }}>
         <AnimatePresence mode="wait" initial={false}>
           {pick ? (
             <Need key={`p${pick}`} reduce={reduce} hot>
@@ -237,7 +236,7 @@ function Laid({ g, size, view, theme, hand, faceUp, canAct, gameKey, opponents, 
       <Flyers key={gameKey} view={view} g={g} theme={theme} anchorOf={anchorOf} reduce={reduce} />
 
       {overlay && (
-        <div className="table-overlay" style={{ left: g.hoop.inner.x, top: g.hoop.inner.y, width: g.hoop.inner.w, height: g.hoop.inner.h }}>
+        <div className="table-overlay" style={{ left: g.area.x, top: g.area.y, width: g.area.w, height: g.area.h }}>
           {overlay}
         </div>
       )}
@@ -357,7 +356,7 @@ function Flyers({ view, g, theme, anchorOf, reduce }: { view: View | null; g: Ge
   ))
 }
 
-function HoopCanvas({ g, size, theme }: { g: Geometry; size: { w: number; h: number }; theme: Theme }) {
+function PlacesCanvas({ g, size, theme }: { g: Geometry; size: { w: number; h: number }; theme: Theme }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
     const el = ref.current!
@@ -368,7 +367,7 @@ function HoopCanvas({ g, size, theme }: { g: Geometry; size: { w: number; h: num
     if (!ctx) return
     ctx.scale(dpr, dpr)
     const box = (s: Spot) => ({ x: s.x - s.w / 2, y: s.y - (s.w * CARD_RATIO) / 2, w: s.w, h: s.w * CARD_RATIO })
-    drawTable(ctx, g.hoop, [box(g.market), box(g.pile)], PALETTE[theme])
+    drawPlaces(ctx, [box(g.market), box(g.pile)], PALETTE[theme])
   }, [g, size, theme])
   return <canvas ref={ref} className="table-canvas" style={{ width: size.w, height: size.h }} aria-hidden />
 }

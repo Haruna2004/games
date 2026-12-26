@@ -8,13 +8,12 @@ import { haptic, playSound, unlockAudio } from './audio/sound'
 import { askBot, type Level } from './bot/client'
 import { track } from './lib/analytics'
 import { useNetworkOnline } from './lib/hooks'
-import { LEVEL_INFO } from './lib/levels'
 import { recordResult, updateSettings, useSettings, getSettings, type Mode } from './lib/settings'
 import { useTheme } from './lib/theme'
 import { useMatchmaking } from './net/lobby'
 import { readRoomFromUrl, roomLink, useOnlineRoom } from './net/online'
 import { ConfirmSheet, DifficultySheet, ModeSheet, ReactionsSheet, RenameSheet, RulesSheet, SHAPE_NAME, ShapeSheet, type ConfirmInfo } from './ui/Dialogs'
-import { ChatIcon, ChevronIcon, HelpIcon, ShareIcon, SortIcon, SpoolIcon, UpdateIcon } from './ui/icons'
+import { ChatIcon, ChevronIcon, HelpIcon, ShareIcon, SpoolIcon, UpdateIcon } from './ui/icons'
 import { Menu } from './ui/Menu'
 import { NameLabel, ReactionBubble } from './ui/NameLabel'
 import { MatchSearch, MatchedWaiting } from './ui/MatchSearch'
@@ -578,9 +577,9 @@ export default function App() {
         ? { name: room?.seats[you]?.name ?? '…', onClick: undefined }
         : { name: settings.name, onClick: () => setSheet({ id: 'rename', who: 'me' }) }
   const wins = isOnline && !isMatched ? room?.wins : undefined
-  const chip = mode === 'bot' ? `Computer · ${LEVEL_INFO[level].label}` : mode === 'local' ? 'Pass & play' : isMatched ? 'Online · Matched' : `Room ${code}`
+  const chip = mode === 'bot' ? 'vs Computer' : mode === 'local' ? 'Pass & play' : isMatched ? 'Online · Matched' : `Room ${code}`
 
-  // --- under the hoop: the result, a "pass the phone" cover, or a wait for the next round
+  // --- under the piles: the result, a "pass the phone" cover, or a wait for the next round
   let handOverlay: ReactNode = null
   if (result && showCard) {
     const w = result.winner
@@ -650,7 +649,7 @@ export default function App() {
     )
   }
 
-  // --- overlay over the hoop for online setup states
+  // --- overlay over the table for online setup states
   let overlay: ReactNode = null
   if (isOnline && !over && sheet?.id !== 'online') {
     if (offline && !room) {
@@ -768,14 +767,14 @@ export default function App() {
           <div className="chip-row">
             {hand.length > 1 && faceUp && !over && <button
               type="button"
-              className="mode-chip is-icon"
+              className="mode-chip is-sort"
               onClick={() => {
                 setSortBy(NEXT_SORT[sortBy])
                 track('sort', { mode })
               }}
               aria-label={`Sort your cards by ${NEXT_SORT[sortBy]}`}
             >
-              <SortIcon />
+              Sort
             </button>}
             {update === 'none' ? (
               <button type="button" className="mode-chip" onClick={() => setSheet({ id: 'mode' })}>
