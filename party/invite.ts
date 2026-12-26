@@ -16,7 +16,7 @@ const setContent = (value: string) => ({
 /** Link previews need absolute URLs; an invite also gets its own title. */
 export function rewriteMeta(res: Response, url: URL, code: string | null): Response {
   const title = 'Come play Whot'
-  const description = `Room ${code} · Tap to play join the table.`
+  const description = `Room ${code} · Tap to join the table.`
   const out = new HTMLRewriter()
   if (code) {
     out
