@@ -1,8 +1,9 @@
 # Fabric Games
 
-Cozy games on cloth, at [games.harunafaruk.com](https://games.harunafaruk.com). Whot, Stitch Four, Ludo, Chess, Patchwords, Checkers, Snakes and Ladders, Tic-tac-toe and Fabricman.
+Cozy games on cloth, at [fabricgames.harunafaruk.com](https://fabricgames.harunafaruk.com). Whot, Stitch Four, Ludo, Chess, Patchwords, Checkers, Snakes and Ladders, Tic-tac-toe and Fabricman.
 
 One site, one Worker, one profile. Friends share one code and move from game to game together.
+`games.harunafaruk.com` serves the same site. To change the main address: `routes` in `wrangler.jsonc`, then the links in `apps/*/index.html`.
 
 ```
 apps/        one page per game, plus the hub (apps/index.html, apps/hub)
@@ -11,6 +12,7 @@ kit/         what the games share: profile, sound, groups, matchmaking, sheets, 
   table/     the whole screen for turn-based games: modes, labels, sheets, results
 server/      the Worker: groups, matchmaking, one room type per online game
   table/     one room for every game built on kit/table
+  fabricman/ real-time 1v1: runs the maze 60 times a second, sends 20 updates a second
 public/      sounds, linen, icons, hub art
 ```
 

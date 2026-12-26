@@ -23,6 +23,7 @@ const LIGHT = {
   pearlThread: [201, 65, 59] as RGB,
 
   hero: [201, 65, 59] as RGB,
+  rival: [70, 120, 52] as RGB, // versus: the second player, a moss green no moth wears
   eye: [42, 34, 28] as RGB,
 
   moths: [
@@ -66,6 +67,7 @@ const DARK: Palette = {
   pearlThread: [214, 72, 62],
 
   hero: [220, 76, 64],
+  rival: [150, 196, 104],
   eye: [34, 24, 18],
 
   moths: [

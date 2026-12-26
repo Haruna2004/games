@@ -1,6 +1,6 @@
 import { Server, getServerByName, type Connection } from 'partyserver'
 import { namePair } from '../kit/shared/names'
-import { isOnlineGame, type OnlineGameId } from '../kit/shared/games'
+import { isMatchGame, type MatchGameId } from '../kit/shared/games'
 import { randomCode, type LobbyServerMsg } from '../kit/shared/rooms'
 import { MAX_LOBBY_CONNECTIONS, MAX_LOBBY_MSG_BYTES, byteSize, check, createLimiter, parseLobbyMsg, type Limiter } from './limits'
 import { pairKey, planMatches, pruneRecent, seekingCount, type RecentPairs, type Seeker } from './matching'
@@ -23,7 +23,7 @@ export class Lobby extends Server<Env> {
   matching = false
 
   onConnect(conn: Connection<ConnState>) {
-    if (!isOnlineGame(this.name)) return conn.close(1008, 'Unknown lobby')
+    if (!isMatchGame(this.name)) return conn.close(1008, 'Unknown lobby')
     if (this.liveCount() > MAX_LOBBY_CONNECTIONS) {
       this.send(conn, { t: 'error', code: 'busy', message: 'Too many players right now' })
       return conn.close(1013, 'Busy')
@@ -135,7 +135,7 @@ export class Lobby extends Server<Env> {
   async initMatch(code: string): Promise<boolean> {
     const { env } = this
     const names = namePair()
-    switch (this.name as OnlineGameId) {
+    switch (this.name as MatchGameId) {
       case 'whot':
         return (await getServerByName(env.WhotRoom, code)).initMatch(names)
       case 'stitchfour':

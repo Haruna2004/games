@@ -1,8 +1,9 @@
 import { routePartykitRequest } from 'partyserver'
 import { PARTY as STITCH_PARTY } from '../apps/stitchfour/shared/protocol'
 import { PARTY as WHOT_PARTY } from '../apps/whot/shared/protocol'
+import { ROOM_PATH as FABRIC_PATH } from '../apps/fabricman/src/net/protocol'
 import { TABLE_PARTIES } from '../kit/shared/table'
-import { isOnlineGame } from '../kit/shared/games'
+import { isMatchGame } from '../kit/shared/games'
 import { GROUP_PARTY } from '../kit/shared/group'
 import { LOBBY_PARTY, normalizeCode } from '../kit/shared/rooms'
 import { handleEvent } from './events'
@@ -11,6 +12,7 @@ import { inviteCode, rewriteMeta } from './invite'
 
 export { Group } from './group'
 export { Lobby } from './lobby'
+export { FabricRoom } from './fabricman/room'
 export { StitchRoom } from './stitchfour/room'
 export { CheckersRoom, ChessRoom, LudoRoom, PatchwordsRoom, SnakesRoom, TictactoeRoom } from './table/rooms'
 export { WhotRoom } from './whot/room'
@@ -22,7 +24,7 @@ const ROOMS: string[] = [GROUP_PARTY, WHOT_PARTY, STITCH_PARTY, ...Object.values
 /** Only real codes and real games get a Durable Object. */
 function validRoom(path: string): boolean {
   const [, party, name] = /^\/parties\/([^/]+)\/([^/]+)/.exec(path) ?? []
-  if (party === LOBBY_PARTY) return isOnlineGame(name)
+  if (party === LOBBY_PARTY) return isMatchGame(name)
   return ROOMS.includes(party) && normalizeCode(name) === name
 }
 
@@ -34,6 +36,10 @@ export default {
     if (url.pathname === '/api/event') return handleEvent(request, env)
     if (url.pathname === '/api/feedback') return handleFeedback(request, env)
     if (url.pathname.startsWith('/api/')) return notFound()
+    if (url.pathname.startsWith(FABRIC_PATH)) {
+      const code = url.pathname.slice(FABRIC_PATH.length)
+      return normalizeCode(code) === code ? env.FabricRoom.getByName(code).fetch(request) : notFound()
+    }
     if (url.pathname.startsWith('/parties/')) {
       if (!validRoom(url.pathname)) return notFound()
       return (await routePartykitRequest(request, env as unknown as Record<string, DurableObjectNamespace>)) ?? notFound()

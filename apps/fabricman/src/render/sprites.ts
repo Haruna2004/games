@@ -16,6 +16,7 @@ const FACE = [-Math.PI / 2, Math.PI, Math.PI / 2, 0] // by Dir: up, left, down, 
 export interface Sprites {
   ts: number
   hero: HTMLCanvasElement[][] // [dir][mouth]
+  rival: HTMLCanvasElement[][] // versus: second player, same frames in its own thread
   moth: HTMLCanvasElement[][] // [moth id 0-3, 4 fright, 5 flash][wing frame]
   eyes: HTMLCanvasElement[] // [dir]
   frightFace: HTMLCanvasElement
@@ -24,7 +25,10 @@ export interface Sprites {
 }
 
 export function makeSprites(ts: number): Sprites {
-  const hero = ([0, 1, 2, 3] as Dir[]).map((d) => MOUTHS.map((m) => sprite(ts * HERO_BOX, ts * HERO_BOX, (c) => drawHero(c, ts, d, m))))
+  const discs = (col: RGB) =>
+    ([0, 1, 2, 3] as Dir[]).map((d) => MOUTHS.map((m) => sprite(ts * HERO_BOX, ts * HERO_BOX, (c) => drawHero(c, ts, d, m, ts * HERO_BOX, col))))
+  const hero = discs(C.hero)
+  const rival = discs(C.rival)
   const colors: RGB[] = [...C.moths, C.fright, C.flash]
   const moth = colors.map((col, i) =>
     [1, 0.8, 0.6].map((flap) => sprite(ts * MOTH_BOX, ts * MOTH_BOX, (c) => drawMoth(c, ts, col, flap, i >= 4, i))),
@@ -36,7 +40,7 @@ export function makeSprites(ts: number): Sprites {
   const bonus = Object.fromEntries(
     kinds.map((k) => [k, sprite(ts * BONUS_BOX, ts * BONUS_BOX, (c) => drawBonus(c, ts, k))]),
   ) as Record<BonusKind, HTMLCanvasElement>
-  return { ts, hero, moth, eyes, frightFace, button, bonus }
+  return { ts, hero, rival, moth, eyes, frightFace, button, bonus }
 }
 
 // ---------- hero: a padded satin disc that chomps ----------
@@ -53,13 +57,12 @@ export function heroPath(ctx: Ctx, cx: number, cy: number, R: number, face: numb
   ctx.closePath()
 }
 
-export function drawHero(ctx: Ctx, ts: number, d: Dir, mouth: number, size = ts * HERO_BOX) {
+export function drawHero(ctx: Ctx, ts: number, d: Dir, mouth: number, size = ts * HERO_BOX, col: RGB = C.hero) {
   const cx = size / 2
   const cy = size / 2
   const R = ts * 0.7
   const face = FACE[d]
   const rand = rng(31 + d)
-  const col = C.hero
 
   ctx.save()
   castShadow(ctx, ink(0.42), R * 0.18, R * 0.06, R * 0.11)

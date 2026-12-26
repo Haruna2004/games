@@ -122,12 +122,5 @@ export const rules: Rules<State, Action, View> = {
     return s.turn === seat ? { ...next, dice: [], again: false, turn: nextSeat(active, seat) } : next
   },
 
-  // rooms saved when Ludo had one die
-  revive(old) {
-    if ('dice' in old) return old
-    const { die, shown, ...s } = old as unknown as Omit<State, 'dice' | 'shown'> & { die: number | null; shown: number }
-    return { ...s, dice: die === null ? [] : [die], shown: [shown, 6], again: false, events: [] }
-  },
-
   view: (s, seat) => ({ ...s, seat }),
 }

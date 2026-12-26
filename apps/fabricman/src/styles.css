@@ -41,6 +41,7 @@
   --sage-deep: #4a7558;
   --red: #c9413b;
   --red-ink: #b3342e;
+  --rival: #46783a;
   --cord: #70563c;
   --focus: rgba(91, 138, 106, 0.55);
   --shadow: 0 6px 20px rgba(60, 46, 26, 0.16), 0 1px 3px rgba(60, 46, 26, 0.1);
@@ -75,6 +76,7 @@
   --sage-deep: #557e62;
   --red: #dc4c40;
   --red-ink: #f08070;
+  --rival: #a6cc78;
   --cord: #d6c2a0;
   --focus: rgba(150, 200, 165, 0.55);
   --shadow: 0 6px 22px rgba(10, 6, 2, 0.45), 0 1px 3px rgba(10, 6, 2, 0.35);
@@ -696,4 +698,95 @@ a.btn {
   @view-transition {
     navigation: auto;
   }
+}
+/* ---------- play a friend ---------- */
+.card.friend .choice,
+.card.room .choice {
+  text-align: left;
+}
+.join {
+  display: flex;
+  gap: 8px;
+}
+.join input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--panel-edge);
+  border-radius: 14px;
+  background: var(--hint-bg);
+  color: var(--ink);
+  font: 600 17px/1 var(--body);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  text-align: center;
+}
+.join input::placeholder {
+  letter-spacing: 0.02em;
+  text-transform: none;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+.join input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.card .err {
+  color: var(--red-ink);
+}
+.card[hidden],
+.card .err[hidden] {
+  display: none;
+}
+/* the room code, one patch per letter */
+.code {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.code span {
+  position: relative;
+  width: 40px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--hint-bg);
+  border: 1px solid var(--panel-edge);
+  font: 700 24px/1 var(--display);
+  color: var(--ink);
+}
+.code span::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1.2px dashed var(--cord);
+  border-radius: 7px;
+  opacity: 0.3;
+}
+.vs-scores {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 12px;
+  font: 700 34px/1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.vs-scores .you {
+  color: var(--red-ink);
+}
+.vs-scores .them {
+  color: var(--rival);
+}
+.vs-scores .dash {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+.card .choice > span {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.card .seg button {
+  padding: 9px 9px;
 }

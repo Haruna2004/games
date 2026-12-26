@@ -399,6 +399,46 @@ const tests = {
     await btn(ada, 'Switch game').waitFor()
   },
 
+  async 'fabricman online: friends share a hoop, one leaves, the win counts'() {
+    const [ada, ben] = await Promise.all([player('Ada <b>'), player('Ben', { phone: false, dark: true })])
+    const code = await newGroup(ada)
+    await ben.goto(`${BASE}/?room=${code}`)
+    await ada.getByText('Ben').waitFor()
+    await ada.locator('[data-game=fabricman]').click()
+    await Promise.all([at(ada, 'fabricman'), at(ben, 'fabricman')])
+    const on = async () => {
+      await Promise.all([ada.getByText('Ben', { exact: true }).waitFor(), ben.getByText('Ada <b>', { exact: true }).waitFor()])
+      await Promise.all([ada, ben].map((p) => p.locator('.card').waitFor({ state: 'detached' })))
+    }
+    await on()
+    await ada.waitForTimeout(2500)
+    for (const k of ['ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown']) {
+      await Promise.all([ada, ben].map((p) => p.keyboard.press(k)))
+      await ada.waitForTimeout(500)
+    }
+    await Promise.all([shot(ada, 'fabricman-online'), shot(ben, 'fabricman-online-desktop-dark')])
+    await ada.reload() // a refresh keeps your seat
+    await on()
+    // Ben goes back to the hub's list by leaving: Ada wins and the group knows
+    await btn(ben, 'Pause and menu').click()
+    await btn(ben, 'Leave game').click()
+    await ada.getByRole('heading', { name: 'You win' }).waitFor()
+    await ada.waitForTimeout(400)
+    await shot(ada, 'fabricman-result')
+    await ada.getByRole('link', { name: 'All games' }).click()
+    await ada.locator('.people li', { hasText: 'Ada' }).getByText('1 win').waitFor()
+    // back in, alone: the old round is gone and the link is there to share
+    await ada.locator('[data-game=fabricman]').click()
+    await ada.getByText('Waiting for your friend').waitFor()
+    await shot(ada, 'fabricman-waiting')
+    await ben.goto(`${BASE}/fabricman/?room=${code}`)
+    await on()
+    // a third has no seat
+    const cy = await player('Cy')
+    await cy.goto(`${BASE}/fabricman/?room=${code}`)
+    await cy.getByText('already has two players').waitFor()
+  },
+
   async 'three friends: Whot yes, Stitch Four no; late friend can join'() {
     const [a, b, c] = await Promise.all([player('Cy'), player('Di'), player('Ed')])
     const code = await newGroup(a)

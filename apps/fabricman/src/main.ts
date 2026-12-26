@@ -1,6 +1,6 @@
 import './styles.css'
 import { openFeedback } from '@kit/ui/feedback'
-import { Game, STEP, type GameEvent } from './game/game'
+import { Game, PENALTIES, STEP, type GameEvent } from './game/game'
 import { BONUS_SPOT, type Dir } from './game/maze'
 import {
   flutterOff, flutterOn, haptic, sfxBonus, sfxClear, sfxDeath, sfxEatMoth, sfxExtraLife, sfxPellet, sfxPower,
@@ -13,8 +13,35 @@ import { Renderer } from './render/renderer'
 import { makeSprites } from './render/sprites'
 import { drawStitchNumber, textCells } from './render/stitchfont'
 import { Tips } from './ui/tips'
+import { Online } from './net/online'
+import type { RoomInfo, Seat } from './net/protocol'
+import { getProfile } from '@kit/lib/profile'
+import { connectGroup, forgetGroup, gameUrl, rememberGroup, type GroupConnection } from '@kit/net/group'
+import type { OnlineGameId } from '@kit/shared/games'
+import { CODE_LENGTH, normalizeCode, randomCode } from '@kit/shared/rooms'
 
 const game = new Game()
+/** Set while in an online room; its `view` is drawn instead of `game`. */
+let online: Online | null = null
+/** The friends behind that room, who may pick another game. */
+let group: GroupConnection | null = null
+const ROOM_KEY = 'fabricman:room' // per tab: a refresh brings you back to the room
+// Dev only: ?versus plays two heroes on one keyboard (arrows vs WASD), no network.
+const devVersus = import.meta.env.DEV && new URLSearchParams(location.search).has('versus')
+const debug = import.meta.env.DEV || new URLSearchParams(location.search).has('debug')
+// Invite links: /fabricman/?room=CODE joins that room straight away.
+const linkRoom = (() => {
+  const raw = new URLSearchParams(location.search).get('room')
+  if (raw === null) {
+    try {
+      return normalizeCode(sessionStorage.getItem(ROOM_KEY) ?? '')
+    } catch {
+      return null
+    }
+  }
+  history.replaceState(null, '', location.pathname + location.hash)
+  return normalizeCode(raw)
+})()
 game.difficulty = settings().difficulty
 const renderer = new Renderer()
 const isTouch = matchMedia('(pointer: coarse)').matches
@@ -59,9 +86,10 @@ app.append(hud, stage, shelf)
 
 // ---------- input ----------
 
-function steer(d: Dir) {
+function steer(d: Dir, who = 0) {
+  if (online) return online.steer(d)
   if (game.phase === 'title' || game.phase === 'over') return
-  game.steer(d)
+  game.steer(d, who)
   tips.swiped()
 }
 
@@ -94,7 +122,7 @@ window.addEventListener('keydown', (e) => {
   unlockAudio()
   if (e.code in KEYS) {
     e.preventDefault()
-    if (!sheet) steer(KEYS[e.code])
+    if (!sheet) steer(KEYS[e.code], devVersus && e.code.startsWith('Key') ? 1 : 0)
     return
   }
   if (e.code === 'Escape' || e.code === 'KeyP') {
@@ -102,7 +130,7 @@ window.addEventListener('keydown', (e) => {
     else openSheet()
     return
   }
-  if ((e.code === 'Enter' || e.code === 'Space') && !sheet && (game.phase === 'title' || game.phase === 'over')) {
+  if ((e.code === 'Enter' || e.code === 'Space') && !sheet && !online && (game.phase === 'title' || game.phase === 'over')) {
     e.preventDefault()
     startGame()
   }
@@ -129,7 +157,11 @@ function drawNumber(cv: HTMLCanvasElement, n: number, cellCss: number, color = C
   drawStitchNumber(cv.getContext('2d')!, s, pad, pad, cell, color, n % 97)
 }
 
+let shownRival = -1
+let shownRivalLives = -1
+
 function updateHud(force = false) {
+  if (online) return updateOnlineHud(force)
   if (force || game.score !== shownScore) {
     shownScore = game.score
     drawNumber(scoreCv, game.score, 4.2, C.hero)
@@ -152,24 +184,69 @@ function updateHud(force = false) {
   }
 }
 
+/** Online: you on the left in red, your friend on the right in green, lives on the shelf. */
+function updateOnlineHud(force: boolean) {
+  const v = online!.view
+  const me = online!.you
+  const you = v.players[me]
+  const them = v.players[me === 0 ? 1 : 0]
+  if (!you || !them) return
+  if (force) {
+    scoreBox.querySelector('.label')!.textContent = 'You'
+    bestBox.querySelector('.label')!.textContent = friendName()
+    levelEl.textContent = `Room ${online!.code}`
+  }
+  if (force || you.score !== shownScore) {
+    shownScore = you.score
+    drawNumber(scoreCv, you.score, 4.2, C.hero)
+  }
+  if (force || them.score !== shownRival) {
+    shownRival = them.score
+    drawNumber(bestCv, them.score, 4.2, C.rival)
+  }
+  if (force || you.lives !== shownLives || them.lives !== shownRivalLives) {
+    shownLives = you.lives
+    shownRivalLives = them.lives
+    const dpr = Math.min(3, window.devicePixelRatio || 1)
+    const t = 15
+    if (!mini || mini.ts !== Math.round(t * dpr)) mini = makeSprites(Math.round(t * dpr))
+    paintRow(livesCv, Array.from({ length: Math.max(0, you.lives) }, () => mini!.hero[1][2]), false)
+    paintRow(itemsCv, Array.from({ length: Math.max(0, them.lives) }, () => mini!.rival[3][2]), true)
+  }
+}
+
+/** Your friend's name. Set as text, or through `esc` in markup. */
+const friendName = () => online?.room?.seats[online.you === 0 ? 1 : 0]?.name || 'Friend'
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
+
+function paintRow(cv: HTMLCanvasElement, imgs: HTMLCanvasElement[], rightAlign: boolean) {
+  const dpr = Math.min(3, window.devicePixelRatio || 1)
+  const t = 15 // css px per mini tile
+  const step = t * 1.45 * dpr
+  const n = Math.max(1, imgs.length)
+  cv.width = Math.ceil(step * n + t * dpr * 0.6)
+  cv.height = Math.ceil(t * 1.9 * dpr)
+  cv.style.width = `${cv.width / dpr}px`
+  cv.style.height = `${cv.height / dpr}px`
+  const ctx = cv.getContext('2d')!
+  imgs.forEach((img, i) => {
+    const k = (t * 1.6 * dpr) / img.width
+    const x = rightAlign ? cv.width - (i + 1) * step : i * step
+    ctx.drawImage(img, x, (cv.height - img.height * k) / 2, img.width * k, img.height * k)
+  })
+}
+
+function resetHudLabels() {
+  scoreBox.querySelector('.label')!.textContent = 'Score'
+  bestBox.querySelector('.label')!.textContent = 'Best'
+  shownRival = shownRivalLives = -1
+}
+
 function drawShelf(spare: number) {
   const dpr = Math.min(3, window.devicePixelRatio || 1)
   const t = 15 // css px per mini tile
   if (!mini || mini.ts !== Math.round(t * dpr)) mini = makeSprites(Math.round(t * dpr))
-  const step = t * 1.45 * dpr
-  const paint = (cv: HTMLCanvasElement, imgs: HTMLCanvasElement[], rightAlign: boolean) => {
-    const n = Math.max(1, imgs.length)
-    cv.width = Math.ceil(step * n + t * dpr * 0.6)
-    cv.height = Math.ceil(t * 1.9 * dpr)
-    cv.style.width = `${cv.width / dpr}px`
-    cv.style.height = `${cv.height / dpr}px`
-    const ctx = cv.getContext('2d')!
-    imgs.forEach((img, i) => {
-      const k = (t * 1.6 * dpr) / img.width
-      const x = rightAlign ? cv.width - (i + 1) * step : i * step
-      ctx.drawImage(img, x, (cv.height - img.height * k) / 2, img.width * k, img.height * k)
-    })
-  }
+  const paint = paintRow
   paint(livesCv, Array.from({ length: Math.min(spare, 5) }, () => mini!.hero[1][2]), false)
   paint(itemsCv, [...game.collected].reverse().map((k) => mini!.bonus[k]), true)
 }
@@ -201,11 +278,13 @@ function titleCard() {
     <h1>Fabricman</h1>
     <p>Eat every stitch on the linen. Buttons turn the moths timid, so snip them while they flutter.</p>
     <button class="btn primary" id="play">Play</button>
+    <button class="btn" id="friend">Play a friend</button>
     <p class="fine">${isTouch ? 'Swipe anywhere to move' : 'Arrow keys or WASD to move. P to pause'}</p>
     <button class="btn quiet" id="how">How to play</button>
     <a class="btn quiet" href="/">All games</a>`
   renderer.el.append(card)
   card.querySelector<HTMLButtonElement>('#play')!.onclick = startGame
+  card.querySelector<HTMLButtonElement>('#friend')!.onclick = friendCard
   card.querySelector<HTMLButtonElement>('#how')!.onclick = () => howCard(titleCard)
 }
 
@@ -240,6 +319,7 @@ function howCard(back: () => void) {
       <li><b>Pearl buttons</b> make the moths timid for a few seconds. Catch them for 200, 400, 800 and 1600.</li>
       <li><b>Bonus items</b> appear under the pen. Grab them for extra points.</li>
       <li><b>Side tunnels</b> take you across the hoop, and moths slow down inside them.</li>
+      <li><b>Play a friend</b> shares one hoop between two phones. Eat a button and you can catch your friend too. Getting caught costs a life and some points.</li>
     </ul>
     <div class="row">
       <button class="btn" id="tips-again">Show tips again</button>
@@ -255,9 +335,264 @@ function howCard(back: () => void) {
   card.querySelector<HTMLButtonElement>('#back')!.onclick = back
 }
 
+// ---------- online: play a friend ----------
+
+/** Make a room or join one with a code. */
+function friendCard() {
+  sfxTap()
+  closeCard()
+  card = h('section', 'card friend')
+  card.innerHTML = `
+    <h2>Play a friend</h2>
+    <p>Share the hoop with one friend. Race for stitches, and when you eat a button you can catch them too.</p>
+    <div class="choice"><span>Getting caught<span class="sub">Points you lose</span></span>
+      <div class="seg" id="penalty">${seg(PENALTIES.map((n) => [String(n), String(n)]), String(settings().penalty))}</div></div>
+    <button class="btn primary" id="create">Create a room</button>
+    <form class="join" id="join">
+      <input id="code" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="${CODE_LENGTH + 1}" placeholder="Room code" aria-label="Room code">
+      <button class="btn" type="submit">Join</button>
+    </form>
+    <p class="fine err" id="err" hidden></p>
+    <button class="btn quiet" id="back">Back</button>`
+  renderer.el.append(card)
+  const segEl = card.querySelector<HTMLElement>('#penalty')!
+  segEl.addEventListener('click', (e) => {
+    const b = (e.target as Element).closest<HTMLButtonElement>('button')
+    if (!b) return
+    segEl.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)))
+    sfxTap()
+    saveSettings({ penalty: Number(b.value) })
+  })
+  card.querySelector<HTMLButtonElement>('#create')!.onclick = () => joinRoom(randomCode())
+  const input = card.querySelector<HTMLInputElement>('#code')!
+  card.querySelector<HTMLFormElement>('#join')!.onsubmit = (e) => {
+    e.preventDefault()
+    const code = normalizeCode(input.value)
+    const err = card!.querySelector<HTMLElement>('#err')!
+    if (!code) {
+      err.textContent = `Room codes are ${CODE_LENGTH} letters and numbers.`
+      err.hidden = false
+      return
+    }
+    joinRoom(code)
+  }
+  card.querySelector<HTMLButtonElement>('#back')!.onclick = titleCard
+}
+
+function joinRoom(code: string) {
+  unlockAudio()
+  closeCard()
+  closeSheet()
+  online?.close(true)
+  group?.close()
+  game.toTitle()
+  showBanner(null)
+  rememberGroup(code)
+  try {
+    sessionStorage.setItem(ROOM_KEY, code)
+  } catch {
+    // storage blocked: only a refresh would lose the room
+  }
+  let moving = false
+  const follow = (to: OnlineGameId) => {
+    if (to === 'fabricman' || moving) return
+    moving = true
+    location.replace(gameUrl(to, code))
+  }
+  group = connectGroup(code, 'fabricman', { onState: (g) => g.game && follow(g.game), onGo: follow, onFull: () => {} })
+  const { clientId, name } = getProfile()
+  online = new Online(code, { clientId, name }, { penalty: settings().penalty, difficulty: settings().difficulty }, {
+    room: onRoom,
+    event: onlineEvent,
+    error: (code, message) => {
+      // the group itself is still yours
+      leaveRoom(message, code === 'full' || code === 'elsewhere')
+    },
+    status: () => roomUi(),
+  })
+  updateHud(true)
+  roomUi()
+}
+
+function leaveRoom(notice?: string, keepGroup = false) {
+  online?.close(true)
+  online = null
+  lastRoom = null
+  roomCardKey = ''
+  if (keepGroup) group?.close()
+  else {
+    group?.leave()
+    forgetGroup()
+  }
+  group = null
+  try {
+    sessionStorage.removeItem(ROOM_KEY)
+  } catch {
+    // storage blocked
+  }
+  flutterOff()
+  showBanner(null)
+  resetHudLabels()
+  game.toTitle()
+  titleCard()
+  if (notice) card!.querySelector('p')!.textContent = notice
+  updateHud(true)
+  void keepAwake(false)
+  updateIfIdle()
+}
+
+let lastRoom: RoomInfo | null = null
+function onRoom(room: RoomInfo) {
+  const was = lastRoom?.status
+  lastRoom = room
+  if (room.status === 'playing' && was !== 'playing') {
+    void keepAwake(true)
+    sfxStart()
+  }
+  if (room.status !== 'playing') {
+    flutterOff()
+    void keepAwake(false)
+  }
+  roomUi()
+  updateHud(true)
+}
+
+/** The card for the room's state: waiting for a friend, or the round's result. */
+let roomCardKey = ''
+function roomUi() {
+  if (!online) return
+  const room = online.room
+  const me = online.you
+  const them = (me === 0 ? 1 : 0) as Seat
+  let key = 'none'
+  if (!room) key = `connecting:${online.status}`
+  else if (room.status === 'waiting') key = `waiting:${!!room.seats[them]}:${online.status}`
+  else if (room.status === 'over') key = `over:${room.tally}:${room.rematch}:${!!room.seats[them]}:${room.seats[them]?.connected}`
+  if (key === roomCardKey && card) return
+  roomCardKey = key
+  if (key === 'none') {
+    closeCard()
+    return
+  }
+  closeCard()
+  card = h('section', 'card room')
+  if (!room || room.status === 'waiting') {
+    const link = `${location.origin}/fabricman/?room=${online.code}`
+    const canShare = 'share' in navigator
+    card.innerHTML = `
+      <h2>${!room ? 'Connecting…' : 'Waiting for your friend'}</h2>
+      <p>Send them this link, or the code below. The game starts as soon as they join.</p>
+      <div class="code" aria-label="Room code">${online.code.split('').map((c) => `<span>${c}</span>`).join('')}</div>
+      <button class="btn primary" id="share">${canShare ? 'Share link' : 'Copy link'}</button>
+      <p class="fine">Getting caught costs ${room?.penalty ?? settings().penalty} points.</p>
+      <div class="row">
+        <button class="btn" id="leave">Leave</button>
+        <a class="btn" href="/">All games</a>
+      </div>`
+    renderer.el.append(card)
+    const share = card.querySelector<HTMLButtonElement>('#share')!
+    share.onclick = async () => {
+      sfxTap()
+      const text = 'Play Fabricman with me'
+      try {
+        if (canShare) await navigator.share({ title: 'Fabricman', text, url: link })
+        else {
+          await navigator.clipboard.writeText(link)
+          share.textContent = 'Link copied'
+        }
+      } catch {
+        // share sheet dismissed
+      }
+    }
+  } else {
+    const v = online.view
+    const mine = v.players[me]?.score ?? 0
+    const theirs = v.players[them]?.score ?? 0
+    const r = room.result
+    const gone = !room.seats[them]?.connected
+    const friend = esc(friendName())
+    const title = r?.reason === 'forfeit'
+      ? r.winner === me ? 'You win' : 'Forfeited'
+      : r?.winner === null ? "It's a draw" : r?.winner === me ? 'You win!' : `${friend} wins`
+    const [w0, w1, draws] = room.tally
+    const tally = `${me === 0 ? w0 : w1} – ${me === 0 ? w1 : w0}${draws ? `, ${draws} ${draws === 1 ? 'draw' : 'draws'}` : ''}`
+    const sub = gone
+      ? 'Your friend left.'
+      : room.rematch[me]
+        ? `Waiting for ${friend}…`
+        : room.rematch[them]
+          ? `${friend} wants a rematch.`
+          : r?.reason === 'forfeit' && r.winner === me
+            ? `${friend} dropped out.`
+            : 'Fancy another?'
+    card.innerHTML = `
+      <h2>${title}</h2>
+      <div class="vs-scores"><span class="you">${mine}</span><span class="dash">–</span><span class="them">${theirs}</span></div>
+      <p><b>Score ${tally}</b> · ${sub}</p>
+      <div class="row">
+        <button class="btn" id="leave">Leave</button>
+        <button class="btn primary" id="rematch" ${room.rematch[me] || gone ? 'disabled' : ''}>${room.rematch[me] ? 'Waiting…' : 'Rematch'}</button>
+      </div>
+      <a class="btn quiet" href="/">All games</a>`
+    renderer.el.append(card)
+    card.querySelector<HTMLButtonElement>('#rematch')!.onclick = () => {
+      sfxTap()
+      online?.rematch()
+    }
+  }
+  card.querySelector<HTMLButtonElement>('#leave')!.onclick = () => leaveRoom()
+}
+
+function onlineEvent(e: GameEvent, mine: boolean) {
+  switch (e.type) {
+    case 'pellet':
+      if (mine) sfxPellet()
+      break
+    case 'power':
+      sfxPower()
+      if (mine) haptic(12)
+      flutterOn()
+      break
+    case 'frightEnd':
+      flutterOff()
+      break
+    case 'eatMoth':
+      if (mine) {
+        sfxEatMoth(e.combo)
+        haptic(22)
+      }
+      break
+    case 'caught':
+      if (e.who === online!.you) {
+        sfxEatMoth(3)
+        haptic([20, 30, 20])
+      }
+      break
+    case 'death':
+      if (mine) {
+        sfxDeath()
+        haptic([30, 50, 70])
+      }
+      break
+    case 'bonusEat':
+      if (mine) sfxBonus()
+      break
+    case 'clear':
+      flutterOff()
+      sfxClear()
+      break
+    case 'roundOver':
+      flutterOff()
+      break
+  }
+}
+
 function startGame() {
+  if (online) leaveRoom()
+  resetHudLabels()
   unlockAudio()
   game.difficulty = settings().difficulty
+  game.mode = devVersus ? 'versus' : 'solo'
   closeCard()
   closeSheet()
   game.start()
@@ -272,7 +607,7 @@ const inRun = () => !['title', 'over'].includes(game.phase)
 function openSheet() {
   if (sheet) return
   sfxTap()
-  const running = inRun()
+  const running = !online && inRun() // an online round can't pause
   if (running) game.paused = true
   flutterOff()
   sheet = h('div', 'sheet')
@@ -294,7 +629,8 @@ function openSheet() {
     <button class="btn" id="feedback" style="width:100%">Send feedback</button>
     <div class="install"></div>
     <div class="row">
-      ${running ? '<button class="btn" id="quit">End game</button>' : '<a class="btn" href="/">All games</a>'}
+      ${running ? '<button class="btn" id="quit">End game</button>' : ''}
+      ${online ? '<button class="btn" id="leave-room">Leave game</button>' : running ? '' : '<a class="btn" href="/">All games</a>'}
       <button class="btn primary" id="resume">${running ? 'Resume' : 'Close'}</button>
     </div>`
   sheet.append(panel)
@@ -349,14 +685,22 @@ function openSheet() {
   panel.querySelector<HTMLButtonElement>('#resume')!.onclick = closeSheet
   panel.querySelector<HTMLButtonElement>('#how-sheet')!.onclick = () => {
     // keep the run paused behind the card; Got it brings back the menu
-    const prev = card ? (game.phase === 'over' ? () => overCard(game.score, game.level, false) : titleCard) : null
+    const prev = online ? () => roomUi() : card ? (game.phase === 'over' ? () => overCard(game.score, game.level, false) : titleCard) : null
     sheet?.remove()
     sheet = null
     howCard(() => {
       closeCard()
-      if (prev && !inRun()) prev()
+      roomCardKey = ''
+      if (prev && (online || !inRun())) prev()
       openSheet()
     })
+  }
+  const leaveBtn = panel.querySelector<HTMLButtonElement>('#leave-room')
+  if (leaveBtn) {
+    leaveBtn.onclick = () => {
+      closeSheet()
+      leaveRoom()
+    }
   }
   const quit = panel.querySelector<HTMLButtonElement>('#quit')
   if (quit) {
@@ -397,6 +741,7 @@ function endRun() {
 }
 
 function saveBest() {
+  if (game.versus) return
   storeBest(game.difficulty, game.score)
 }
 
@@ -464,7 +809,16 @@ function onEvent(e: GameEvent) {
       tips.show('bonus')
       break
     case 'levelStart':
+    case 'caught':
+    case 'respawn':
       break
+    case 'roundOver': {
+      flutterOff()
+      const [a, b] = e.scores
+      showBanner(e.winner === null ? 'Draw' : e.winner === 0 ? 'Red wins' : 'Green wins', `${a} – ${b}`)
+      void keepAwake(false)
+      break
+    }
   }
 }
 
@@ -474,9 +828,42 @@ let last = performance.now()
 let acc = 0
 let lastPhase = game.phase
 
+let onlinePhase = ''
+let onlineBanner = ''
+
+function onlineFrame(dt: number) {
+  const o = online!
+  o.frame(dt)
+  const v = o.view
+  const them = (o.you === 0 ? 1 : 0) as Seat
+  const away = o.room?.status === 'playing' ? o.awayFor(them) : null
+  // banner: our own connection first, then a friend who dropped, then Ready?
+  let text = ''
+  let small = ''
+  if (o.status !== 'open' && o.room) text = 'Reconnecting…'
+  else if (away !== null) {
+    text = 'Hold on'
+    small = `${esc(friendName())} dropped. Waiting ${away}s`
+  } else if (v.phase === 'ready' && o.room?.status === 'playing') text = 'Ready?'
+  const key = `${text}|${small}`
+  if (key !== onlineBanner || v.phase !== onlinePhase) {
+    onlineBanner = key
+    onlinePhase = v.phase
+    showBanner(text || null, small || undefined)
+  }
+  if (v.phase === 'play' && v.frightT <= 0) flutterOff()
+  renderer.draw(v, 1)
+  updateHud()
+}
+
 function frame(now: number) {
   const dt = Math.min(0.1, (now - last) / 1000)
   last = now
+  if (online) {
+    onlineFrame(dt)
+    requestAnimationFrame(frame)
+    return
+  }
   if (!game.paused) {
     acc += dt
     let steps = 0
@@ -490,7 +877,7 @@ function frame(now: number) {
   if (game.phase !== lastPhase) {
     lastPhase = game.phase
     if (game.phase === 'ready') showBanner('Ready?', game.level > 1 && game.phaseLeft > 1.7 ? `Level ${game.level}` : undefined)
-    else showBanner(null)
+    else if (!(game.versus && game.phase === 'over')) showBanner(null) // keep the versus result up
   }
   if (game.phase === 'play' && game.frightT > 0 && game.frightT < game.spec.blink) tips.show('blink')
   if (game.phase === 'play' && game.phaseT > 0.1) tips.playing()
@@ -537,19 +924,23 @@ window.addEventListener('resize', fitBoard)
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
-    if (inRun()) openSheet()
+    if (inRun() && !online) openSheet()
     suspendAudio()
-  }
+  } else online?.reconnectNow()
 })
+window.addEventListener('online', () => online?.reconnectNow())
 
 // boot
 applyTheme()
-if (import.meta.env.DEV) Object.assign(window, { game })
+if (debug) {
+  Object.assign(window, { game, net: () => online })
+}
 fitBoard()
 titleCard()
 updateHud(true)
+if (linkRoom) joinRoom(linkRoom)
 requestAnimationFrame((t) => {
   last = t
   requestAnimationFrame(frame)
 })
-setupPWA(() => inRun())
+setupPWA(() => inRun() || online?.room?.status === 'playing')

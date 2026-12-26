@@ -1,5 +1,5 @@
 import { PartySocket } from 'partysocket'
-import type { OnlineGameId } from '../shared/games'
+import type { MatchGameId } from '../shared/games'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LOBBY_PARTY, normalizeCode, type LobbyClientMsg, type LobbyServerMsg } from '../shared/rooms'
 
@@ -16,7 +16,7 @@ export interface Matchmaking {
 }
 
 /** "Find a player": waits in this game's lobby until the server pairs you into a room. */
-export function useMatchmaking(game: OnlineGameId, clientId: string, onMatched: (code: string, waitedSec: number) => void, onTimeout?: () => void): Matchmaking {
+export function useMatchmaking(game: MatchGameId, clientId: string, onMatched: (code: string, waitedSec: number) => void, onTimeout?: () => void): Matchmaking {
   const [status, setStatus] = useState<MatchStatus>('idle')
   const [seeking, setSeeking] = useState(0)
   const [since, setSince] = useState<number | null>(null)

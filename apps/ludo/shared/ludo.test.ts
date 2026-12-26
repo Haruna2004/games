@@ -55,14 +55,6 @@ describe('ludo', () => {
   it('rejects nonsense', () => {
     for (const bad of [null, {}, { t: 'move', p: 0 }, { t: 'move', p: 0, d: 7 }, { t: 'move', p: 4, d: 1 }]) expect(rules.parse(bad)).toBeNull()
   })
-  it('opens games saved with one die', () => {
-    const { dice: _, again: __, ...rest } = two()
-    const old = { ...rest, die: 4, shown: 4, sixes: 0, pieces: set([3, -1, -1, -1]) } as unknown as State
-    const s = rules.revive!(old)
-    expect([s.dice, s.shown]).toEqual([[4], [4, 6]])
-    expect(rules.apply(s, 0, { t: 'move', p: 0, d: 4 }).turn).toBe(1)
-    expect(rules.revive!(s)).toBe(s)
-  })
   it('goes on without someone who leaves, until one is left', () => {
     let s: State = rules.newGame([true, true, true, false], 0)
     s = rules.dropOut(s, 0, 'forfeit')

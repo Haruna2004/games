@@ -2,7 +2,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "games",
   "main": "./server/index.ts",
-  "routes": [{ "pattern": "games.harunafaruk.com", "custom_domain": true }],
+  // the first is the main address; both serve the same site
+  "routes": [
+    { "pattern": "fabricgames.harunafaruk.com", "custom_domain": true },
+    { "pattern": "games.harunafaruk.com", "custom_domain": true }
+  ],
   "workers_dev": true,
   "compatibility_date": "2026-10-01",
   "assets": {
@@ -22,13 +26,15 @@
       { "name": "PatchwordsRoom", "class_name": "PatchwordsRoom" },
       { "name": "CheckersRoom", "class_name": "CheckersRoom" },
       { "name": "SnakesRoom", "class_name": "SnakesRoom" },
-      { "name": "TictactoeRoom", "class_name": "TictactoeRoom" }
+      { "name": "TictactoeRoom", "class_name": "TictactoeRoom" },
+      { "name": "FabricRoom", "class_name": "FabricRoom" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Group", "Lobby", "StitchRoom", "WhotRoom"] },
     { "tag": "v2", "new_sqlite_classes": ["LudoRoom", "ChessRoom", "PatchwordsRoom"] },
-    { "tag": "v3", "new_sqlite_classes": ["CheckersRoom", "SnakesRoom", "TictactoeRoom"] }
+    { "tag": "v3", "new_sqlite_classes": ["CheckersRoom", "SnakesRoom", "TictactoeRoom"] },
+    { "tag": "v4", "new_sqlite_classes": ["FabricRoom"] }
   ],
   // players' notes: read them with `bun run feedback`
   "d1_databases": [{ "binding": "DB", "database_name": "games-feedback", "database_id": "7bd8796c-beb7-4bc1-a31a-d45d3cf78f30", "migrations_dir": "server/migrations" }],

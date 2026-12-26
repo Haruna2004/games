@@ -1,9 +1,9 @@
 // Three stacked canvases: board (hoop + maze, drawn on resize), pellets (erased as eaten),
 // actors (cleared and redrawn every frame from pre-baked sprites).
-import type { Game } from '../game/game'
+import { DIE_TIME, type Game } from '../game/game'
 import { BONUS_SPOT, pellets, UP } from '../game/maze'
 import { BOARD_H, BOARD_W, drawBoard, fabricRect, geometry, roundRect, type Geo } from './board'
-import { C } from './palette'
+import { C, type RGB } from './palette'
 import { makeSprites, MOUTHS, type Sprites } from './sprites'
 import { backLine, ink, rgba, rng, stitches, type Pt } from './stitch'
 import { drawStitchNumber, textCells } from './stitchfont'
@@ -175,19 +175,44 @@ export class Renderer {
       }
     }
 
-    // hero
-    const hero = game.hero
-    const hx = X(lerp(hero.px, hero.x))
-    const hy = Y(lerp(hero.py, hero.y))
-    if (ph === 'dying') this.drawUnravel(ctx, hx, hy, game.phaseT)
-    else if (ph !== 'eatpause' && ph !== 'over') {
-      let mouth = 0
-      if (ph === 'play' && hero.moving) {
-        const c = (hero.walk * 1.35) % 2
-        const tri = c < 1 ? c : 2 - c
-        mouth = Math.min(MOUTHS.length - 1, Math.floor(tri * MOUTHS.length))
-      } else if (ph === 'play' || ph === 'clear') mouth = 1
-      blit(this.sp.hero[ph === 'title' ? 1 : hero.dir][mouth], hx, hy)
+    // heroes (solo: one; versus: this device's player in red, the rival in moss)
+    for (const p of game.players) {
+      const hero = p.hero
+      const mine = p.id === game.redSeat
+      const frames = mine ? this.sp.hero : this.sp.rival
+      const col = mine ? C.hero : C.rival
+      const hx = X(lerp(hero.px, hero.x))
+      const hy = Y(lerp(hero.py, hero.y))
+      if (p.out) continue
+      if (game.versus && p.dying > 0) {
+        this.drawUnravel(ctx, hx, hy, DIE_TIME - p.dying, frames, col)
+        continue
+      }
+      if (ph === 'dying') this.drawUnravel(ctx, hx, hy, game.phaseT, frames, col)
+      else if ((ph !== 'eatpause' || game.versus) && ph !== 'over') {
+        let mouth = 0
+        if (ph === 'play' && hero.moving) {
+          const c = (hero.walk * 1.35) % 2
+          const tri = c < 1 ? c : 2 - c
+          mouth = Math.min(MOUTHS.length - 1, Math.floor(tri * MOUTHS.length))
+        } else if (ph === 'play' || ph === 'clear') mouth = 1
+        // powered: a soft halo of its own thread colour, quickening as the power runs out
+        if (game.powered === p.id) {
+          const fast = game.frightT < game.spec.blink
+          const k = 0.5 + 0.5 * Math.sin(t * (fast ? 16 : 7))
+          const g = ctx.createRadialGradient(hx, hy, ts * 0.5, hx, hy, ts * 1.25)
+          g.addColorStop(0, rgba(col, 0.38 * (0.6 + 0.4 * k)))
+          g.addColorStop(1, rgba(col, 0))
+          ctx.fillStyle = g
+          ctx.beginPath()
+          ctx.arc(hx, hy, ts * 1.25, 0, Math.PI * 2)
+          ctx.fill()
+        }
+        // respawn safety: the disc flickers
+        if (p.safe > 0) ctx.globalAlpha = Math.floor(p.safe * 8) % 2 ? 0.35 : 0.9
+        blit(frames[ph === 'title' ? 1 : hero.dir][mouth], hx, hy)
+        ctx.globalAlpha = 1
+      }
     }
 
     // points
@@ -210,9 +235,9 @@ export class Renderer {
   }
 
   /** Losing a life: the disc spins, shrinks and pulls out into a loose thread. */
-  private drawUnravel(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
+  private drawUnravel(ctx: CanvasRenderingContext2D, x: number, y: number, t: number, frames = this.sp.hero, col: RGB = C.hero) {
     const { ts } = this.g
-    const spr = this.sp.hero[UP][0]
+    const spr = frames[UP][0]
     if (t < 0.45) {
       ctx.drawImage(spr, x - spr.width / 2, y - spr.height / 2)
       return
@@ -238,7 +263,7 @@ export class Renderer {
       ctx.beginPath()
       pts.forEach(([px, py], i) => (i ? ctx.lineTo(px + ts * 0.04, py + ts * 0.06) : ctx.moveTo(px + ts * 0.04, py + ts * 0.06)))
       ctx.stroke()
-      ctx.strokeStyle = rgba(C.hero)
+      ctx.strokeStyle = rgba(col)
       ctx.lineWidth = ts * 0.1
       ctx.beginPath()
       pts.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)))

@@ -8,7 +8,7 @@ import './hub.css'
 import { setupBeacon } from '@kit/lib/beacon'
 import { getProfile, updateProfile, type ThemePref } from '@kit/lib/profile'
 import { connectGroup, forgetGroup, gameUrl, groupLink, rememberGroup, rememberedGroup, type GroupConnection } from '@kit/net/group'
-import { GAMES, GAME_IDS, isOnlineGame, seatsLabel, type GameId } from '@kit/shared/games'
+import { GAMES, GAME_IDS, isOnlineGame, seatsLabel, type GameId, type GameInfo } from '@kit/shared/games'
 import type { GroupState } from '@kit/shared/group'
 import { CODE_LENGTH, NAME_MAX, cleanName, normalizeCode, randomCode } from '@kit/shared/rooms'
 import { h } from '@kit/lib/dom'
@@ -203,7 +203,7 @@ function render() {
   renderFriends()
   for (const [g, { el, note }] of patches) {
     const why = blocked(g)
-    note.textContent = why ?? (isOnlineGame(g) ? seatsLabel(g) : code ? 'Solo, on your own' : 'Solo')
+    note.textContent = why ?? ((GAMES[g] as GameInfo).solo && !code ? `Solo or ${seatsLabel(g)}` : seatsLabel(g))
     el.classList.toggle('is-off', !!why)
     el.setAttribute('aria-disabled', String(!!why))
   }
@@ -293,14 +293,22 @@ window.addEventListener('pageshow', (e) => e.persisted && location.reload())
 
 setupBeacon()
 
-// Updates swap in straight away on a fresh visit, otherwise when you next look away. Never mid-tap.
-let touched = false
-window.addEventListener('pointerdown', () => (touched = true), { once: true })
+// Nothing here can be lost, so a new version swaps in as soon as you pause: no box open, nobody typing or tapping.
+let touchedAt = 0
+for (const e of ['pointerdown', 'scroll', 'keydown']) window.addEventListener(e, () => (touchedAt = Date.now()), { passive: true })
+const settled = () => !leaving && !document.querySelector('dialog[open]') && !(document.activeElement instanceof HTMLInputElement) && Date.now() - touchedAt > 1200
+function whenSettled(run: () => void) {
+  if (settled() || document.visibilityState === 'hidden') run()
+  else setTimeout(() => whenSettled(run), 400)
+}
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   const update = registerSW({
-    onNeedRefresh() {
-      if (!touched && !document.querySelector('dialog[open]')) return void update(true)
-      document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && void update(true), { once: true })
+    immediate: true,
+    onNeedRefresh: () => whenSettled(() => void update(true)),
+    onNeedReload: () => whenSettled(() => location.reload()),
+    onRegisteredSW(_url, reg) {
+      // coming back to a tab or a home-screen app isn't a page load, so ask for news then
+      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && navigator.onLine && reg?.update().catch(() => {}))
     },
   })
 }

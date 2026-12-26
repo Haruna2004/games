@@ -11,6 +11,8 @@ import {
 export const STEP = 1 / 60
 
 export type Phase = 'title' | 'ready' | 'play' | 'eatpause' | 'dying' | 'clear' | 'over'
+/** solo: the classic game. versus: two players share one hoop (no eat pauses, no level 2). */
+export type Mode = 'solo' | 'versus'
 export type MothMode = 'pen' | 'leaving' | 'active' | 'eaten' | 'entering'
 
 /** 0 chaser, 1 ambusher, 2 flanker, 3 shy */
@@ -28,6 +30,22 @@ export interface Hero {
   stall: number
   /** Distance walked, drives the chomp. */
   walk: number
+}
+
+/** One person's hero and their tally. Solo has one, versus has two. */
+export interface Player {
+  id: number
+  hero: Hero
+  score: number
+  lives: number
+  extraGiven: boolean
+  combo: number
+  /** versus: seconds of respawn safety left (moths and the rival can't catch you). */
+  safe: number
+  /** versus: seconds left of the unravel after being caught; 0 while alive. */
+  dying: number
+  /** versus: no lives left. */
+  out: boolean
 }
 
 export interface Moth {
@@ -51,16 +69,20 @@ export interface Popup {
   t: number
 }
 
+// `who` is the player index (always 0 in solo).
 export type GameEvent =
   | { type: 'start' }
-  | { type: 'pellet'; x: number; y: number }
-  | { type: 'power'; x: number; y: number }
-  | { type: 'eatMoth'; points: number; combo: number }
+  | { type: 'pellet'; x: number; y: number; who: number }
+  | { type: 'power'; x: number; y: number; who: number }
+  | { type: 'eatMoth'; points: number; combo: number; who: number }
   | { type: 'frightEnd' }
   | { type: 'bonusShow' }
-  | { type: 'bonusEat'; points: number }
-  | { type: 'death' }
-  | { type: 'lifeLost'; lives: number }
+  | { type: 'bonusEat'; points: number; who: number }
+  | { type: 'death'; who: number }
+  | { type: 'lifeLost'; lives: number; who: number }
+  | { type: 'caught'; who: number; victim: number; points: number }
+  | { type: 'respawn'; who: number }
+  | { type: 'roundOver'; winner: number | null; scores: number[] }
   | { type: 'clear'; level: number }
   | { type: 'levelStart'; level: number }
   | { type: 'extraLife' }
@@ -79,26 +101,40 @@ const EPS = 1e-6
 
 const phaseLen: Partial<Record<Phase, number>> = { eatpause: 0.75, dying: 1.9, clear: 2.6 }
 
+/** versus: each player starts and respawns on their own side of the pen. */
+export const SPAWNS: { x: number; y: number; dir: Dir }[] = [
+  { x: HERO_START.x - 2, y: HERO_START.y, dir: LEFT },
+  { x: HERO_START.x + 2, y: HERO_START.y, dir: 3 as Dir },
+]
+export const SAFE_TIME = 2
+export const DIE_TIME = 1.9
+export const PENALTIES = [200, 500, 1000] as const
+const CATCH = 0.6 // how close (tiles) a powered player must get to catch the rival
+
 export class Game {
   phase: Phase = 'title'
   phaseT = 0
+  /** Chosen mode; takes effect at the next start(). */
+  mode: Mode = 'solo'
+  /** versus: points a caught player loses (and the catcher gains when it's a catch). */
+  penalty: number = PENALTIES[1]
   paused = false
   level = 1
   /** Chosen difficulty; takes effect at the next start(). */
   difficulty: Difficulty = 'relaxed'
   spec: LevelSpec = level(1)
-  score = 0
-  lives = START_LIVES
-  extraGiven = false
+  players: Player[] = []
+  /** Cosmetic: which player is drawn in red (online: this device's seat). */
+  redSeat = 0
+  /** versus: who ate the last button and can catch the rival, or null. */
+  powered: number | null = null
   readonly total = pellets.length
   left = pellets.length
   /** 1 = still there, 0 = eaten. Indexed like `pellets`. */
   readonly present = new Uint8Array(pellets.length)
   private pelletIndex = new Map<number, number>()
-  hero!: Hero
   moths!: Moth[]
   frightT = 0
-  combo = 0
   private wave = 0
   private waveT = 0
   private idleT = 0
@@ -116,17 +152,47 @@ export class Game {
 
   constructor() {
     pellets.forEach((p, i) => this.pelletIndex.set(p.y * W + p.x, i))
+    this.players = [this.newPlayer(0)]
     this.resetBoard()
     this.resetActors()
+  }
+
+  // Solo shorthands (player 0), used by the shell and renderer.
+  get hero() {
+    return this.players[0].hero
+  }
+  get score() {
+    return this.players[0].score
+  }
+  get lives() {
+    return this.players[0].lives
+  }
+  get combo() {
+    return this.players[0].combo
+  }
+  get versus() {
+    return this.mode === 'versus'
+  }
+
+  private newPlayer(id: number): Player {
+    return { id, hero: this.spawnHero(id), score: 0, lives: START_LIVES, extraGiven: false, combo: 0, safe: 0, dying: 0, out: false }
+  }
+
+  private spawnHero(id: number): Hero {
+    const s = this.mode === 'versus' ? SPAWNS[id] : { ...HERO_START, dir: LEFT }
+    return { x: s.x, y: s.y, px: s.x, py: s.y, dir: s.dir, want: null, moving: true, stall: 0, walk: 0 }
+  }
+
+  /** In play and on the board (not unravelling, not out). */
+  alive(p: Player) {
+    return p.dying <= 0 && !p.out
   }
 
   // ---------- lifecycle ----------
 
   start() {
     this.level = 1
-    this.score = 0
-    this.lives = START_LIVES
-    this.extraGiven = false
+    this.players = (this.mode === 'versus' ? [0, 1] : [0]).map((id) => this.newPlayer(id))
     this.collected = []
     this.startLevel(true)
     this.emit({ type: 'start' })
@@ -156,7 +222,13 @@ export class Game {
   }
 
   private resetActors() {
-    this.hero = { x: HERO_START.x, y: HERO_START.y, px: HERO_START.x, py: HERO_START.y, dir: LEFT, want: null, moving: true, stall: 0, walk: 0 }
+    for (const p of this.players) {
+      p.hero = this.spawnHero(p.id)
+      p.combo = 0
+      p.safe = 0
+      p.dying = 0
+    }
+    this.powered = null
     this.moths = ([0, 1, 2, 3] as MothId[]).map((id) => ({
       id,
       x: HOME_X[id],
@@ -170,7 +242,6 @@ export class Game {
       t: id * 0.37,
     }))
     this.frightT = 0
-    this.combo = 0
     this.wave = 0
     this.waveT = 0
     this.idleT = 0
@@ -178,7 +249,8 @@ export class Game {
     this.popups = []
   }
 
-  private readyLeft = 0
+  /** Length of the current timed phase. Public so an online view can mirror the server. */
+  readyLeft = 0
   private setPhase(p: Phase, len?: number) {
     this.phase = p
     this.phaseT = 0
@@ -201,17 +273,19 @@ export class Game {
   }
 
   /** Player asks to go somewhere. Kept until it can be done. */
-  steer(d: Dir) {
-    this.hero.want = d
+  steer(d: Dir, who = 0) {
+    const p = this.players[who]
+    if (p) p.hero.want = d
   }
 
   // ---------- simulation ----------
 
   tick(dt = STEP) {
     if (this.paused) return
-    const h = this.hero
-    h.px = h.x
-    h.py = h.y
+    for (const p of this.players) {
+      p.hero.px = p.hero.x
+      p.hero.py = p.hero.y
+    }
     for (const m of this.moths) {
       m.px = m.x
       m.py = m.y
@@ -238,6 +312,7 @@ export class Game {
         return
       case 'clear':
         if (this.phaseT >= this.readyLeft) {
+          if (this.versus) return this.endRound()
           this.level++
           this.startLevel()
         }
@@ -257,6 +332,7 @@ export class Game {
       this.frightT -= dt
       if (this.frightT <= 0) {
         this.frightT = 0
+        this.powered = null
         for (const m of this.moths) m.fright = false
         this.emit({ type: 'frightEnd' })
       }
@@ -278,11 +354,41 @@ export class Game {
       if (m) this.release(m)
     }
 
-    this.moveHero(dt)
-    if (this.eatAt()) return
+    if (this.versus) return this.playVersus(dt)
+    const p = this.players[0]
+    this.moveHero(p, dt)
+    if (this.eatAt(p)) return
     if (this.collide()) return
     for (const m of this.moths) this.moveMoth(m, dt)
     this.collide()
+  }
+
+  /** versus: no freeze beats. Each player is caught, unravels and respawns on their own. */
+  private playVersus(dt: number) {
+    for (const p of this.players) {
+      if (p.safe > 0) p.safe = Math.max(0, p.safe - dt)
+      if (p.dying > 0) {
+        p.dying -= dt
+        if (p.dying <= 0) {
+          p.dying = 0
+          if (p.lives <= 0) {
+            p.out = true
+            return this.endRound()
+          }
+          p.hero = this.spawnHero(p.id)
+          p.safe = SAFE_TIME
+          this.emit({ type: 'respawn', who: p.id })
+        }
+      }
+    }
+    for (const p of this.players) {
+      if (!this.alive(p)) continue
+      this.moveHero(p, dt)
+      if (this.eatAt(p)) return
+    }
+    this.collideVersus()
+    for (const m of this.moths) this.moveMoth(m, dt)
+    this.collideVersus()
   }
 
   private get scatterNow() {
@@ -295,13 +401,14 @@ export class Game {
 
   // ---------- hero ----------
 
-  private moveHero(dt: number) {
-    const h = this.hero
+  private moveHero(p: Player, dt: number) {
+    const h = p.hero
     if (h.stall > 0) {
       h.stall -= dt
       return
     }
-    const speed = BASE_SPEED * (this.frightT > 0 ? this.spec.heroFright : this.spec.hero)
+    const boosted = this.frightT > 0 && (!this.versus || this.powered === p.id)
+    const speed = BASE_SPEED * (boosted ? this.spec.heroFright : this.spec.hero)
     let dist = speed * dt
 
     // reverse at once
@@ -376,8 +483,9 @@ export class Game {
     }
   }
 
-  private eatAt(): boolean {
-    const h = this.hero
+  private eatAt(p: Player): boolean {
+    const h = p.hero
+    const who = p.id
     const tx = Math.round(h.x)
     const ty = Math.round(h.y)
     const i = tx >= 0 && tx < W ? this.pelletIndex.get(ty * W + tx) : undefined
@@ -387,14 +495,14 @@ export class Game {
       this.idleT = 0
       this.countDot()
       if (pellets[i].power) {
-        this.addScore(50)
+        this.addScore(p, 50)
         h.stall = 3 / 60
-        this.frighten()
-        this.emit({ type: 'power', x: tx, y: ty })
+        this.frighten(p)
+        this.emit({ type: 'power', x: tx, y: ty, who })
       } else {
-        this.addScore(10)
+        this.addScore(p, 10)
         h.stall = 1 / 60
-        this.emit({ type: 'pellet', x: tx, y: ty })
+        this.emit({ type: 'pellet', x: tx, y: ty, who })
       }
       const eaten = this.total - this.left
       if (this.bonusesShown < 2 && eaten >= Math.round(this.total * (this.bonusesShown ? 0.7 : 0.3))) {
@@ -411,29 +519,30 @@ export class Game {
     }
     if (this.bonus && tx === BONUS_SPOT.x && ty === BONUS_SPOT.y) {
       const pts = BONUS_POINTS[this.bonus.kind]
-      this.addScore(pts)
+      this.addScore(p, pts)
       this.collected = [...this.collected, this.bonus.kind].slice(-6)
       this.popups.push({ x: BONUS_SPOT.x, y: BONUS_SPOT.y, points: pts, t: 0 })
       this.bonus = null
-      this.emit({ type: 'bonusEat', points: pts })
+      this.emit({ type: 'bonusEat', points: pts, who })
     }
     return false
   }
 
-  private addScore(n: number) {
-    this.score += n
-    if (!this.extraGiven && this.score >= EXTRA_LIFE_AT) {
-      this.extraGiven = true
-      this.lives++
+  private addScore(p: Player, n: number) {
+    p.score += n
+    if (!this.versus && !p.extraGiven && p.score >= EXTRA_LIFE_AT) {
+      p.extraGiven = true
+      p.lives++
       this.emit({ type: 'extraLife' })
     }
   }
 
-  private frighten() {
+  private frighten(p: Player) {
     this.reverseAll()
     if (this.spec.fright <= 0) return
     this.frightT = this.spec.fright
-    this.combo = 0
+    this.powered = this.versus ? p.id : null
+    for (const q of this.players) q.combo = 0
     for (const m of this.moths) if (m.mode !== 'eaten' && m.mode !== 'entering') m.fright = true
   }
 
@@ -581,7 +690,7 @@ export class Game {
   /** Where each moth is heading right now. */
   target(m: Moth): [number, number] {
     if (m.mode === 'eaten') return [PEN_EXIT.x, PEN_EXIT.y]
-    const h = this.hero
+    const h = this.prey(m)
     const hx = Math.round(h.x)
     const hy = Math.round(h.y)
     const chaseFrantic = m.id === 0 && this.frantic > 0 && !this.allPenned
@@ -605,45 +714,136 @@ export class Game {
     }
   }
 
+  /** The hero a moth hunts: the nearest one still in play (solo: the only one). */
+  prey(m: { x: number; y: number }): Hero {
+    let best = this.players[0].hero
+    let bestD = Infinity
+    for (const p of this.players) {
+      if (!this.alive(p)) continue
+      const d = (p.hero.x - m.x) ** 2 + (p.hero.y - m.y) ** 2
+      if (d < bestD) {
+        bestD = d
+        best = p.hero
+      }
+    }
+    return best
+  }
+
   // ---------- collisions ----------
 
   private collide(): boolean {
-    const h = this.hero
+    const p = this.players[0]
+    const h = p.hero
     for (const m of this.moths) {
       if (m.mode !== 'active') continue
       const hit = m.fright ? 0.55 : this.spec.hit
       if (Math.abs(m.x - h.x) > hit || Math.abs(m.y - h.y) > hit) continue
       if (m.fright) {
-        const pts = 200 << this.combo
-        this.combo = Math.min(this.combo + 1, 3)
-        this.addScore(pts)
-        m.fright = false
-        m.mode = 'eaten'
-        this.popups.push({ x: m.x, y: m.y, points: pts, t: 0 })
+        this.eatMoth(p, m)
         this.setPhase('eatpause')
-        this.emit({ type: 'eatMoth', points: pts, combo: this.combo })
         return true
       }
       this.bonus = null
       this.setPhase('dying')
-      this.emit({ type: 'death' })
+      this.emit({ type: 'death', who: 0 })
       return true
     }
     return false
   }
 
+  private eatMoth(p: Player, m: Moth) {
+    const pts = 200 << p.combo
+    p.combo = Math.min(p.combo + 1, 3)
+    this.addScore(p, pts)
+    m.fright = false
+    m.mode = 'eaten'
+    this.popups.push({ x: m.x, y: m.y, points: pts, t: 0 })
+    this.emit({ type: 'eatMoth', points: pts, combo: p.combo, who: p.id })
+  }
+
+  private collideVersus() {
+    for (const p of this.players) {
+      if (!this.alive(p)) continue
+      const h = p.hero
+      for (const m of this.moths) {
+        if (m.mode !== 'active') continue
+        const hit = m.fright ? 0.55 : this.spec.hit
+        if (Math.abs(m.x - h.x) > hit || Math.abs(m.y - h.y) > hit) continue
+        if (m.fright) this.eatMoth(p, m)
+        else if (p.safe <= 0) {
+          this.lose(p)
+          break
+        }
+      }
+    }
+    // a powered player catches the rival
+    const c = this.powered === null ? null : this.players[this.powered]
+    if (!c || !this.alive(c)) return
+    for (const v of this.players) {
+      if (v === c || !this.alive(v) || v.safe > 0) continue
+      if (Math.abs(v.hero.x - c.hero.x) > CATCH || Math.abs(v.hero.y - c.hero.y) > CATCH) continue
+      this.addScore(c, this.penalty)
+      this.popups.push({ x: v.hero.x, y: v.hero.y, points: this.penalty, t: 0 })
+      this.emit({ type: 'caught', who: c.id, victim: v.id, points: this.penalty })
+      this.lose(v)
+    }
+  }
+
+  /** versus: caught by a moth or the rival. Costs a life and points; respawn after the unravel. */
+  private lose(p: Player) {
+    p.lives--
+    p.score = Math.max(0, p.score - this.penalty)
+    p.dying = DIE_TIME
+    p.hero.moving = false
+    p.hero.want = null
+    this.emit({ type: 'death', who: p.id })
+    if (p.lives > 0) this.emit({ type: 'lifeLost', lives: p.lives, who: p.id })
+  }
+
+  private endRound() {
+    this.bonus = null
+    this.frightT = 0
+    this.powered = null
+    for (const m of this.moths) m.fright = false
+    const [a, b] = this.players
+    const winner = a.score === b.score ? null : a.score > b.score ? 0 : 1
+    this.setPhase('over')
+    this.emit({ type: 'roundOver', winner, scores: this.players.map((p) => p.score) })
+  }
+
   private afterDying() {
-    this.lives--
-    if (this.lives <= 0) {
+    const p = this.players[0]
+    p.lives--
+    if (p.lives <= 0) {
       this.setPhase('over')
-      this.emit({ type: 'over', score: this.score, level: this.level })
+      this.emit({ type: 'over', score: p.score, level: this.level })
       return
     }
-    this.emit({ type: 'lifeLost', lives: this.lives })
+    this.emit({ type: 'lifeLost', lives: p.lives, who: 0 })
     this.resetActors()
     this.afterDeath = true
     this.deathCount = 0
     this.setPhase('ready', 1.8)
+  }
+
+  // ---------- online prediction ----------
+
+  /**
+   * Client-side prediction: move one hero a step and nibble the pellet under it, with the same
+   * stall the server applies. No scoring, no events: the server stays the judge.
+   * Returns the pellet index eaten, if any.
+   */
+  predictStep(who: number, dt = STEP): number | null {
+    const p = this.players[who]
+    if (!p || !this.alive(p) || this.phase !== 'play') return null
+    this.moveHero(p, dt)
+    const tx = Math.round(p.hero.x)
+    const ty = Math.round(p.hero.y)
+    const i = tx >= 0 && tx < W ? this.pelletIndex.get(ty * W + tx) : undefined
+    if (i === undefined || !this.present[i]) return null
+    this.present[i] = 0
+    p.hero.stall = pellets[i].power ? 3 / 60 : 1 / 60
+    return i
   }
 
   /** For tests: seeded randomness. */

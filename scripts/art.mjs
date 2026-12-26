@@ -24,6 +24,14 @@ const save = async (name, draw) => {
   console.log('drew', name)
 }
 
+// the light linen's shadows alone, as see-through black: lay it over any colour to get dyed cloth
+{
+  const { data, info } = await sharp(`${pub}textures/linen-light.webp`).removeAlpha().greyscale().raw().toBuffer({ resolveWithObject: true })
+  const rgba = Buffer.alloc(info.width * info.height * 4)
+  for (let i = 0; i < info.width * info.height; i++) rgba[i * 4 + 3] = 255 - data[i * info.channels]
+  await sharp(rgba, { raw: { width: info.width, height: info.height, channels: 4 } }).webp({ alphaQuality: 40 }).toFile(`${pub}textures/weave.webp`)
+}
+
 await save('whot', async () => {
   const cards = await import('/whot/src/render/cards.ts')
   const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)

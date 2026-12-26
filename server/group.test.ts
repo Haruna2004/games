@@ -82,7 +82,7 @@ describe('parseGroupMsg', () => {
   it('accepts valid messages only', () => {
     expect(p({ t: 'hello', clientId: 'a', name: 'b', at: 'hub', x: 1 })).toEqual({ t: 'hello', clientId: 'a', name: 'b', at: 'hub' })
     expect(p({ t: 'pick', game: 'whot' })).toEqual({ t: 'pick', game: 'whot' })
-    for (const bad of [{ t: 'pick', game: 'fabricman' }, { t: 'pick', game: 'toString' }, { t: 'hello', clientId: 'a', name: 'b', at: 'x' }, { t: 'hello', clientId: '', name: 'b', at: 'hub' }, {}, []])
+    for (const bad of [{ t: 'pick', game: 'pong' }, { t: 'pick', game: 'toString' }, { t: 'hello', clientId: 'a', name: 'b', at: 'x' }, { t: 'hello', clientId: '', name: 'b', at: 'hub' }, {}, []])
       expect(p(bad)).toBeNull()
   })
 })

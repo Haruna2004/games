@@ -15,6 +15,8 @@ interface Own {
   tips: string[]
   difficulty: Difficulty
   bests: Record<Difficulty, number>
+  /** Online rooms: points a caught player loses. */
+  penalty: number
 }
 
 export type Settings = Shared & Own
@@ -24,6 +26,7 @@ const DEFAULTS: Own = {
   tips: [],
   difficulty: 'relaxed',
   bests: { relaxed: 0, classic: 0 },
+  penalty: 500,
 }
 
 let current: Own = load()
