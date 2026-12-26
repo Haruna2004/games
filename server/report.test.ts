@@ -10,17 +10,23 @@ describe('report', () => {
     expect([at('2026-12-26T23:59:59Z'), at('2026-12-27T00:00:00Z'), at('2026-12-29T23:59:59Z'), at('2026-12-30T00:00:00Z')].map(periodOf)).toEqual([-1, 0, 0, 1])
     expect(reportSql(1)).toContain("day >= '2026-12-27' AND day < '2027-01-02'")
   })
-  it('gives numbers and growth', () => {
-    const text = formatReport([
+  it('gives numbers and growth, one subject per message, in plain text', () => {
+    const out = formatReport([
       row('person', '', 'new', 30, 20), row('person', '', 'back', 12, 15), row('visit', '', 'android', 60, 50), row('visit', '', 'ios', 20, 50),
       row('start', 'whot', 'bot', 40, 40), row('start', 'whot', 'online', 10, 0), row('start', 'ludo', 'online', 5, 0), row('open', 'chess', '', 3, 0),
-      row('time', 'whot', '', 7500, 0), row('country', '', 'NG', 40, 1), row('note', '', '', 0, 0),
+      row('time', 'whot', '', 7500, 0), row('country', '', 'NG', 40, 1), row('invite_open', '', '', 2, 2), row('note', '', '', 1, 0),
     ], 1)
-    for (const l of ['30 Dec to 1 Jan', 'People: <b>42</b> (▲ 20%)', '30 new, 12 returning', 'Visits: <b>80</b> (▼ 20%)', '2h 5m', '1. Whot: <b>50</b> (▲ 25%)', '2. Ludo: <b>5</b> (new)', '40 vs computer, 15 online', 'not played: Chess', 'Android 75%, iPhone 25%', 'NG 40', 'players: <b>0</b>']) expect(text).toContain(l)
+    expect(out).toEqual([
+      '<b>Fabric Games</b>\n30 Dec to 1 Jan\n\nPeople: <b>42</b>  +20%\nVisits: <b>80</b>  −20%\nGames played: <b>55</b>  +38%\nTime on site: <b>2h 5m</b>  new\n\n30 new people, 12 came back',
+      '<b>Games</b>\n\nWhot: <b>50</b>  +25%\nLudo: <b>5</b>  new\n\n40 against the computer\n15 online\n\nOpened, not played: Chess',
+      '<b>Friends</b>\n\nGroups started: <b>0</b>\nInvite links opened: <b>2</b>  no change',
+      '<b>Audience</b>\n\nAndroid: <b>75%</b>\niPhone: <b>25%</b>\n\nNigeria: <b>40</b>\n\nNotes from players: <b>1</b>  new',
+    ])
+    expect(out.join('')).not.toMatch(/\p{Extended_Pictographic}/u)
   })
-  it('claims no growth the first time, and copes with nothing', () => {
-    expect(formatReport([row('visit', '', 'ios', 5, 1)], 0)).not.toMatch(/▲|new\)/)
-    expect(formatReport([], 1)).toContain('People: <b>0</b>\n')
+  it('claims no growth the first time, and says little when little happened', () => {
+    expect(formatReport([row('visit', '', 'ios', 5, 1)], 0).join('')).not.toMatch(/%$|\+|new/m)
+    expect(formatReport([], 1)).toHaveLength(1)
   })
 
   afterEach(() => vi.unstubAllGlobals())

@@ -31,8 +31,8 @@ describe('feedback', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
   it('quotes the note for Telegram, with nothing in it read as markup', () => {
-    expect(feedbackMessage({ kind: 'game', text: 'Ayo please', from: null })).toBe('🎲 <b>Game request</b>\n<blockquote>Ayo please</blockquote>')
-    expect(feedbackMessage({ kind: 'problem', text: '</blockquote><a href="x">&', from: 'ludo' })).toBe('🪡 <b>Problem</b> · Ludo\n<blockquote>&lt;/blockquote&gt;&lt;a href="x"&gt;&amp;</blockquote>')
+    expect(feedbackMessage({ kind: 'game', text: 'Ayo please', from: null })).toBe('<b>Game request</b>\n<blockquote>Ayo please</blockquote>')
+    expect(feedbackMessage({ kind: 'problem', text: '</blockquote><a href="x">&', from: 'ludo' })).toBe('<b>Problem</b> from Ludo\n<blockquote>&lt;/blockquote&gt;&lt;a href="x"&gt;&amp;</blockquote>')
   })
   it('announces saved notes, up to a point, and shrugs off a failure', async () => {
     const secrets = { TELEGRAM_BOT_TOKEN: 't', TELEGRAM_CHAT_ID: '7' }

@@ -15,11 +15,11 @@ interface FeedbackEnv extends TelegramEnv {
 }
 const res = (status: number) => new Response(null, { status })
 
-const TITLES: Record<Feedback['kind'], string> = { game: '🎲 <b>Game request</b>', idea: '💡 <b>New idea</b>', problem: '🪡 <b>Problem</b>' }
+const TITLES: Record<Feedback['kind'], string> = { game: '<b>Game request</b>', idea: '<b>New idea</b>', problem: '<b>Problem</b>' }
 
 /** The Telegram message: what it is, where from, and their words as a quote. */
 export function feedbackMessage({ kind, text, from }: Feedback): string {
-  return `${TITLES[kind]}${from ? ` · ${GAMES[from].name}` : ''}\n<blockquote>${escapeHtml(text)}</blockquote>`
+  return `${TITLES[kind]}${from ? ` from ${GAMES[from].name}` : ''}\n<blockquote>${escapeHtml(text)}</blockquote>`
 }
 
 /** Tells the owner. The note is already saved, so a failure here only gets logged. */
