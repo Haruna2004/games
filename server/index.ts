@@ -31,10 +31,10 @@ function validRoom(path: string): boolean {
 // Static files come from Workers assets. The Worker runs first only for the pages
 // (link preview tags), /parties/* (rooms) and /api/* (analytics events, feedback).
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url)
     if (url.pathname === '/api/event') return handleEvent(request, env)
-    if (url.pathname === '/api/feedback') return handleFeedback(request, env)
+    if (url.pathname === '/api/feedback') return handleFeedback(request, env, ctx)
     if (url.pathname.startsWith('/api/')) return notFound()
     if (url.pathname.startsWith(FABRIC_PATH)) {
       const code = url.pathname.slice(FABRIC_PATH.length)

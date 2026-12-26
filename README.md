@@ -43,6 +43,7 @@ bun run deploy   # test, build, ship to Cloudflare
 "Ask for a game" on the front page and "Send feedback" in every menu open the same box (`kit/ui/feedback.ts`).
 Notes go to the `games-feedback` D1 database: what they wrote, which game, and when. Never who.
 Five a minute per person, 500 a day in total. Read them with `bun run feedback`, or in the Cloudflare dashboard. There's no web page for it.
+New notes also go to a Telegram bot, up to 50 a day. The secrets are `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`; change one with `bunx wrangler secret put <name>`.
 To try it locally, make the table once: `bunx wrangler d1 migrations apply games-feedback --local --persist-to apps/.wrangler/state`.
 
 ## Add a game
