@@ -1,6 +1,7 @@
 import { routePartykitRequest } from 'partyserver'
 import { PARTY as STITCH_PARTY } from '../apps/stitchfour/shared/protocol'
 import { PARTY as WHOT_PARTY } from '../apps/whot/shared/protocol'
+import { TABLE_PARTIES } from '../kit/shared/table'
 import { isOnlineGame } from '../kit/shared/games'
 import { GROUP_PARTY } from '../kit/shared/group'
 import { LOBBY_PARTY, normalizeCode } from '../kit/shared/rooms'
@@ -10,15 +11,18 @@ import { inviteCode, rewriteMeta } from './invite'
 export { Group } from './group'
 export { Lobby } from './lobby'
 export { StitchRoom } from './stitchfour/room'
+export { ChessRoom, LudoRoom, PatchwordsRoom } from './table/rooms'
 export { WhotRoom } from './whot/room'
 
 const notFound = () => new Response('Not found', { status: 404 })
+
+const ROOMS: string[] = [GROUP_PARTY, WHOT_PARTY, STITCH_PARTY, ...Object.values(TABLE_PARTIES)]
 
 /** Only real codes and real games get a Durable Object. */
 function validRoom(path: string): boolean {
   const [, party, name] = /^\/parties\/([^/]+)\/([^/]+)/.exec(path) ?? []
   if (party === LOBBY_PARTY) return isOnlineGame(name)
-  return [GROUP_PARTY, WHOT_PARTY, STITCH_PARTY].includes(party) && normalizeCode(name) === name
+  return ROOMS.includes(party) && normalizeCode(name) === name
 }
 
 // Static files come from Workers assets. The Worker runs first only for the pages

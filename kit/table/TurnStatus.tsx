@@ -1,15 +1,15 @@
 // Centre of the control row: turn text, coloured by player. The active label's thread does the rest.
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import type { Seat } from '../../shared/game'
 
 interface Props {
-  seat: Seat | null
+  /** Thread colour of whoever it's about. */
+  tone: number | null
   text: string
 }
 
-export function TurnStatus({ seat, text }: Props) {
+export function TurnStatus({ tone, text }: Props) {
   const reduce = useReducedMotion() ?? false
-  const tone = seat === null ? 'is-none' : `is-p${seat}`
+  const colour = tone === null ? 'is-none' : `is-p${tone}`
 
   return (
     <div className="status" role="status" aria-live="polite">
@@ -17,7 +17,7 @@ export function TurnStatus({ seat, text }: Props) {
         <AnimatePresence initial={false} mode="popLayout">
           <motion.span
             key={text}
-            className={`status-text ${tone}`}
+            className={`status-text ${colour}`}
             initial={reduce ? { opacity: 0 } : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reduce ? { opacity: 0 } : { opacity: 0, y: -6 }}

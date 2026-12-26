@@ -1,21 +1,23 @@
 // Main menu (from the spool button).
 import { useEffect, useState, type ReactNode } from 'react'
-import type { Level } from '../bot/search'
-import { discardQueued, track } from '@kit/lib/analytics'
-import { canVibrate } from '@kit/lib/hooks'
-import { LEVELS, LEVEL_INFO } from '../lib/levels'
-import { updateSettings, type Mode, type Settings, type ThemePref } from '../lib/settings'
-import { canPromptInstall, isIOS, isStandalone, promptInstall } from '@kit/lib/pwa'
-import { NAME_MAX, cleanName } from '../../shared/protocol'
-import type { Theme } from '@kit/lib/theme'
-import { LevelOptions, ModeOptions, PlayerCount, Rules } from './Dialogs'
-import { PatchesIcon } from '@kit/ui/icons'
-import { Sheet } from '@kit/ui/Sheet'
+import { discardQueued, track } from '../lib/analytics'
+import { canVibrate } from '../lib/hooks'
+import type { GameSettings, Level, Mode, ThemePref } from '../lib/settings'
+import { updateProfile } from '../lib/profile'
+import { canPromptInstall, isIOS, isStandalone, promptInstall } from '../lib/pwa'
+import { NAME_MAX, cleanName } from '../shared/rooms'
+import { PatchesIcon } from '../ui/icons'
+import { Sheet } from '../ui/Sheet'
+import { LEVELS, LevelOptions, ModeOptions, PlayerCount, type LevelInfo } from './Dialogs'
 
 let iosHintTracked = false // once per session, not per menu open
 
 interface Props {
-  settings: Settings
+  title: string
+  settings: GameSettings
+  levels: LevelInfo
+  /** Seats at the table per mode. Leave out for games that are always two players. */
+  players?: { bot: number; local: number }
   mode: Mode
   canNewGame: boolean
   matched: boolean // in a matched game your name is hidden behind a random one
@@ -24,12 +26,13 @@ interface Props {
   onMode: (m: Mode) => void
   onLevel: (l: Level) => void
   onPlayers: (n: number) => void
-  theme: Theme
+  /** How to play. */
+  rules: ReactNode
   onRename: (name: string) => void
   onClose: () => void
 }
 
-export function Menu({ settings, mode, canNewGame, matched, onHome, onNewGame, onMode, onLevel, onPlayers, theme, onRename, onClose }: Props) {
+export function Menu({ title, levels, players, rules, settings, mode, canNewGame, matched, onHome, onNewGame, onMode, onLevel, onPlayers, onRename, onClose }: Props) {
   const [name, setName] = useState(settings.name)
   const [installable, setInstallable] = useState(canPromptInstall)
   const commitName = () => {
@@ -45,25 +48,25 @@ export function Menu({ settings, mode, canNewGame, matched, onHome, onNewGame, o
     track('ios_hint_shown')
   }, [showIosHint])
   const setSound = (sound: boolean) => {
-    updateSettings({ sound })
+    updateProfile({ sound })
     track('setting', { key: 'sound', value: sound ? 'on' : 'off' })
   }
   const setHaptics = (haptics: boolean) => {
-    updateSettings({ haptics })
+    updateProfile({ haptics })
     track('setting', { key: 'haptics', value: haptics ? 'on' : 'off' })
   }
   const setTheme = (pref: ThemePref) => {
     if (pref === settings.theme) return
-    updateSettings({ theme: pref })
+    updateProfile({ theme: pref })
     track('setting', { key: 'theme', value: pref })
   }
   const setAnalytics = (analytics: boolean) => {
-    updateSettings({ analytics })
+    updateProfile({ analytics })
     if (!analytics) discardQueued()
   }
 
   return (
-    <Sheet title="Whot" onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <div className="btn-row">
         <button type="button" className="btn" onClick={onHome}>
           <PatchesIcon /> All games
@@ -81,13 +84,13 @@ export function Menu({ settings, mode, canNewGame, matched, onHome, onNewGame, o
 
       {mode === 'bot' && (
         <Section title="Computer">
-          <LevelOptions level={settings.level} onPick={onLevel} compact />
-          <PlayerCount value={settings.players.bot} onPick={onPlayers} bots />
+          <LevelOptions level={settings.level} info={levels} onPick={onLevel} compact />
+          {players && <PlayerCount value={players.bot} onPick={onPlayers} bots />}
         </Section>
       )}
-      {mode === 'local' && (
+      {mode === 'local' && players && (
         <Section title="Players">
-          <PlayerCount value={settings.players.local} onPick={onPlayers} />
+          <PlayerCount value={players.local} onPick={onPlayers} />
         </Section>
       )}
 
@@ -140,7 +143,7 @@ export function Menu({ settings, mode, canNewGame, matched, onHome, onNewGame, o
             {LEVELS.map((l) => (
               <tr key={l}>
                 <th>
-                  <span aria-hidden>{LEVEL_INFO[l].emoji}</span> {LEVEL_INFO[l].label}
+                  <span aria-hidden>{levels[l].emoji}</span> {levels[l].label}
                 </th>
                 <td>{stats.bot[l].wins}</td>
                 <td>{stats.bot[l].losses}</td>
@@ -188,10 +191,9 @@ export function Menu({ settings, mode, canNewGame, matched, onHome, onNewGame, o
       )}
 
       <Section title="How to play">
-        <Rules theme={theme} />
+        {rules}
       </Section>
 
-      <p className="sheet-foot">Whot · v0.1</p>
     </Sheet>
   )
 }

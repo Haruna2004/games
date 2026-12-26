@@ -125,12 +125,18 @@ body.hub {
   --cloth-whot: #8f2a43;
   --cloth-stitchfour: #55805f;
   --cloth-fabricman: #d39a35;
+  --cloth-ludo: #37757a;
+  --cloth-chess: #6f4a37;
+  --cloth-patchwords: #b9543a;
 }
 [data-theme='dark'] {
   --seam: #2c2018;
   --cloth-whot: #7c2239;
   --cloth-stitchfour: #47694f;
   --cloth-fabricman: #b37d24;
+  --cloth-ludo: #2d5f64;
+  --cloth-chess: #5d3c2c;
+  --cloth-patchwords: #9a4430;
 }
 .patch {
   position: relative;
@@ -162,6 +168,15 @@ body.hub {
 }
 .patch[data-game='stitchfour'] {
   --cloth: var(--cloth-stitchfour);
+}
+.patch[data-game='ludo'] {
+  --cloth: var(--cloth-ludo);
+}
+.patch[data-game='chess'] {
+  --cloth: var(--cloth-chess);
+}
+.patch[data-game='patchwords'] {
+  --cloth: var(--cloth-patchwords);
 }
 .patch[data-game='fabricman'] {
   --cloth: var(--cloth-fabricman);
@@ -216,24 +231,12 @@ body.hub {
   outline-offset: -6px;
   outline-color: #fffaf0;
 }
-/* not sewn yet: tailor's chalk on bare linen */
-.patch.is-soon {
-  grid-column: 1 / -1;
-  min-height: 84px;
-  justify-content: flex-end;
-  color: var(--ink-2);
-  background-color: var(--page);
-  background-image: var(--fabric);
-  background-blend-mode: normal;
-  box-shadow: none;
+/* an odd one out at the end fills its row */
+.patch:last-child {
   border-radius: 10px 10px 20px 20px;
 }
-.patch.is-soon .patch-label {
-  margin: auto 0;
-  padding-block: 0;
-}
-.patch.is-soon::after {
-  border-color: var(--stitch);
+.patch:last-child:nth-child(even) {
+  grid-column: 1 / -1;
 }
 
 @media (min-width: 820px) {

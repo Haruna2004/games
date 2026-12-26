@@ -1,7 +1,7 @@
 // Pure alarm scheduling for a room. One Durable Object alarm serves the turn
 // clock, the reconnect forfeit and idle cleanup, so it is the min of all due times.
-import type { Seat } from '../../apps/whot/shared/game'
-import { RECONNECT_MS, type RoomState } from '../../apps/whot/shared/protocol'
+import { RECONNECT_MS } from '../../kit/shared/rooms'
+import type { RoomState, Seat } from '../../kit/shared/table'
 
 export const ROOM_TTL_MS = 24 * 60 * 60 * 1000 // idle rooms are deleted after this
 

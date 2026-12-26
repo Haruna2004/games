@@ -146,7 +146,7 @@ function renderFriends() {
   const now = inGame()
   const status = !group || !linked
     ? navigator.onLine ? 'Connecting…' : "You're offline"
-    : now ? `${now === 'whot' ? 'Whot' : GAMES[now].name} is on`
+    : now ? `${GAMES[now].name} is on`
     : here() < 2 ? 'Waiting for friends' : 'Everyone here? Pick a game'
   friends.replaceChildren(
     h('h2', {}, status),
@@ -192,10 +192,7 @@ const patches = new Map(order.map((g) => {
   el.dataset.game = g
   return [g, { el, note }] as const
 }))
-quilt.append(
-  ...[...patches.values()].map((p) => p.el),
-  h('div', { class: 'patch is-soon' }, h('span', { class: 'patch-label' }, h('strong', {}, 'Ludo'), h('span', { class: 'patch-note' }, 'Coming soon'))),
-)
+quilt.append(...[...patches.values()].map((p) => p.el))
 
 function render() {
   renderFriends()

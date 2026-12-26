@@ -9,16 +9,22 @@
     "not_found_handling": "404-page",
     "binding": "ASSETS",
     // pages go through the Worker so invite links get their own preview
-    "run_worker_first": ["/", "/whot/", "/stitchfour/", "/fabricman/", "/parties/*", "/api/*"]
+    "run_worker_first": ["/", "/whot/", "/stitchfour/", "/fabricman/", "/ludo/", "/chess/", "/patchwords/", "/parties/*", "/api/*"]
   },
   "durable_objects": {
     "bindings": [
       { "name": "Group", "class_name": "Group" },
       { "name": "Lobby", "class_name": "Lobby" },
       { "name": "StitchRoom", "class_name": "StitchRoom" },
-      { "name": "WhotRoom", "class_name": "WhotRoom" }
+      { "name": "WhotRoom", "class_name": "WhotRoom" },
+      { "name": "LudoRoom", "class_name": "LudoRoom" },
+      { "name": "ChessRoom", "class_name": "ChessRoom" },
+      { "name": "PatchwordsRoom", "class_name": "PatchwordsRoom" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Group", "Lobby", "StitchRoom", "WhotRoom"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Group", "Lobby", "StitchRoom", "WhotRoom"] },
+    { "tag": "v2", "new_sqlite_classes": ["LudoRoom", "ChessRoom", "PatchwordsRoom"] }
+  ],
   "observability": { "enabled": true }
 }

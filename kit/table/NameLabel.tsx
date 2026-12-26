@@ -2,15 +2,12 @@
 // beneath it; online that thread is also the turn timer (it shortens as time runs out).
 import { useEffect, useRef, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import type { Seat } from '../../shared/game'
-import type { Theme } from '@kit/lib/theme'
-import { getCardBack } from '../render/cards'
 
 interface Props {
   tag: string
   name: string
-  seat: Seat
-  theme: Theme
+  /** Thread colour, 0 to 3. */
+  tone: number
   active: boolean
   /** Livelier thread (the computer is thinking). */
   lively?: boolean
@@ -18,29 +15,25 @@ interface Props {
   deadline?: number | null
   total?: number
   side: 'left' | 'right'
-  /** Cards in this player's hand, shown as a little fan behind the label. */
-  cards?: number
+  /** Drawn behind the label, e.g. a little fan of cards. */
+  behind?: ReactNode
+  /** Image of the player's piece, before the name. */
+  swatch?: string
   muted?: boolean
   onClick?: () => void
   ariaLabel: string
   bubble?: ReactNode
 }
 
-export function NameLabel({ tag, name, seat, theme, active, lively = false, deadline = null, total = 1, side, cards = 0, muted = false, onClick, ariaLabel, bubble }: Props) {
+export function NameLabel({ tag, name, tone, active, lively = false, deadline = null, total = 1, side, behind, swatch, muted = false, onClick, ariaLabel, bubble }: Props) {
   const reduce = useReducedMotion() ?? false
   return (
     <div className={`label-slot is-${side}${muted ? ' is-muted' : ''}`}>
-      {cards > 0 && (
-        <span className="mini-fan" aria-hidden>
-          {Array.from({ length: Math.min(cards, 9) }, (_, i, a = Math.min(cards, 9)) => (
-            <img key={i} src={getCardBack(theme)} alt="" style={{ transform: `translateX(${(i - (a - 1) / 2) * 9}px) rotate(${(i - (a - 1) / 2) * 4}deg)` }} />
-          ))}
-        </span>
-      )}
+      {behind}
       <motion.button
         type="button"
         className={`label${active ? ' is-active' : ''}`}
-        data-seat={seat}
+        data-seat={tone}
         onClick={onClick}
         disabled={!onClick}
         aria-label={ariaLabel}
@@ -48,6 +41,7 @@ export function NameLabel({ tag, name, seat, theme, active, lively = false, dead
         transition={{ type: 'spring', stiffness: 420, damping: 26 }}
         whileTap={reduce || !onClick ? undefined : { scale: 0.97 }}
       >
+        {swatch && <img className="label-swatch" src={swatch} width={24} height={24} alt="" />}
         <span className="label-text">
           <span className="label-tag">{tag}</span>
           <span className="label-name">{name}</span>

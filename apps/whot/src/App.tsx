@@ -13,17 +13,21 @@ import { useTheme } from '@kit/lib/theme'
 import { useMatchmaking } from '@kit/net/lobby'
 import { useGroup } from '@kit/net/useGroup'
 import { readRoomFromUrl, roomLink, useOnlineRoom } from './net/online'
-import { ConfirmSheet, DifficultySheet, ModeSheet, ReactionsSheet, RenameSheet, RulesSheet, SHAPE_NAME, ShapeSheet, type ConfirmInfo } from './ui/Dialogs'
+import { Rules, RulesSheet, SHAPE_NAME, ShapeSheet } from './ui/Dialogs'
+import { ConfirmSheet, DifficultySheet, ModeSheet, ReactionsSheet, RenameSheet, type ConfirmInfo } from '@kit/table/Dialogs'
+import { LEVEL_INFO } from './lib/levels'
 import { ChatIcon, ChevronIcon, HelpIcon, ShareIcon, SpoolIcon, UpdateIcon } from '@kit/ui/icons'
-import { getPieceSprite } from './render/pieces'
-import { Menu } from './ui/Menu'
-import { NameLabel, ReactionBubble } from './ui/NameLabel'
+import { getPieceSprite } from '@kit/render/buttons'
+import { Menu } from '@kit/table/Menu'
+import { MiniFan } from './ui/MiniFan'
+import { NameLabel, ReactionBubble } from '@kit/table/NameLabel'
 import { MatchSearch, MatchedWaiting } from '@kit/ui/MatchSearch'
 import { GroupPanel } from '@kit/ui/GroupPanel'
 import { Offline, OnlineSheet, RoomCode, type Pieces } from '@kit/ui/OnlineSheet'
 import { Table } from './ui/Table'
-import { TurnStatus } from './ui/TurnStatus'
+import { TurnStatus } from '@kit/table/TurnStatus'
 import { applyUpdate, freshGame, justUpdated, setGameInProgress, useUpdateStatus } from '@kit/lib/pwa'
+import '@kit/table/shell.css'
 import './App.css'
 
 // ?room=CODE joins online straight away; the URL is cleaned so it isn't shared by accident.
@@ -587,9 +591,8 @@ export default function App() {
             side={i % 2 ? 'right' : 'left'}
             tag={tag}
             name={nameOf(s)}
-            seat={s}
-            theme={theme}
-            cards={playing ? n : 0}
+            tone={s}
+            behind={playing && <MiniFan cards={n} theme={theme} />}
             muted={!!view && !over && !playing}
             active={over ? result!.winner === s : view?.turn === s}
             lively={mode === 'bot'}
@@ -759,7 +762,7 @@ export default function App() {
               <HelpIcon />
             </button>
           )}
-          <TurnStatus seat={statusSeat} text={statusText} />
+          <TurnStatus tone={statusSeat} text={statusText} />
           <button type="button" className="icon-btn is-spool" onClick={() => setSheet({ id: 'menu' })} aria-label="Menu">
             <SpoolIcon />
           </button>
@@ -795,8 +798,7 @@ export default function App() {
             side="left"
             tag={mode === 'local' ? (view ? cardsTag(view.hand.length) : '') : view && inGame && !over ? cardsTag(view.hand.length) : 'You'}
             name={mine.name}
-            seat={viewer}
-            theme={theme}
+            tone={viewer}
             active={!!view && (over ? result!.winner === viewer : view.turn === viewer)}
             deadline={!over && view?.turn === viewer ? deadline : null}
             total={TURN_MS}
@@ -835,6 +837,10 @@ export default function App() {
         {sheet?.id === 'menu' && (
           <Menu
             key="menu"
+            title="Whot"
+            levels={LEVEL_INFO}
+            players={settings.players}
+            rules={<Rules theme={theme} />}
             settings={settings}
             mode={mode}
             canNewGame={!isOnline}
@@ -848,7 +854,6 @@ export default function App() {
             onMode={pickMode}
             onLevel={pickLevel}
             onPlayers={pickPlayers}
-            theme={theme}
             matched={isMatched}
             onRename={(n) => {
               updateSettings({ name: n })
@@ -861,7 +866,7 @@ export default function App() {
           />
         )}
         {sheet?.id === 'mode' && <ModeSheet key="mode" mode={mode} onPick={pickMode} onClose={close} />}
-        {sheet?.id === 'difficulty' && <DifficultySheet key="difficulty" level={level} players={settings.players.bot} onPick={pickLevel} onPlayers={pickPlayers} onClose={close} />}
+        {sheet?.id === 'difficulty' && <DifficultySheet key="difficulty" level={level} info={LEVEL_INFO} players={settings.players.bot} onPick={pickLevel} onPlayers={pickPlayers} onClose={close} />}
         {sheet?.id === 'rules' && <RulesSheet key="rules" theme={theme} onClose={close} />}
         {sheet?.id === 'shape' && (
           <ShapeSheet
@@ -932,7 +937,7 @@ export default function App() {
             }}
           />
         )}
-        {sheet?.id === 'reactions' && <ReactionsSheet key="reactions" onSend={sendReaction} cooling={cooling} onClose={close} />}
+        {sheet?.id === 'reactions' && <ReactionsSheet key="reactions" reactions={REACTIONS} onSend={sendReaction} cooling={cooling} onClose={close} />}
       </AnimatePresence>
 
       <motion.div

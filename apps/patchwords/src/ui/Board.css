@@ -1,0 +1,158 @@
+.words {
+  position: absolute;
+  display: grid;
+  grid-template: repeat(15, 1fr) / repeat(15, 1fr);
+}
+.cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  padding: 3.5%;
+  border: 0;
+  background: none;
+  font-size: inherit;
+}
+button.cell {
+  cursor: default;
+}
+.cell.is-over {
+  background: color-mix(in srgb, var(--thread-card) 42%, transparent);
+}
+.is-out {
+  opacity: 0.25;
+}
+
+/* a letter: cream cotton, burgundy thread */
+.patch-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 0.16em;
+  color: #7d1c36;
+  background: linear-gradient(145deg, #fffdf6, #f1e7d3);
+  box-shadow: inset 0 0 0 0.035em rgba(120, 90, 50, 0.3), inset 0 -0.05em 0.08em rgba(120, 90, 50, 0.22), 0 0.05em 0.09em rgba(50, 32, 14, 0.4);
+  pointer-events: none;
+}
+.patch-tile b {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.66em;
+  line-height: 1;
+  transform: translate(-0.04em, -0.03em);
+}
+.patch-tile i {
+  position: absolute;
+  right: 0.1em;
+  bottom: 0.07em;
+  font: 700 0.27em/1 var(--font-body);
+}
+.patch-tile.is-blank {
+  color: #3a5a82;
+}
+.is-new .patch-tile {
+  background: linear-gradient(145deg, #fdeec4, #f3d897);
+}
+.is-mine {
+  touch-action: none;
+}
+.is-mine .patch-tile {
+  background: linear-gradient(145deg, #eef5ea, #cfe0cc);
+}
+.is-mine.is-bad .patch-tile {
+  background: linear-gradient(145deg, #fbeae4, #eec8bd);
+}
+
+.word-dock {
+  position: relative;
+  width: min(100%, 460px);
+  display: grid;
+  gap: 8px;
+}
+.rack {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  height: 50px;
+  padding: 0 4px;
+}
+.rack-tile {
+  position: relative;
+  max-width: 50px;
+  width: 100%;
+  height: 100%;
+  justify-self: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 46px;
+  touch-action: none;
+  transition: transform 0.14s ease;
+}
+.rack-tile .patch-tile::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1.2px dashed rgba(125, 28, 54, 0.32);
+  border-radius: 0.1em;
+}
+.rack-tile.is-picked {
+  transform: translateY(-7px);
+}
+.rack-tile.is-picked .patch-tile {
+  background: linear-gradient(145deg, #fdeec4, #f3d897);
+}
+.rack-cover {
+  position: absolute;
+  inset: -4px 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+}
+.word-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 4px;
+}
+.word-btns .is-play {
+  flex: 1;
+}
+.bag {
+  min-width: 46px;
+  text-align: right;
+  font-size: 12.5px;
+  font-weight: 550;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+  width: 46px;
+  height: 46px;
+  font-size: 46px;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 6px rgba(40, 26, 12, 0.35));
+}
+.letters {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 7px;
+}
+.letters button {
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font-size: 40px;
+}
+.letters .is-on .patch-tile {
+  background: linear-gradient(145deg, #fdeec4, #f3d897);
+  outline: 2px dashed var(--thread-card);
+  outline-offset: 2px;
+}

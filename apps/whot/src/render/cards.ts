@@ -2,19 +2,11 @@
 // Each face is drawn once per theme and cached as an image URL.
 import { DECK, type Shape } from '../../shared/game'
 import { rectStitches } from './table'
-import { PALETTE, type Palette, type RGB, type Theme } from './palette'
-import { css, drawStitches, mix, rng, shadow, type Ctx, type Stitch } from '@kit/render/thread'
+import { PALETTE, type Palette, type RGB, type Theme } from '@kit/render/palette'
+import { cotton, makeCanvas, outline, satin, type Pt } from '@kit/render/cloth'
+import { css, drawStitches, mix, rng, type Ctx } from '@kit/render/thread'
 
 export const CARD_RATIO = 1.5 // height / width
-const TILT = (-32 * Math.PI) / 180 // satin stitch direction
-
-type Canvas = HTMLCanvasElement
-type MakeCanvas = (w: number, h: number) => Canvas
-let makeCanvas: MakeCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h })
-/** For scripts that draw outside a browser. */
-export const setCanvasMaker = (f: MakeCanvas) => (makeCanvas = f)
-
-type Pt = readonly [number, number]
 
 /** Corner points of a shape centred on 0,0 within radius 1. Circles are handled apart. */
 function corners(shape: Shape): Pt[] {
@@ -43,98 +35,6 @@ function trace(ctx: Ctx, pts: Pt[]) {
   ctx.beginPath()
   pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
   ctx.closePath()
-}
-
-/** Overlapping stem stitches along a closed outline. */
-function outline(pts: Pt[], w: number): Stitch[] {
-  const out: Stitch[] = []
-  pts.forEach((a, i) => {
-    const b = pts[(i + 1) % pts.length]
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1])
-    const n = Math.max(1, Math.round(len / (w * 2.4)))
-    for (let k = 0; k < n; k++) {
-      const t1 = k / n
-      const t2 = Math.min(1, (k + 1.35) / n)
-      out.push([a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1, a[0] + (b[0] - a[0]) * t2, a[1] + (b[1] - a[1]) * t2])
-    }
-  })
-  return out
-}
-
-/** Fills whatever `paint` draws (a shape or some lettering) with satin stitch. ctx must be in device px. */
-function satin(ctx: Ctx, w: number, h: number, paint: (c: Ctx) => void, color: RGB, thread: number, pal: Palette, seed: number) {
-  const threads = makeCanvas(w, h)
-  const t = threads.getContext('2d')!
-  t.fillStyle = css(mix(color, pal.shadeMix, 0.3))
-  t.fillRect(0, 0, w, h)
-  const rand = rng(seed)
-  const dx = Math.cos(TILT)
-  const dy = Math.sin(TILT)
-  const R = Math.hypot(w, h) / 2
-  const lines: Stitch[] = []
-  for (let o = -R; o <= R; o += thread * 0.62) {
-    const px = w / 2 - dy * o + (rand() - 0.5) * thread * 0.2
-    const py = h / 2 + dx * o + (rand() - 0.5) * thread * 0.2
-    lines.push([px - dx * R, py - dy * R, px + dx * R, py + dy * R])
-  }
-  drawStitches(t, lines, { color, width: thread, pal, rand, tone: 0.09, holes: false, twist: false, shadow: 0.5, light: 0.55, edge: 0.8 })
-
-  const layer = makeCanvas(w, h)
-  const l = layer.getContext('2d')!
-  l.fillStyle = '#000'
-  paint(l)
-  l.globalCompositeOperation = 'source-in'
-  l.drawImage(threads, 0, 0)
-
-  ctx.save()
-  shadow(ctx, css(pal.shadowInk, 0.42), thread * 0.9, thread * 0.25, thread * 0.45)
-  ctx.drawImage(layer, 0, 0)
-  ctx.restore()
-}
-
-function rounded(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath()
-  ctx.moveTo(x + r, y)
-  ctx.arcTo(x + w, y, x + w, y + h, r)
-  ctx.arcTo(x + w, y + h, x, y + h, r)
-  ctx.arcTo(x, y + h, x, y, r)
-  ctx.arcTo(x, y, x + w, y, r)
-  ctx.closePath()
-}
-
-const radius = (w: number) => w * 0.09
-
-/** A plain cotton patch with a fine weave and a pressed edge. */
-function cotton(ctx: Ctx, w: number, h: number, base: RGB, pal: Palette, weave: number) {
-  ctx.save()
-  rounded(ctx, 0, 0, w, h, radius(w))
-  ctx.clip()
-  ctx.fillStyle = css(base)
-  ctx.fillRect(0, 0, w, h)
-  const rand = rng(11)
-  const gap = Math.max(2, w / 74)
-  ctx.lineWidth = gap * 0.5
-  for (const [len, across, along] of [[w, h, true], [h, w, false]] as const) {
-    for (let p = 0; p < across; p += gap) {
-      ctx.strokeStyle = css(rand() < 0.5 ? pal.shadeMix : pal.lightMix, weave * (0.4 + rand()))
-      ctx.beginPath()
-      if (along) ctx.moveTo(0, p), ctx.lineTo(len, p)
-      else ctx.moveTo(p, 0), ctx.lineTo(p, len)
-      ctx.stroke()
-    }
-  }
-  const g = ctx.createLinearGradient(0, 0, w, h)
-  g.addColorStop(0, css(pal.lightMix, 0.16))
-  g.addColorStop(0.5, css(pal.lightMix, 0))
-  g.addColorStop(1, css(pal.shadowInk, 0.08))
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, w, h)
-  // folded edge
-  rounded(ctx, 0, 0, w, h, radius(w))
-  ctx.strokeStyle = css(pal.shadowInk, 0.28)
-  ctx.lineWidth = w * 0.014
-  ctx.stroke()
-  ctx.restore()
 }
 
 /** "Whot" twice, once each way up, like the back of the real deck. */

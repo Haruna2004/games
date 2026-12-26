@@ -21,6 +21,9 @@ export default defineConfig({
             hub: at('./apps/index.html'),
             whot: at('./apps/whot/index.html'),
             stitchfour: at('./apps/stitchfour/index.html'),
+            ludo: at('./apps/ludo/index.html'),
+            chess: at('./apps/chess/index.html'),
+            patchwords: at('./apps/patchwords/index.html'),
             fabricman: at('./apps/fabricman/index.html'),
             notfound: at('./apps/404.html'),
           },
@@ -58,6 +61,8 @@ export default defineConfig({
         globIgnores: ['404.html'],
         navigateFallback: null, // every page is precached under its own address
         ignoreURLParametersMatching: [/./], // ?room=CODE is still the same page
+        // the dictionary is big and only one game needs it: kept from the first time it's opened
+        runtimeCaching: [{ urlPattern: /\/patchwords\/words-\d+\.bin$/, handler: 'CacheFirst', options: { cacheName: 'words', expiration: { maxEntries: 1 } } }],
         cleanupOutdatedCaches: true,
       },
     }),

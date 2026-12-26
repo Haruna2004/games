@@ -8,6 +8,9 @@ export interface GameInfo {
 export const GAMES = {
   whot: { name: 'Whot', blurb: 'The classic card game', seats: { min: 2, max: 4 } },
   stitchfour: { name: 'Stitch Four', blurb: 'Four in a row', seats: { min: 2, max: 2 } },
+  ludo: { name: 'Ludo', blurb: 'Race four pieces home', seats: { min: 2, max: 4 } },
+  chess: { name: 'Chess', blurb: 'The old game, embroidered', seats: { min: 2, max: 2 } },
+  patchwords: { name: 'Patchwords', blurb: 'Crossword game with letter patches', seats: { min: 2, max: 4 } },
   fabricman: { name: 'Fabricman', blurb: 'A maze chase', seats: null },
 } as const satisfies Record<string, GameInfo>
 

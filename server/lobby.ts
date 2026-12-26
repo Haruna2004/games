@@ -1,6 +1,6 @@
 import { Server, getServerByName, type Connection } from 'partyserver'
 import { namePair } from '../kit/shared/names'
-import { isOnlineGame } from '../kit/shared/games'
+import { isOnlineGame, type OnlineGameId } from '../kit/shared/games'
 import { randomCode, type LobbyServerMsg } from '../kit/shared/rooms'
 import { MAX_LOBBY_CONNECTIONS, MAX_LOBBY_MSG_BYTES, byteSize, check, createLimiter, parseLobbyMsg, type Limiter } from './limits'
 import { pairKey, planMatches, pruneRecent, seekingCount, type RecentPairs, type Seeker } from './matching'
@@ -124,13 +124,29 @@ export class Lobby extends Server<Env> {
     for (let i = 0; i < 3; i++) {
       const code = randomCode()
       try {
-        const room = await (this.name === 'whot' ? getServerByName(this.env.WhotRoom, code) : getServerByName(this.env.StitchRoom, code))
-        if (await room.initMatch(namePair())) return code
+        if (await this.initMatch(code)) return code
       } catch (e) {
         console.error('lobby: room init failed', e)
       }
     }
     return null
+  }
+
+  async initMatch(code: string): Promise<boolean> {
+    const { env } = this
+    const names = namePair()
+    switch (this.name as OnlineGameId) {
+      case 'whot':
+        return (await getServerByName(env.WhotRoom, code)).initMatch(names)
+      case 'stitchfour':
+        return (await getServerByName(env.StitchRoom, code)).initMatch(names)
+      case 'ludo':
+        return (await getServerByName(env.LudoRoom, code)).initMatch(names)
+      case 'chess':
+        return (await getServerByName(env.ChessRoom, code)).initMatch(names)
+      case 'patchwords':
+        return (await getServerByName(env.PatchwordsRoom, code)).initMatch(names)
+    }
   }
 
   async schedule() {

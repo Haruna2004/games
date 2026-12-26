@@ -13,6 +13,8 @@ const server = await createServer({ server: { port: 5199 }, logLevel: 'warn' })
 await server.listen()
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1, colorScheme: 'light' })
+// pages are served from apps/, so the kit is reached by its place on disk
+await page.addInitScript((dir) => (window.KIT = dir), `/@fs${new URL('../kit', import.meta.url).pathname}`)
 await page.goto('http://localhost:5199/')
 
 const save = async (name, draw) => {
@@ -24,7 +26,7 @@ const save = async (name, draw) => {
 
 await save('whot', async () => {
   const cards = await import('/whot/src/render/cards.ts')
-  const { PALETTE } = await import('/whot/src/render/palette.ts')
+  const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
   const { DECK } = await import('/whot/shared/game.ts')
   await cards.loadCardFont()
   const c = Object.assign(document.createElement('canvas'), { width: 1400, height: 900 })
@@ -87,6 +89,107 @@ await save('fabricman', async () => {
   return c.toDataURL()
 })
 
+await save('chess', async () => {
+  const { drawMan } = await import('/chess/src/render/men.ts')
+  const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
+  const c = Object.assign(document.createElement('canvas'), { width: 1000, height: 760 })
+  const x = c.getContext('2d')
+  for (const [piece, left, top, size] of [[-6, 40, 40, 560], [5, 430, 10, 560], [-1, 20, 340, 400], [2, 290, 260, 480], [1, 660, 350, 390]]) {
+    const one = Object.assign(document.createElement('canvas'), { width: size, height: size })
+    drawMan(one.getContext('2d'), piece, size, PALETTE.light)
+    x.shadowColor = 'rgba(30,12,4,.45)'
+    x.shadowBlur = 22
+    x.shadowOffsetY = 9
+    x.drawImage(one, left, top)
+  }
+  return c.toDataURL()
+})
+
+await save('ludo', async () => {
+  const { drawPiece } = await import(`${window.KIT}/render/buttons.ts`)
+  const { cotton, satin } = await import(`${window.KIT}/render/cloth.ts`)
+  const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
+  const pal = PALETTE.light
+  const c = Object.assign(document.createElement('canvas'), { width: 1000, height: 760 })
+  const x = c.getContext('2d')
+  const put = (size, cx, cy, turn, draw) => {
+    const one = Object.assign(document.createElement('canvas'), { width: size, height: size })
+    draw(one.getContext('2d'), size)
+    x.save()
+    x.translate(cx, cy)
+    x.rotate(turn)
+    x.shadowColor = 'rgba(20,14,20,.4)'
+    x.shadowBlur = 22
+    x.shadowOffsetY = 9
+    x.drawImage(one, -size / 2, -size / 2)
+    x.restore()
+  }
+  const button = (tone, cx, cy) => put(310, cx, cy, 0, (g, s) => drawPiece(g, tone, pal, s))
+  button(3, 700, 170)
+  button(1, 250, 190)
+  button(2, 200, 500)
+  put(370, 495, 430, -0.2, (g, s) => {
+    cotton(g, s, s, pal.felt, pal, 0.05, s * 0.2)
+    satin(g, s, s, (p) => [[1, 1], [3, 1], [2, 2], [1, 3], [3, 3]].forEach(([a, b]) => (p.beginPath(), p.arc((a * s) / 4, (b * s) / 4, s * 0.09, 0, 7), p.fill())), pal.seats[0], s * 0.03, pal, 4)
+  })
+  button(0, 790, 500)
+  return c.toDataURL()
+})
+
+await save('patchwords', async () => {
+  await document.fonts.load('700 40px Lora')
+  const { cotton, satin } = await import(`${window.KIT}/render/cloth.ts`)
+  const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
+  const { LETTERS } = await import('/patchwords/shared/game.ts')
+  const pal = PALETTE.light
+  const c = Object.assign(document.createElement('canvas'), { width: 1100, height: 800 })
+  const x = c.getContext('2d')
+  const s = 200
+  const tile = (l, col, row) => {
+    const one = Object.assign(document.createElement('canvas'), { width: s, height: s })
+    const g = one.getContext('2d')
+    cotton(g, s, s, pal.felt, pal, 0.05, s * 0.12)
+    satin(g, s, s, (p) => {
+      p.textAlign = 'center'
+      p.font = `700 ${s * 0.68}px Lora`
+      p.fillText(l, s * 0.47, s * 0.72)
+      p.font = `700 ${s * 0.19}px Lora`
+      p.fillText(String(LETTERS[l][0]), s * 0.84, s * 0.9)
+    }, pal.card, s * 0.026, pal, l.charCodeAt(0))
+    x.save()
+    x.translate(130 + col * (s + 10), 130 + row * (s + 10))
+    x.rotate(((((col * 7 + row * 5) % 5) - 2) * Math.PI) / 180)
+    x.shadowColor = 'rgba(40,14,4,.42)'
+    x.shadowBlur = 18
+    x.shadowOffsetY = 8
+    x.drawImage(one, -s / 2, -s / 2)
+    x.restore()
+  }
+  // SEW down, WORD across, sharing the W
+  ;[...'SE'].forEach((l, i) => tile(l, 0, i))
+  ;[...'WORD'].forEach((l, i) => tile(l, i, 2))
+  return c.toDataURL()
+})
+
+// each new game's icon and share image, from the same art
+for (const [game, name, line, cloth] of [
+  ['chess', 'Chess', 'The old game, embroidered.', '#6f4a37'],
+  ['ludo', 'Ludo', 'Race four buttons home.', '#37757a'],
+  ['patchwords', 'Patchwords', 'Crosswords with letter patches.', '#b9543a'],
+]) {
+  await sharp(await sharp(`${pub}${game}/icon.svg`, { density: 144 }).png().toBuffer()).resize(192, 192).png({ palette: true }).toFile(`${pub}${game}/icon-192.png`)
+  const share = await browser.newPage({ viewport: { width: 1200, height: 630 }, colorScheme: 'light' })
+  await share.goto('http://localhost:5199/')
+  await share.evaluate(([game, name, line, cloth]) => {
+    document.body.innerHTML = `<div style="position:fixed;inset:0;display:grid;grid-template-columns:1fr 560px;align-items:center;gap:36px;padding:48px" class="linen">
+      <div><h1 style="font:700 ${name.length > 8 ? 88 : 128}px/1 Lora;margin:0">${name}</h1><p style="font:500 32px/1.3 'Inter Variable';color:var(--ink-2);margin:26px 0 0">${line}<br>Play alone or with friends.</p></div>
+      <div style="height:500px;border-radius:26px;position:relative;display:grid;place-items:center;background:${cloth} url(/textures/linen-light.webp) 0 0/192px;background-blend-mode:multiply;box-shadow:var(--shadow)"><i style="position:absolute;inset:12px;border:3px dashed rgba(255,246,230,.6);border-radius:17px"></i><img src="/hub/${game}.webp" style="width:470px;max-height:420px;object-fit:contain"></div></div>`
+  }, [game, name, line, cloth])
+  await share.waitForTimeout(600)
+  await sharp(await share.screenshot()).png({ palette: true, quality: 70, effort: 10 }).toFile(`${pub}${game}/og-image.png`)
+  await share.close()
+}
+
 // icons
 const svg = await sharp(`${pub}icon.svg`, { density: 144 }).png().toBuffer()
 for (const [name, size] of [['icon-192.png', 192], ['icon-512.png', 512], ['apple-touch-icon.png', 180]])
@@ -100,7 +203,7 @@ await page.addStyleTag({
   .page { max-width: none !important; width: 1200px; height: 630px; padding: 44px 48px !important; grid-template-columns: 440px 1fr !important; align-items: center !important; gap: 40px !important }
   .top { grid-column: 1 !important; padding: 0 } .top h1 { font-size: 92px !important; line-height: 1 } .icon-btn, .friends, .is-soon { display: none !important }
   .top h1::after { content: 'Play alone or with friends.'; display: block; margin-top: 26px; font: 500 30px/1.3 var(--font-body); letter-spacing: 0; color: var(--ink-2) }
-  .patch { min-height: 214px !important } .patch:first-child { min-height: 306px !important }`,
+  .patch { min-height: 138px !important } .patch:first-child { min-height: 190px !important } .patch:last-child { display: none !important } .patch-note { display: none }`,
 })
 await page.waitForTimeout(400)
 await sharp(await page.screenshot()).png({ palette: true, quality: 70, effort: 10 }).toFile(`${pub}og-image.png`)

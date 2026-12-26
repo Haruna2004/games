@@ -7,7 +7,7 @@ import { DECK, MAX_SEATS, fits, type Seat, type View } from '../../shared/game'
 import type { Theme } from '@kit/lib/theme'
 import { CARD_RATIO, getCardBack, getCardFace, getShape } from '../render/cards'
 import { drawPlaces } from '../render/table'
-import { PALETTE } from '../render/palette'
+import { PALETTE } from '@kit/render/palette'
 import { SHAPE_NAME } from './Dialogs'
 import './Table.css'
 

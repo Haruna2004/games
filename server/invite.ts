@@ -16,6 +16,9 @@ const setContent = (value: string) => ({
 const INVITES: Record<string, { title: string; text: string }> = {
   '/': { title: 'Come play with me', text: 'Tap to join, then we pick a game.' },
   '/whot/': { title: 'Come play Whot', text: 'Tap to join the table.' },
+  '/ludo/': { title: 'Come play Ludo', text: 'Tap to join the board.' },
+  '/chess/': { title: 'Play me at chess', text: 'Tap to take the other side.' },
+  '/patchwords/': { title: 'Come play Patchwords', text: 'Tap to join, seven letters each.' },
   '/stitchfour/': { title: 'Join my Stitch Four game', text: 'Tap to play four in a row, embroidered.' },
 }
 

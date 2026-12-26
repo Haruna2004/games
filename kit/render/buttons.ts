@@ -1,20 +1,19 @@
-// Player buttons: one thread colour per seat, satin stitch and cross-stitch in turn.
-// Drawn once per (seat, theme, size, dpr) and cached as a data URL.
-import type { Seat } from '../../shared/game'
+// Player buttons: one thread colour each, satin stitch and cross-stitch in turn.
+// Drawn once per (tone, theme, size, dpr) and cached as a data URL.
 import { PALETTE, type Palette, type RGB, type Theme } from './palette'
-import { css, drawStitches, mix, rng, shadow, type Ctx, type Stitch } from '@kit/render/thread'
+import { css, drawStitches, mix, rng, shadow, type Ctx, type Stitch } from './thread'
 
 /** Disc radius as a fraction of the sprite box. */
 export const DISC = 0.44
 
 /** Draw a piece into a size x size (device px) square at the origin. */
-export function drawPiece(ctx: Ctx, seat: Seat, pal: Palette, size: number) {
+export function drawPiece(ctx: Ctx, tone: number, pal: Palette, size: number) {
   const R = size * DISC
   const cx = size / 2 - size * 0.015
   const cy = size / 2 - size * 0.02
-  const base = pal.seats[seat]
-  const satiny = seat % 2 === 0
-  const rand = rng(101 * (seat + 1))
+  const base = pal.seats[tone]
+  const satiny = tone % 2 === 0
+  const rand = rng(101 * (tone + 1))
 
   // padded body + soft shadow on the fabric
   ctx.save()
@@ -120,17 +119,17 @@ function outline(
 
 const cache = new Map<string, string>()
 
-/** Cached sprite URL for a piece (browser only). Box is cssSize square; disc fills DISC*2 of it. */
-export function getPieceSprite(seat: Seat, theme: Theme, cssSize: number, dpr: number): string {
+/** Cached sprite URL for a button (browser only). Box is cssSize square; disc fills DISC*2 of it. */
+export function getPieceSprite(tone: number, theme: Theme, cssSize: number, dpr: number): string {
   const px = Math.max(8, Math.round(cssSize * dpr))
-  const key = `${seat}|${theme}|${px}`
+  const key = `${tone}|${theme}|${px}`
   let url = cache.get(key)
   if (!url) {
     const canvas = document.createElement('canvas')
     canvas.width = canvas.height = px
     const ctx = canvas.getContext('2d')
     if (!ctx) return ''
-    drawPiece(ctx, seat, PALETTE[theme], px)
+    drawPiece(ctx, tone, PALETTE[theme], px)
     url = canvas.toDataURL('image/png')
     cache.set(key, url)
     if (cache.size > 32) cache.delete(cache.keys().next().value!)

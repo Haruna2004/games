@@ -7,7 +7,7 @@ export const GAMES = GAME_IDS // sent with every event
 export const MODES = ['bot', 'local', 'online'] as const
 export const LEVELS = ['easy', 'medium', 'hard'] as const
 export const OUTCOMES = ['win', 'loss', 'draw', 'p1', 'p2', 'p3', 'p4'] as const // p1..p4 = pass & play
-export const REASONS = ['empty', 'count', 'four', 'draw', 'timeout', 'forfeit'] as const
+export const REASONS = ['empty', 'count', 'four', 'draw', 'timeout', 'forfeit', 'home', 'mate', 'stalemate', 'repetition', 'material', 'fifty', 'agreed', 'resign'] as const
 export const PLATFORMS = ['ios', 'android', 'desktop', 'other'] as const
 export const DISPLAYS = ['standalone', 'browser'] as const
 export const THEMES = ['light', 'dark'] as const
