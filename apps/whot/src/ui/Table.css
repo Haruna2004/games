@@ -1,0 +1,187 @@
+.table {
+  position: relative;
+  isolation: isolate; /* card layers stay below the sheets */
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.table-canvas,
+.flyer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.flyer {
+  z-index: 300;
+}
+.opp {
+  position: absolute;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  padding-inline: 3px;
+}
+
+/* --- cards --- */
+.card {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  touch-action: manipulation;
+}
+.card.is-live {
+  cursor: pointer;
+}
+.card:focus-visible {
+  border-radius: 9%/6%;
+}
+.card-turn {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: filter 0.2s ease;
+}
+.card-side {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 9%/6%;
+  box-shadow: 0 1px 2px rgba(50, 32, 14, 0.28), 0 3px 9px rgba(50, 32, 14, 0.16);
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.card-side.is-back {
+  transform: rotateY(180deg);
+}
+.card.is-dim .card-side {
+  filter: brightness(0.93) saturate(0.6);
+}
+
+/* --- market --- */
+.market {
+  position: absolute;
+  z-index: 5;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 8px;
+  transition: transform 0.12s ease;
+}
+.market img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 9%/6%;
+  box-shadow: 0 1px 2px rgba(40, 20, 10, 0.35);
+  -webkit-user-drag: none;
+}
+.market:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.market.is-calling {
+  animation: market-call 1.5s ease-in-out infinite;
+}
+@keyframes market-call {
+  50% {
+    transform: translateY(-5px) rotate(-1.5deg);
+  }
+}
+.market-count {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 2px var(--panel), inset 0 0 0 3.2px var(--stitch-soft), var(--lift);
+}
+
+/* --- the patch under the piles --- */
+.need-row {
+  position: absolute;
+  z-index: 40;
+  height: 36px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  pointer-events: none;
+}
+.need {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.need::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1.3px dashed var(--stitch);
+  border-radius: 7px;
+}
+.need small {
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: 13px;
+  opacity: 0.8;
+}
+.need.is-hot {
+  color: #fff8f2;
+  background: #a32a45;
+}
+.need.is-hot::before {
+  border-color: rgba(255, 248, 242, 0.5);
+}
+
+/* --- overlays --- */
+.table-overlay {
+  position: absolute;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.hand-overlay {
+  position: absolute;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.hand-overlay > * {
+  pointer-events: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .market.is-calling {
+    animation: none;
+    outline: 2px dashed var(--thread-card);
+    outline-offset: 4px;
+  }
+}
