@@ -30,8 +30,8 @@ function validRoom(path: string): boolean {
   return ROOMS.includes(party) && normalizeCode(name) === name
 }
 
-// Off while networks learn the new address: until then both addresses serve the site.
-const REDIRECT_OLD: boolean = false
+// Set to false to let the old address serve the site itself.
+const REDIRECT_OLD: boolean = true
 
 // Static files come from Workers assets. The Worker runs first only for the pages
 // (link preview tags), /parties/* (rooms) and /api/* (usage counts, feedback).
