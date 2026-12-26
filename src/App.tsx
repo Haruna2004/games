@@ -156,6 +156,12 @@ export default function App() {
   // optimistic: your card lands at once; the next server state replaces it
   const [pending, setPending] = useState<Action | null>(null)
   useEffect(() => setPending(null), [room, online.link])
+  // no answer at all: give the turn back rather than leave the table locked
+  useEffect(() => {
+    if (!pending) return
+    const id = setTimeout(() => setPending(null), 4000)
+    return () => clearTimeout(id)
+  }, [pending])
   const view: View | null = useMemo(() => {
     if (!isOnline) return viewFor(game, mode === 'local' ? game.turn : 0)
     const v = online.view

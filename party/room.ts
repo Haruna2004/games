@@ -75,7 +75,8 @@ export class WhotRoom extends Server<Env> {
     const msg = oversize ? null : parseClientMsg(typeof raw === 'string' ? raw : new TextDecoder().decode(raw))
     const verdict = check(limiter, msg?.t ?? '', now)
     if (verdict === 'abuse') return conn.close(1008, 'Too many messages')
-    if (verdict === 'drop') return
+    // the player's screen is waiting on a move, so always answer it, even when it's ignored
+    if (verdict === 'drop') return msg?.t === 'play' || msg?.t === 'draw' ? this.sendState(conn) : undefined
     if (!msg) return this.send(conn, { t: 'error', code: 'bad-msg', message: 'Bad message' })
     this.data.lastActive = now
 
