@@ -1,7 +1,7 @@
 // Anonymous usage events. No ids, names or room codes: see kit/shared/events.ts and server/events.ts.
 // Events queue in memory + localStorage and go out in small batches. Failures are silent.
 import type { EventMap, EventName } from '../shared/events'
-import { MAX_EVENTS } from '../shared/events'
+import { MAX_EVENTS, periodOf } from '../shared/events'
 import { getProfile } from './profile'
 
 const KEY = 'games:events'
@@ -17,9 +17,8 @@ interface Queued {
   [prop: string]: unknown
 }
 
-// Game events are off unless VITE_GAME_EVENTS=1 at build time (needs Analytics Engine
-// enabled + the EVENTS binding in wrangler.jsonc). Dev: log only, unless ?analytics=1.
-const enabled = import.meta.env.VITE_GAME_EVENTS === '1'
+// Automated browsers (our own tests, crawlers) don't count. Dev: log only, unless ?analytics=1.
+const enabled = !navigator.webdriver
 const send = !import.meta.env.DEV || new URLSearchParams(location.search).has('analytics')
 
 let mem: Queued[] = []
@@ -104,10 +103,48 @@ export function discardQueued() {
 
 let game = ''
 
+const SEEN = 'games:seen'
+const AWAY_MS = 30 * 60_000 // gone this long = a new visit
+
+/** Counts a visit, and this device once per report. It remembers that here, so the server needs no ids. */
+function countVisit() {
+  if (!enabled || !send || !getProfile().analytics) return
+  try {
+    const now = Date.now()
+    const seen = JSON.parse(localStorage.getItem(SEEN) ?? 'null') as { at: number; period: number } | null
+    const period = periodOf(now)
+    localStorage.setItem(SEEN, JSON.stringify({ at: now, period })) // storage first: if it's blocked, nothing is counted twice
+    if (!seen || now - seen.at > AWAY_MS) track('visit', { platform: detectPlatform() })
+    if (seen?.period !== period) track('person', { who: seen ? 'back' : 'new' })
+  } catch {
+    // storage blocked
+  }
+}
+
+let shownAt: number | null = null
+function onShown() {
+  shownAt = Date.now()
+  countVisit()
+}
+function onHidden() {
+  if (shownAt !== null) {
+    const durationSec = (Date.now() - shownAt) / 1000
+    shownAt = null
+    if (durationSec >= 3) track('time', { durationSec })
+    countVisit() // still here until now
+  }
+  void flush(true)
+}
+
+/** `id` is the game, or '' for the front page. */
 export function initAnalytics(id: string) {
   game = id
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && void flush(true))
-  window.addEventListener('pagehide', () => void flush(true)) // iOS Safari
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+  // a friend's link, not our own pages moving a group along
+  if (nav?.type === 'navigate' && new URL(nav.name).searchParams.has('room') && !document.referrer.startsWith(location.origin)) track('invite_open')
+  if (document.visibilityState === 'visible') onShown()
+  document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? onHidden() : onShown()))
+  window.addEventListener('pagehide', onHidden) // iOS Safari
   window.addEventListener('online', () => void flush())
   setTimeout(() => void flush(), DEBOUNCE_MS) // leftovers from the last session
 }

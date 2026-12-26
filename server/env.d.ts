@@ -1,9 +1,9 @@
 interface Env {
   ASSETS: Fetcher
-  EVENTS?: AnalyticsEngineDataset // optional: see .env.example
-  DB: D1Database // players' notes
+  DB: D1Database // players' notes, daily counts
   FEEDBACK_LIMIT: RateLimit
-  TELEGRAM_BOT_TOKEN?: string // secrets: where new notes are announced
+  EVENT_LIMIT: RateLimit
+  TELEGRAM_BOT_TOKEN?: string // secrets: where notes and reports go
   TELEGRAM_CHAT_ID?: string
   Group: DurableObjectNamespace<import('./group').Group>
   Lobby: DurableObjectNamespace<import('./lobby').Lobby>

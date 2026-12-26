@@ -36,8 +36,10 @@
     { "tag": "v3", "new_sqlite_classes": ["CheckersRoom", "SnakesRoom", "TictactoeRoom"] },
     { "tag": "v4", "new_sqlite_classes": ["FabricRoom"] }
   ],
-  // players' notes: read them with `bun run feedback`
+  // players' notes (`bun run feedback`) and daily counts (`bun run stats`)
   "d1_databases": [{ "binding": "DB", "database_name": "games-feedback", "database_id": "7bd8796c-beb7-4bc1-a31a-d45d3cf78f30", "migrations_dir": "server/migrations" }],
-  "ratelimits": [{ "name": "FEEDBACK_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }],
+  "ratelimits": [{ "name": "FEEDBACK_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }, { "name": "EVENT_LIMIT", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }],
+  // every morning, 8am in Lagos: sends the three-day report when one is due
+  "triggers": { "crons": ["0 7 * * *"] },
   "observability": { "enabled": true }
 }

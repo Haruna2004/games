@@ -4,9 +4,9 @@
 import { GAME_IDS } from './games'
 
 export const GAMES = GAME_IDS // sent with every event
-export const MODES = ['bot', 'local', 'online'] as const
+export const MODES = ['bot', 'local', 'online', 'solo'] as const // solo = Fabricman on your own
 export const LEVELS = ['easy', 'medium', 'hard'] as const
-export const OUTCOMES = ['win', 'loss', 'draw', 'p1', 'p2', 'p3', 'p4'] as const // p1..p4 = pass & play
+export const OUTCOMES = ['win', 'loss', 'draw', 'p1', 'p2', 'p3', 'p4', 'done'] as const // p1..p4 = pass & play, done = a solo run
 export const REASONS = ['empty', 'count', 'four', 'draw', 'timeout', 'forfeit', 'home', 'mate', 'stalemate', 'repetition', 'material', 'fifty', 'agreed', 'resign', 'three', 'cleared', 'blocked'] as const
 export const PLATFORMS = ['ios', 'android', 'desktop', 'other'] as const
 export const DISPLAYS = ['standalone', 'browser'] as const
@@ -25,7 +25,19 @@ type Mode = (typeof MODES)[number]
 type Level = (typeof LEVELS)[number]
 type None = Record<never, never>
 
+export const WHO = ['new', 'back'] as const
+
+// Reports cover three full days (UTC), counted from this date.
+export const PERIOD_DAYS = 3
+const FIRST_DAY = Date.UTC(2026, 11, 27) / 86_400_000
+export const periodStart = (period: number) => FIRST_DAY + period * PERIOD_DAYS // days since 1970
+export const periodOf = (ms: number) => Math.floor((Math.floor(ms / 86_400_000) - FIRST_DAY) / PERIOD_DAYS)
+
 export interface EventMap {
+  visit: { platform: (typeof PLATFORMS)[number] } // first page after half an hour away
+  person: { who: (typeof WHO)[number] } // once per device per report period
+  time: { durationSec: number } // a page was on screen this long
+  invite_open: None // came in through a friend's link
   app_open: { platform: (typeof PLATFORMS)[number]; display: (typeof DISPLAYS)[number]; theme: (typeof THEMES)[number]; mode: Mode }
   game_start: { mode: Mode; level?: Level }
   game_end: {

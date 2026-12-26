@@ -8,6 +8,7 @@ import { GROUP_PARTY } from '../kit/shared/group'
 import { LOBBY_PARTY, normalizeCode } from '../kit/shared/rooms'
 import { handleEvent } from './events'
 import { handleFeedback } from './feedback'
+import { sendReport } from './report'
 import { inviteCode, rewriteMeta } from './invite'
 
 export { Group } from './group'
@@ -29,7 +30,7 @@ function validRoom(path: string): boolean {
 }
 
 // Static files come from Workers assets. The Worker runs first only for the pages
-// (link preview tags), /parties/* (rooms) and /api/* (analytics events, feedback).
+// (link preview tags), /parties/* (rooms) and /api/* (usage counts, feedback).
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url)
@@ -48,4 +49,5 @@ export default {
     const isHtml = res.headers.get('content-type')?.includes('text/html')
     return request.method === 'GET' && isHtml && res.ok ? rewriteMeta(res, url, inviteCode(url)) : res
   },
+  scheduled: (_event, env) => sendReport(env),
 } satisfies ExportedHandler<Env>

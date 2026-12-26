@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { cleanCountry, handleEvent, parseBody, sanitizeEvent } from './events'
+import { cleanCountry, countersFor, handleEvent, parseBody, sanitizeEvent } from './events'
 
 const open = { e: 'app_open', platform: 'desktop', display: 'browser', theme: 'light', mode: 'bot' }
 
@@ -24,17 +24,12 @@ describe('parseBody', () => {
 })
 
 describe('sanitizeEvent', () => {
-  it('maps app_open to the column layout', () => {
-    expect(sanitizeEvent(open, 'NG')).toEqual({
-      indexes: ['app_open'],
-      blobs: ['app_open', 'bot', '', '', '', 'NG', 'desktop', 'browser', 'light', '', '', ''],
-      doubles: [0, 0, 0],
-    })
-  })
-  it('maps game_end with numbers', () => {
-    const p = sanitizeEvent({ e: 'game_end', mode: 'bot', level: 'hard', outcome: 'win', reason: 'empty', moves: 17, durationSec: 93.4 }, 'US')
-    expect(p?.blobs).toEqual(['game_end', 'bot', 'hard', 'win', 'empty', 'US', '', '', '', '', '', ''])
-    expect(p?.doubles).toEqual([17, 93, 0])
+  it('keeps known fields only', () => {
+    expect(sanitizeEvent({ ...open, game: 'whot', x: 1 })).toEqual({ ...open, game: 'whot' })
+    expect(sanitizeEvent({ e: 'game_end', mode: 'bot', level: 'hard', outcome: 'win', reason: 'empty', moves: 17, durationSec: 93.4 })).toEqual({ e: 'game_end', game: '', mode: 'bot', level: 'hard', outcome: 'win', reason: 'empty', moves: 17, durationSec: 93 })
+    expect(sanitizeEvent({ e: 'person', who: 'new' })).toEqual({ e: 'person', game: '', who: 'new' })
+    expect(sanitizeEvent({ e: 'person', who: 'Haruna' })).toBeNull()
+    expect(sanitizeEvent({ e: 'time', durationSec: 1e9 })?.durationSec).toBe(7200)
   })
   it('drops unknown events and non-objects', () => {
     expect(sanitizeEvent({ e: 'purchase' })).toBeNull()
@@ -47,13 +42,13 @@ describe('sanitizeEvent', () => {
   })
   it('ignores unknown props', () => {
     const p = sanitizeEvent({ e: 'sort', mode: 'local', name: 'mossy-fern', clientId: 'abc', room: 'ABCDEF' })
-    expect(p?.blobs).toEqual(['sort', 'local', '', '', '', '', '', '', '', '', '', ''])
+    expect(p).toEqual({ e: 'sort', game: '', mode: 'local' })
     expect(JSON.stringify(p)).not.toMatch(/mossy|abc|ABCDEF/)
   })
   it('drops events with off-enum or missing required strings', () => {
     expect(sanitizeEvent({ ...open, platform: 'windows-phone' })).toBeNull()
     expect(sanitizeEvent({ ...open, theme: undefined })).toBeNull()
-    expect(sanitizeEvent({ e: 'game_start', mode: 'solo' })).toBeNull()
+    expect(sanitizeEvent({ e: 'game_start', mode: 'nope' })).toBeNull()
     expect(sanitizeEvent({ e: 'game_start' })).toBeNull()
     expect(sanitizeEvent({ e: 'game_end', mode: 'bot', outcome: 'won' })).toBeNull()
     expect(sanitizeEvent({ e: 'install', outcome: 'maybe' })).toBeNull()
@@ -61,42 +56,46 @@ describe('sanitizeEvent', () => {
     expect(sanitizeEvent({ e: 'game_start', mode: 5 })).toBeNull()
   })
   it('only keeps level for bot games', () => {
-    expect(sanitizeEvent({ e: 'game_start', mode: 'local', level: 'easy' })?.blobs[2]).toBe('')
-    expect(sanitizeEvent({ e: 'game_start', mode: 'bot', level: 'easy' })?.blobs[2]).toBe('easy')
+    expect(sanitizeEvent({ e: 'game_start', mode: 'local', level: 'easy' })?.level).toBeUndefined()
+    expect(sanitizeEvent({ e: 'game_start', mode: 'bot', level: 'easy' })?.level).toBe('easy')
     expect(sanitizeEvent({ e: 'game_start', mode: 'bot', level: 'insane' })).toBeNull()
   })
   it('clamps numbers and ignores non-numbers', () => {
     const big = sanitizeEvent({ e: 'game_end', mode: 'local', outcome: 'p1', moves: 9999, durationSec: 1e12 })
-    expect(big?.doubles).toEqual([300, 86_400, 0])
+    expect([big?.moves, big?.durationSec]).toEqual([300, 86_400])
     const neg = sanitizeEvent({ e: 'game_abandon', mode: 'bot', moves: -5 })
-    expect(neg?.doubles).toEqual([0, 0, 0])
+    expect(neg?.moves).toBe(0)
     const nan = sanitizeEvent({ e: 'game_abandon', mode: 'bot', moves: 'lots' })
-    expect(nan?.doubles).toEqual([0, 0, 0])
-    expect(sanitizeEvent({ e: 'game_abandon', mode: 'bot', moves: Infinity })?.doubles[0]).toBe(0)
+    expect(nan?.moves).toBeUndefined()
+    expect(sanitizeEvent({ e: 'game_abandon', mode: 'bot', moves: Infinity })?.moves).toBeUndefined()
   })
   it('does not take numbers on events that have none', () => {
-    expect(sanitizeEvent({ e: 'reaction', moves: 30, durationSec: 5 })?.doubles).toEqual([0, 0, 0])
-  })
-  it('puts install outcome and update timing in blob4', () => {
-    expect(sanitizeEvent({ e: 'install', outcome: 'accepted' })?.blobs[3]).toBe('accepted')
-    expect(sanitizeEvent({ e: 'update_applied', when: 'patch' })?.blobs[3]).toBe('patch')
+    expect(sanitizeEvent({ e: 'reaction', moves: 30, durationSec: 5 })).toEqual({ e: 'reaction', game: '' })
   })
   it('validates a setting value against its key', () => {
-    expect(sanitizeEvent({ e: 'setting', key: 'theme', value: 'dark' })?.blobs.slice(9, 11)).toEqual(['theme', 'dark'])
-    expect(sanitizeEvent({ e: 'setting', key: 'level', value: 'hard' })?.blobs.slice(9, 11)).toEqual(['level', 'hard'])
+    expect(sanitizeEvent({ e: 'setting', key: 'theme', value: 'dark' })).toMatchObject({ key: 'theme', value: 'dark' })
+    expect(sanitizeEvent({ e: 'setting', key: 'level', value: 'hard' })).toMatchObject({ key: 'level', value: 'hard' })
     expect(sanitizeEvent({ e: 'setting', key: 'sound', value: 'off' })).not.toBeNull()
     expect(sanitizeEvent({ e: 'setting', key: 'sound', value: 'dark' })).toBeNull()
     expect(sanitizeEvent({ e: 'setting', key: 'name', value: 'on' })).toBeNull()
     expect(sanitizeEvent({ e: 'setting', key: 'theme', value: 'mossy-fern' })).toBeNull()
   })
   it('records which game it came from', () => {
-    expect(sanitizeEvent({ e: 'rematch', game: 'whot' })?.blobs[11]).toBe('whot')
-    expect(sanitizeEvent({ e: 'rematch', game: 'x' })?.blobs[11]).toBe('')
+    expect(sanitizeEvent({ e: 'rematch', game: 'whot' })?.game).toBe('whot')
+    expect(sanitizeEvent({ e: 'rematch', game: 'x' })?.game).toBe('')
   })
-  it('counts-only events carry nothing but the name and country', () => {
-    for (const e of ['room_create', 'room_join', 'room_full', 'rematch', 'ios_hint_shown', 'reaction']) {
-      expect(sanitizeEvent({ e, id: 3, text: 'hi' }, 'GB')?.blobs).toEqual([e, '', '', '', '', 'GB', '', '', '', '', '', ''])
-    }
+})
+
+describe('countersFor', () => {
+  const count = (o: object, country?: string) => countersFor(sanitizeEvent(o)!, country)
+  it('turns events into daily counts', () => {
+    expect(count({ e: 'person', who: 'back' }, 'NG')).toEqual([['person', '', 'back', 1], ['country', '', 'NG', 1]])
+    expect(count({ e: 'visit', platform: 'ios', game: 'ludo' })).toEqual([['visit', '', 'ios', 1]])
+    expect(count({ e: 'time', durationSec: 61, game: 'ludo' })).toEqual([['time', 'ludo', '', 61]])
+    expect(count({ e: 'time' })).toEqual([])
+    expect(count({ e: 'game_start', mode: 'solo', game: 'fabricman' })).toEqual([['start', 'fabricman', 'solo', 1]])
+    expect(count({ e: 'install', outcome: 'accepted' })).toEqual([['install', '', 'accepted', 1]])
+    expect(count({ e: 'room_create', id: 3, text: 'hi' }, 'GB')).toEqual([['room_create', '', '', 1]])
   })
 })
 
@@ -111,58 +110,42 @@ describe('cleanCountry', () => {
 })
 
 describe('handleEvent', () => {
-  const req = (body: string, init: RequestInit = {}) =>
-    new Request('https://games.example/api/event', { method: 'POST', body, ...init })
-  const fake = () => ({ writeDataPoint: vi.fn() })
-
-  it('writes valid events with the country and returns 204', async () => {
-    const EVENTS = fake()
-    const r = Object.assign(req(JSON.stringify({ events: [open, { e: 'nope' }, { e: 'sort', mode: 'bot' }] })), { cf: { country: 'NG' } })
-    const out = await handleEvent(r, { EVENTS })
-    expect(out.status).toBe(204)
-    expect(EVENTS.writeDataPoint).toHaveBeenCalledTimes(2)
-    expect(EVENTS.writeDataPoint.mock.calls[0][0].blobs[5]).toBe('NG')
+  const here = 'https://games.example'
+  const req = (body: string, headers: Record<string, string> = { origin: here }) => new Request(`${here}/api/event`, { method: 'POST', body, headers })
+  const fake = ({ limited = false, broken = false } = {}) => {
+    const saved: unknown[][] = []
+    const env = {
+      EVENT_LIMIT: { limit: async () => ({ success: !limited }) },
+      DB: { prepare: () => ({ bind: (...v: unknown[]) => v }), batch: async (rows: unknown[][]) => { if (broken) throw new Error('boom'); saved.push(...rows) } },
+    } as unknown as Parameters<typeof handleEvent>[1]
+    return { env, saved }
+  }
+  it('adds up a batch', async () => {
+    const { env, saved } = fake()
+    const start = { e: 'game_start', mode: 'bot', game: 'whot' }
+    const r = Object.assign(req(JSON.stringify({ events: [start, start, { e: 'nope' }, { e: 'person', who: 'new' }] })), { cf: { country: 'NG' } })
+    expect((await handleEvent(r, env)).status).toBe(204)
+    expect(saved).toEqual([['start', 'whot', 'bot', 2], ['person', '', 'new', 1], ['country', '', 'NG', 1]])
   })
-  it('returns 204 without a binding', async () => {
-    expect((await handleEvent(req(JSON.stringify({ events: [open] })), {})).status).toBe(204)
+  it('refuses bad payloads, other sites, floods and other methods', async () => {
+    const { env, saved } = fake()
+    const good = '{"events":[{"e":"sort","mode":"bot"}]}'
+    for (const bad of ['garbage', '{"events":[]}', 'x'.repeat(5000)]) expect((await handleEvent(req(bad), env)).status).toBe(400)
+    expect((await handleEvent(req(good, { origin: 'https://evil.example' }), env)).status).toBe(400)
+    expect((await handleEvent(req(good, {}), env)).status).toBe(400)
+    expect((await handleEvent(req(good), fake({ limited: true }).env)).status).toBe(429)
+    expect((await handleEvent(new Request(`${here}/api/event`), env)).status).toBe(405)
+    expect((await handleEvent(req('{"events":[{"e":"x"}]}'), env)).status).toBe(204)
+    expect(saved).toEqual([])
   })
-  it('returns 204 when every event is dropped', async () => {
-    const EVENTS = fake()
-    expect((await handleEvent(req('{"events":[{"e":"x"}]}'), { EVENTS })).status).toBe(204)
-    expect(EVENTS.writeDataPoint).not.toHaveBeenCalled()
-  })
-  it('rejects bad payloads with 400', async () => {
-    const EVENTS = fake()
-    expect((await handleEvent(req('garbage'), { EVENTS })).status).toBe(400)
-    expect((await handleEvent(req('{"events":[]}'), { EVENTS })).status).toBe(400)
-    expect((await handleEvent(req('x'.repeat(5000)), { EVENTS })).status).toBe(400)
-    expect((await handleEvent(req('{"events":[{"e":"sort","mode":"bot"}]}', { headers: { origin: 'https://evil.example' } }), { EVENTS })).status).toBe(400)
-    expect(EVENTS.writeDataPoint).not.toHaveBeenCalled()
-  })
-  it('allows same-origin requests', async () => {
-    const r = req('{"events":[{"e":"sort","mode":"bot"}]}', { headers: { origin: 'https://games.example' } })
-    expect((await handleEvent(r, {})).status).toBe(204)
-  })
-  it('rejects non-POST with 405', async () => {
-    const r = new Request('https://games.example/api/event', { method: 'GET' })
-    expect((await handleEvent(r, {})).status).toBe(405)
-  })
-  it('survives a throwing binding', async () => {
-    const EVENTS = { writeDataPoint: vi.fn(() => { throw new Error('boom') }) }
-    expect((await handleEvent(req(JSON.stringify({ events: [open] })), { EVENTS })).status).toBe(204)
+  it('survives a broken database', async () => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+    expect((await handleEvent(req(JSON.stringify({ events: [open] })), fake({ broken: true }).env)).status).toBe(204)
   })
 })
 
 describe('matchmaking events', () => {
-  it('accepts the match_* events', () => {
-    for (const e of ['match_seek', 'match_timeout']) expect(sanitizeEvent({ e })?.blobs[0]).toBe(e)
-    expect(sanitizeEvent({ e: 'match_found', durationSec: 12.6 })?.doubles).toEqual([0, 13, 0])
-    expect(sanitizeEvent({ e: 'match_cancel', durationSec: 4 })?.doubles).toEqual([0, 4, 0])
-    expect(sanitizeEvent({ e: 'match_fallback_bot', durationSec: 31 })?.doubles).toEqual([0, 31, 0])
-  })
   it('clamps the wait and drops ids', () => {
-    expect(sanitizeEvent({ e: 'match_found', durationSec: 99_999 })?.doubles[1]).toBe(3600)
-    const p = sanitizeEvent({ e: 'match_found', durationSec: 5, code: 'ABCDEF', clientId: 'xyz' })
-    expect(JSON.stringify(p)).not.toMatch(/ABCDEF|xyz/)
+    expect(sanitizeEvent({ e: 'match_found', durationSec: 99_999, code: 'ABCDEF', clientId: 'xyz' })).toEqual({ e: 'match_found', game: '', durationSec: 3600 })
   })
 })

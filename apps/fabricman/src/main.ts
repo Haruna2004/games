@@ -15,6 +15,7 @@ import { drawStitchNumber, textCells } from './render/stitchfont'
 import { Tips } from './ui/tips'
 import { Online } from './net/online'
 import type { RoomInfo, Seat } from './net/protocol'
+import { detectDisplay, detectPlatform, initAnalytics, track } from '@kit/lib/analytics'
 import { getProfile } from '@kit/lib/profile'
 import { connectGroup, forgetGroup, gameUrl, rememberGroup, type GroupConnection } from '@kit/net/group'
 import type { OnlineGameId } from '@kit/shared/games'
@@ -363,7 +364,10 @@ function friendCard() {
     sfxTap()
     saveSettings({ penalty: Number(b.value) })
   })
-  card.querySelector<HTMLButtonElement>('#create')!.onclick = () => joinRoom(randomCode())
+  card.querySelector<HTMLButtonElement>('#create')!.onclick = () => {
+    track('room_create')
+    joinRoom(randomCode())
+  }
   const input = card.querySelector<HTMLInputElement>('#code')!
   card.querySelector<HTMLFormElement>('#join')!.onsubmit = (e) => {
     e.preventDefault()
@@ -445,6 +449,16 @@ let lastRoom: RoomInfo | null = null
 function onRoom(room: RoomInfo) {
   const was = lastRoom?.status
   lastRoom = room
+  // one of the two reports each round; a refresh mid-round isn't a new one
+  if (online?.you === 0 && was && was !== room.status) {
+    if (room.status === 'playing') {
+      runAt = Date.now()
+      track('game_start', { mode: 'online' })
+    } else if (was === 'playing' && room.result) {
+      const { winner, reason } = room.result
+      track('game_end', { mode: 'online', outcome: winner === null ? 'draw' : winner === 0 ? 'win' : 'loss', reason: reason === 'forfeit' ? 'forfeit' : 'count', moves: 0, durationSec: (Date.now() - runAt) / 1000 })
+    }
+  }
   if (room.status === 'playing' && was !== 'playing') {
     void keepAwake(true)
     sfxStart()
@@ -587,6 +601,7 @@ function onlineEvent(e: GameEvent, mine: boolean) {
   }
 }
 
+let runAt = 0 // when this run or round began
 function startGame() {
   if (online) leaveRoom()
   resetHudLabels()
@@ -597,6 +612,8 @@ function startGame() {
   closeSheet()
   game.start()
   updateHud(true)
+  runAt = Date.now()
+  track('game_start', { mode: 'solo' })
 }
 
 // ---------- menu sheet ----------
@@ -730,6 +747,7 @@ function closeSheet() {
 }
 
 function endRun() {
+  track('game_abandon', { mode: 'solo', moves: 0 })
   flutterOff()
   saveBest()
   game.toTitle()
@@ -798,6 +816,7 @@ function onEvent(e: GameEvent) {
       const newBest = e.score > bestFor(game.difficulty) && e.score > 0
       saveBest()
       overCard(e.score, e.level, newBest)
+      track('game_end', { mode: 'solo', outcome: 'done', moves: 0, durationSec: (Date.now() - runAt) / 1000 })
       void keepAwake(false)
       updateIfIdle()
       break
@@ -932,6 +951,8 @@ window.addEventListener('online', () => online?.reconnectNow())
 
 // boot
 applyTheme()
+initAnalytics('fabricman')
+track('app_open', { platform: detectPlatform(), display: detectDisplay(), theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light', mode: 'solo' })
 if (debug) {
   Object.assign(window, { game, net: () => online })
 }

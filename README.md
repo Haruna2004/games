@@ -27,6 +27,7 @@ bun run e2e      # real browsers; needs Playwright, and `bun run build && bun ru
 bun run art      # redraws hub art and icons from the games' own renderers
 node scripts/words.mjs   # repacks the Patchwords word list (new list = new file number in shared/words.ts)
 bun run feedback # what players asked for (add a number for more)
+bun run stats    # visits, people and games so far this period
 bun run deploy   # test, build, ship to Cloudflare
 ```
 
@@ -45,6 +46,11 @@ Notes go to the `games-feedback` D1 database: what they wrote, which game, and w
 Five a minute per person, 500 a day in total. Read them with `bun run feedback`, or in the Cloudflare dashboard. There's no web page for it.
 New notes also go to a Telegram bot, up to 50 a day. The secrets are `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`; change one with `bunx wrangler secret put <name>`.
 To try it locally, make the table once: `bunx wrangler d1 migrations apply games-feedback --local --persist-to apps/.wrangler/state`.
+
+## Usage counts
+
+Pages send anonymous events (`kit/lib/analytics.ts`), and `server/events.ts` adds them up per day in D1. No ids, names or room codes are sent or kept: each device notes for itself whether it has been counted. Players can switch it off in settings, and automated browsers are skipped.
+Every three full days (UTC) a report goes to Telegram at 07:00 UTC, with growth against the three days before (`server/report.ts`). See it any time with `bun run stats`, or `bun run stats 1` for the last finished one.
 
 ## Add a game
 

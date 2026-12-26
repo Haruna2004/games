@@ -1,31 +1,12 @@
-// POST /api/event: anonymous usage events into Workers Analytics Engine.
+// POST /api/event: anonymous usage events, added up into daily counts in D1 (`stats`).
 // No ids, cookies, IPs or room codes. The only request data kept is the 2-letter country.
-// Pure parts (parseBody, sanitizeEvent) are unit tested; handleEvent does the I/O.
-//
-// Analytics Engine column layout (dataset `games_events`, empty string = n/a):
-//   index1  = event name
-//   blob1   = event name
-//   blob2   = mode      'bot' | 'local' | 'online'
-//   blob3   = level     'easy' | 'medium' | 'hard' (bot only)
-//   blob4   = outcome   game_end: 'win'|'loss'|'draw' ('p1'..'p4' in pass & play)
-//                       install: 'accepted'|'dismissed'; update_applied: 'idle'|'patch'|'fresh'
-//   blob5   = reason    'empty' | 'count' | 'four' | 'draw' | 'timeout' | 'forfeit'
-//   blob6   = country   2-letter, from Cloudflare
-//   blob7   = platform  'ios' | 'android' | 'desktop' | 'other'
-//   blob8   = display   'standalone' | 'browser'
-//   blob9   = theme     'light' | 'dark'
-//   blob10  = setting key   'sound' | 'haptics' | 'theme' | 'level'
-//   blob11  = setting value 'on' | 'off' | 'light' | 'dark' | 'system' | 'easy' | 'medium' | 'hard'
-//   blob12  = game      'whot' | 'stitchfour'
-//   double1 = moves (0..300)
-//   double2 = durationSec (0..86400; match_* = seconds spent looking, 0..3600)
-//   double3 = value (reserved, 0)
+// Pure parts (parseBody, sanitizeEvent, countersFor) are unit tested; handleEvent does the I/O.
 import {
   DISPLAYS, GAMES, INSTALL_OUTCOMES, LEVELS, MAX_BODY_BYTES, MAX_EVENTS, MODES, OUTCOMES, PLATFORMS, REASONS,
-  SETTING_KEYS, SETTING_VALUES, THEMES, UPDATE_WHENS, type EventName,
+  SETTING_KEYS, SETTING_VALUES, THEMES, UPDATE_WHENS, WHO, type EventName,
 } from '../kit/shared/events'
 
-type Field = 'mode' | 'level' | 'outcome' | 'reason' | 'platform' | 'display' | 'theme' | 'when' | 'key' | 'value' | 'moves' | 'durationSec'
+type Field = 'mode' | 'level' | 'outcome' | 'reason' | 'platform' | 'display' | 'theme' | 'when' | 'who' | 'key' | 'value' | 'moves' | 'durationSec'
 
 interface Rule {
   values?: readonly string[] // string enum
@@ -41,6 +22,10 @@ const wait: Rule = { max: 3600 } // matchmaking wait, seconds
 
 // Whitelist: event name -> allowed props. Anything else is dropped.
 const SPEC: Record<EventName, Partial<Record<Field, Rule>>> = {
+  visit: { platform: { values: PLATFORMS, required: true } },
+  person: { who: { values: WHO, required: true } },
+  time: { durationSec: { max: 7200 } }, // a screen left on isn't play
+  invite_open: none,
   app_open: {
     platform: { values: PLATFORMS, required: true },
     display: { values: DISPLAYS, required: true },
@@ -75,11 +60,8 @@ const SPEC: Record<EventName, Partial<Record<Field, Rule>>> = {
   setting: { key: { values: SETTING_KEYS, required: true }, value: { required: true, values: Object.values(SETTING_VALUES).flat() } },
 }
 
-export interface DataPoint {
-  indexes: [string]
-  blobs: string[]
-  doubles: number[]
-}
+/** An event with only known fields left. */
+export type CleanEvent = { e: EventName; game: string } & Partial<Record<Exclude<Field, 'moves' | 'durationSec'>, string>> & Partial<Record<'moves' | 'durationSec', number>>
 
 const isEvent = (name: string): name is EventName => Object.hasOwn(SPEC, name)
 
@@ -101,15 +83,14 @@ export function parseBody(text: string): unknown[] | null {
 export const cleanCountry = (v: unknown) => (typeof v === 'string' && /^[A-Z]{2}$/.test(v) ? v : '')
 
 /** Whitelists one event: unknown names/props are dropped, numbers clamped, strings must be enum values. */
-export function sanitizeEvent(raw: unknown, country = ''): DataPoint | null {
+export function sanitizeEvent(raw: unknown): CleanEvent | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null
   const o = raw as Record<string, unknown>
   const name = o.e
   if (typeof name !== 'string' || !isEvent(name)) return null
 
   const spec = SPEC[name]
-  const s: Partial<Record<Field, string>> = {}
-  const n: Partial<Record<Field, number>> = {}
+  const s: Partial<Record<Field, string | number>> = {}
   for (const [field, rule] of Object.entries(spec) as [Field, Rule][]) {
     const v = o[field]
     if (v === undefined || v === null) {
@@ -120,29 +101,40 @@ export function sanitizeEvent(raw: unknown, country = ''): DataPoint | null {
       if (typeof v !== 'string' || !rule.values.includes(v)) return null
       s[field] = v
     } else if (typeof v === 'number' && Number.isFinite(v)) {
-      n[field] = Math.min(Math.max(Math.round(v), 0), rule.max ?? 0)
+      s[field] = Math.min(Math.max(Math.round(v), 0), rule.max ?? 0)
     } else if (rule.required) return null
   }
   // a setting value must belong to its key
-  if (name === 'setting' && !SETTING_VALUES[s.key as keyof typeof SETTING_VALUES]?.includes(s.value ?? '')) return null
+  if (name === 'setting' && !SETTING_VALUES[s.key as keyof typeof SETTING_VALUES]?.includes(String(s.value))) return null
 
-  return {
-    indexes: [name],
-    blobs: [
-      name,
-      s.mode ?? '',
-      s.mode === 'bot' ? (s.level ?? '') : '',
-      s.outcome ?? s.when ?? '',
-      s.reason ?? '',
-      cleanCountry(country),
-      s.platform ?? '',
-      s.display ?? '',
-      s.theme ?? '',
-      s.key ?? '',
-      name === 'setting' ? (s.value ?? '') : '',
-      (GAMES as string[]).includes(o.game as string) ? (o.game as string) : '',
-    ],
-    doubles: [n.moves ?? 0, n.durationSec ?? 0, 0],
+  if (s.mode !== 'bot') delete s.level
+  return { ...s, e: name, game: (GAMES as string[]).includes(o.game as string) ? (o.game as string) : '' } as CleanEvent
+}
+
+export type Counter = [name: string, game: string, detail: string, n: number]
+
+/** What an event adds to the day's counts. */
+export function countersFor(ev: CleanEvent, country = ''): Counter[] {
+  const one = (name: string, detail = ''): Counter => [name, ev.game, detail, 1]
+  switch (ev.e) {
+    case 'person':
+      return [['person', '', ev.who!, 1], ['country', '', country || '??', 1]]
+    case 'visit':
+      return [['visit', '', ev.platform!, 1]]
+    case 'time':
+      return ev.durationSec ? [['time', ev.game, '', ev.durationSec]] : []
+    case 'app_open':
+      return [one('open'), ['display', '', ev.display!, 1]]
+    case 'game_start':
+      return [one('start', ev.mode)]
+    case 'game_end':
+      return [one('end', ev.outcome)]
+    case 'game_abandon':
+      return [one('abandon', ev.mode)]
+    case 'setting':
+      return [one('setting', `${ev.key}:${ev.value}`)]
+    default:
+      return [one(ev.e, ev.outcome ?? ev.when ?? '')]
   }
 }
 
@@ -156,29 +148,45 @@ interface EventRequest {
 
 const res = (status: number) => new Response(null, { status })
 
-export async function handleEvent(request: EventRequest, env: { EVENTS?: AnalyticsEngineDataset }): Promise<Response> {
+interface EventEnv {
+  DB: D1Database
+  EVENT_LIMIT: RateLimit
+}
+
+export async function handleEvent(request: EventRequest, env: EventEnv): Promise<Response> {
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } })
 
-  // cheap guards, nothing per user: same-origin only, declared size
+  // cheap guards: same-origin only, declared size
   const origin = request.headers.get('origin')
-  if (origin && origin !== new URL(request.url).origin) return res(400)
+  if (origin !== new URL(request.url).origin) return res(400)
   const len = Number(request.headers.get('content-length'))
   if (len > MAX_BODY_BYTES) return res(400)
 
   const events = parseBody(await request.text())
   if (!events) return res(400)
 
-  if (env.EVENTS) {
-    const country = cleanCountry(request.cf?.country)
-    for (const raw of events) {
-      const point = sanitizeEvent(raw, country)
-      if (!point) continue
-      try {
-        env.EVENTS.writeDataPoint(point)
-      } catch {
-        // analytics never fails a request
-      }
+  // the address is only used to slow down floods, and is never stored
+  const { success } = await env.EVENT_LIMIT.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' })
+  if (!success) return res(429)
+
+  const country = cleanCountry(request.cf?.country)
+  const totals = new Map<string, Counter>()
+  for (const raw of events) {
+    const ev = sanitizeEvent(raw)
+    if (!ev) continue
+    for (const c of countersFor(ev, country)) {
+      const key = c.slice(0, 3).join('|')
+      const had = totals.get(key)
+      if (had) had[3] += c[3]
+      else totals.set(key, c)
     }
+  }
+  if (!totals.size) return res(204)
+  try {
+    const add = env.DB.prepare("INSERT INTO stats (day, name, game, detail, n) VALUES (date('now'), ?1, ?2, ?3, ?4) ON CONFLICT DO UPDATE SET n = n + excluded.n")
+    await env.DB.batch([...totals.values()].map((c) => add.bind(...c)))
+  } catch (e) {
+    console.error('stats failed', (e as Error).message) // counting never gets in the way of playing
   }
   return res(204)
 }
