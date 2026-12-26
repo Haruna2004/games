@@ -128,6 +128,9 @@ body.hub {
   --cloth-ludo: #37757a;
   --cloth-chess: #6f4a37;
   --cloth-patchwords: #b9543a;
+  --cloth-checkers: #46617f;
+  --cloth-snakes: #77803c;
+  --cloth-tictactoe: #7b4a70;
 }
 [data-theme='dark'] {
   --seam: #2c2018;
@@ -137,6 +140,9 @@ body.hub {
   --cloth-ludo: #2d5f64;
   --cloth-chess: #5d3c2c;
   --cloth-patchwords: #9a4430;
+  --cloth-checkers: #385069;
+  --cloth-snakes: #606830;
+  --cloth-tictactoe: #643b5b;
 }
 .patch {
   position: relative;
@@ -177,6 +183,15 @@ body.hub {
 }
 .patch[data-game='patchwords'] {
   --cloth: var(--cloth-patchwords);
+}
+.patch[data-game='checkers'] {
+  --cloth: var(--cloth-checkers);
+}
+.patch[data-game='snakes'] {
+  --cloth: var(--cloth-snakes);
+}
+.patch[data-game='tictactoe'] {
+  --cloth: var(--cloth-tictactoe);
 }
 .patch[data-game='fabricman'] {
   --cloth: var(--cloth-fabricman);
@@ -231,12 +246,37 @@ body.hub {
   outline-offset: -6px;
   outline-color: #fffaf0;
 }
-/* an odd one out at the end fills its row */
-.patch:last-child {
-  border-radius: 10px 10px 20px 20px;
-}
-.patch:last-child:nth-child(even) {
+/* not sewn yet: tailor's chalk on bare linen */
+.patch.is-ask {
   grid-column: 1 / -1;
+  min-height: 104px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 10px 10px 20px 20px;
+  background-color: var(--panel);
+  background-blend-mode: normal;
+  box-shadow: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+[data-theme='dark'] .patch.is-ask {
+  background-image: none;
+}
+.patch.is-ask::after {
+  border-color: color-mix(in srgb, var(--ink) 38%, transparent);
+}
+.patch.is-ask .patch-label {
+  padding: 18px;
+}
+.patch.is-ask .patch-note {
+  color: var(--ink-2);
+}
+.patch.is-ask:focus-visible {
+  outline-color: var(--focus-ring);
 }
 
 @media (min-width: 820px) {
@@ -254,6 +294,27 @@ body.hub {
   }
   .patch:first-child {
     min-height: 310px;
+  }
+}
+/* three across: a wide first patch, and the chalk one fills the last row */
+@media (min-width: 980px) {
+  .quilt {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .patch:first-child {
+    grid-column: span 2;
+    min-height: 270px;
+    border-radius: 20px 10px 10px 10px;
+  }
+  .patch:nth-child(2) {
+    border-top-right-radius: 20px;
+  }
+  .patch:nth-last-child(2) {
+    border-bottom-left-radius: 20px;
+  }
+  .patch.is-ask {
+    grid-column: span 2;
+    border-radius: 10px 10px 20px 10px;
   }
 }
 

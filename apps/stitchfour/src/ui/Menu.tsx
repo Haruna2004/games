@@ -9,6 +9,7 @@ import { canPromptInstall, isIOS, isStandalone, promptInstall } from '@kit/lib/p
 import { NAME_MAX, cleanName } from '../../shared/protocol'
 import { LevelOptions, ModeOptions } from './Dialogs'
 import { PatchesIcon } from '@kit/ui/icons'
+import { openFeedback } from '@kit/ui/feedback'
 import { Sheet } from '@kit/ui/Sheet'
 
 let iosHintTracked = false // once per session, not per menu open
@@ -184,7 +185,9 @@ export function Menu({ settings, mode, canNewGame, matched, onHome, onNewGame, o
         </p>
       </Section>
 
-      <p className="sheet-foot">Stitch Four · v0.1</p>
+      <button type="button" className="btn is-wide" onClick={() => openFeedback('stitchfour')}>
+        Send feedback or ask for a game
+      </button>
     </Sheet>
   )
 }

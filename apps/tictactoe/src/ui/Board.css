@@ -1,0 +1,79 @@
+.ttt {
+  position: absolute;
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+}
+.ttt button {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+}
+.ttt img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  animation: mark-in 0.26s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.ttt .ghost {
+  opacity: 0;
+  animation: none;
+}
+@media (hover: hover) {
+  .ttt button:enabled:hover .ghost {
+    opacity: 0.28;
+  }
+}
+.ttt button:enabled:focus-visible .ghost {
+  opacity: 0.28;
+}
+.ttt.is-won .is-faded {
+  opacity: 0.4;
+  transition: opacity 0.3s;
+}
+.ttt-line {
+  position: absolute;
+  pointer-events: none;
+  overflow: visible;
+}
+.ttt-line line {
+  stroke: var(--thread-gold);
+  stroke-width: 0.075;
+  stroke-linecap: round;
+  stroke-dasharray: 0.13 0.13;
+  filter: drop-shadow(0 0.02px 0.015px rgba(40, 24, 10, 0.55));
+}
+.ttt-line .is-shine {
+  stroke: #fff3d0;
+  stroke-opacity: 0.55;
+  stroke-width: 0.018;
+  transform: translate(-0.012px, -0.014px);
+  filter: none;
+}
+.ttt-line mask line {
+  stroke: #fff;
+  stroke-width: 0.3;
+  stroke-dasharray: 1;
+  animation: sew 0.6s 0.12s ease-in-out backwards;
+  filter: none;
+}
+@keyframes mark-in {
+  from {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+}
+@keyframes sew {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ttt img,
+  .ttt-line line {
+    animation: none !important;
+  }
+}

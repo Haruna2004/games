@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { fitSquare } from '@kit/render/board'
 import { getPieceSprite } from '@kit/render/buttons'
-import { haptic, playSound } from '@kit/lib/sound'
+import { haptic } from '@kit/lib/sound'
 import type { BoardProps } from '@kit/table/def'
+import { DieDock } from '@kit/table/Die'
 import { TableLayout, type Size } from '@kit/table/TableLayout'
 import { useCanvas } from '@kit/table/useCanvas'
 import { BASE, movable, type Action, type View } from '../../shared/game'
@@ -11,7 +12,6 @@ import { useSteps } from './steps'
 import './Board.css'
 
 type Props = BoardProps<Action, View>
-const PIPS = [[], [4], [2, 6], [2, 4, 6], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]
 
 export function Board(p: Props) {
   return <Game key={p.gameKey} {...p} />
@@ -20,24 +20,9 @@ export function Board(p: Props) {
 function Game(p: Props) {
   const { view, canAct, act, me } = p
   const { pieces, rolling } = useSteps(view)
-  const [asked, setAsked] = useState(false) // tapped, waiting for the room to throw it
-  useEffect(() => setAsked(false), [view.ply])
-  useEffect(() => {
-    if (!asked) return
-    const t = setTimeout(() => setAsked(false), 3000) // it never answered
-    return () => clearTimeout(t)
-  }, [asked])
-
   const canRoll = canAct && view.die === null && !rolling
   const choices = canAct && !rolling ? movable(view, view.turn) : []
   const whose = view.corner[view.turn] ?? 0
-  const roll = () => {
-    if (!canRoll || asked) return
-    setAsked(true)
-    playSound('tap')
-    haptic(12)
-    act({ t: 'roll' })
-  }
   const last = view.events.at(-1)
   const hint = view.result || p.over ? '' : canRoll ? (view.sixes || (last && last.k !== 'stuck' && last.k !== 'three' && last.k !== 'out' && last.seat === view.turn) || last?.k === 'hit' ? 'Roll again' : 'Tap to roll') : choices.length > 1 ? 'Pick a piece' : ''
 
@@ -45,18 +30,7 @@ function Game(p: Props) {
     <TableLayout
       opponents={p.opponents}
       over={p.over || p.cover}
-      dock={
-        <div className="ludo-dock">
-          <button type="button" className={`die is-c${whose}${canRoll ? ' is-ready' : ''}${rolling || asked ? ' is-rolling' : ''}`} onClick={roll} disabled={!canRoll} aria-label={canRoll ? 'Roll the die' : `Die: ${view.shown}`} data-silent>
-            {Array.from({ length: 9 }, (_, i) => (
-              <span key={i} className={PIPS[view.shown].includes(i) ? 'pip' : undefined} />
-            ))}
-          </button>
-          <span className="ludo-hint" role="status">
-            {hint}
-          </span>
-        </div>
-      }
+      dock={<DieDock face={view.shown} tone={whose} ready={canRoll} rolling={rolling} hint={hint} ply={view.ply} onRoll={() => act({ t: 'roll' })} />}
     >
       {(size) => <Cloth {...p} size={size} pieces={pieces} choices={choices} spin={me === null ? 0 : (4 - view.corner[me]) % 4} />}
     </TableLayout>

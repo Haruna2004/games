@@ -9,7 +9,7 @@
     "not_found_handling": "404-page",
     "binding": "ASSETS",
     // pages go through the Worker so invite links get their own preview
-    "run_worker_first": ["/", "/whot/", "/stitchfour/", "/fabricman/", "/ludo/", "/chess/", "/patchwords/", "/parties/*", "/api/*"]
+    "run_worker_first": ["/", "/whot/", "/stitchfour/", "/fabricman/", "/ludo/", "/chess/", "/patchwords/", "/checkers/", "/snakes/", "/tictactoe/", "/parties/*", "/api/*"]
   },
   "durable_objects": {
     "bindings": [
@@ -19,12 +19,19 @@
       { "name": "WhotRoom", "class_name": "WhotRoom" },
       { "name": "LudoRoom", "class_name": "LudoRoom" },
       { "name": "ChessRoom", "class_name": "ChessRoom" },
-      { "name": "PatchwordsRoom", "class_name": "PatchwordsRoom" }
+      { "name": "PatchwordsRoom", "class_name": "PatchwordsRoom" },
+      { "name": "CheckersRoom", "class_name": "CheckersRoom" },
+      { "name": "SnakesRoom", "class_name": "SnakesRoom" },
+      { "name": "TictactoeRoom", "class_name": "TictactoeRoom" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["Group", "Lobby", "StitchRoom", "WhotRoom"] },
-    { "tag": "v2", "new_sqlite_classes": ["LudoRoom", "ChessRoom", "PatchwordsRoom"] }
+    { "tag": "v2", "new_sqlite_classes": ["LudoRoom", "ChessRoom", "PatchwordsRoom"] },
+    { "tag": "v3", "new_sqlite_classes": ["CheckersRoom", "SnakesRoom", "TictactoeRoom"] }
   ],
+  // players' notes: read them with `bun run feedback`
+  "d1_databases": [{ "binding": "DB", "database_name": "games-feedback", "database_id": "7bd8796c-beb7-4bc1-a31a-d45d3cf78f30", "migrations_dir": "server/migrations" }],
+  "ratelimits": [{ "name": "FEEDBACK_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }],
   "observability": { "enabled": true }
 }

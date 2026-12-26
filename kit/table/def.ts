@@ -37,7 +37,8 @@ export interface TableDef<S extends TableState, A, V extends TableView> {
   Board: ComponentType<BoardProps<A, V>>
   Help: ComponentType<{ theme: Theme }>
   pieces: Pieces
-  levels: LevelInfo
+  /** Leave out for games of pure luck. */
+  levels?: LevelInfo
   bots: string[] // names for seats 1 and up
   /** 2 to 4 at the table. Leave out for games that are always two. */
   sizes?: true
@@ -45,6 +46,8 @@ export interface TableDef<S extends TableState, A, V extends TableView> {
   secret?: true
   /** Moves can be taken back against the computer and in pass & play. */
   undo?: true
+  /** In the middle of a turn made of several actions: taking back goes to its start. */
+  midTurn?: (s: S) => boolean
   words: { invite: string; create: string; forfeit: string; share: string }
 
   bot: (v: V, level: Level, signal: AbortSignal) => Promise<A>

@@ -83,7 +83,8 @@ export function PlayerCount({ value, onPick, bots }: { value: number; onPick: (n
 
 interface DifficultyProps {
   level: Level
-  info: LevelInfo
+  /** Leave out for games of pure luck. */
+  info?: LevelInfo
   /** Leave out for games that are always two players. */
   players?: number
   onPick: (l: Level) => void
@@ -95,7 +96,7 @@ export function DifficultySheet({ level, info, players, onPick, onPlayers, onClo
   return (
     <Sheet title="Computer players" onClose={onClose}>
       {players !== undefined && <PlayerCount value={players} onPick={onPlayers} bots />}
-      <LevelOptions level={level} info={info} onPick={onPick} />
+      {info && <LevelOptions level={level} info={info} onPick={onPick} />}
     </Sheet>
   )
 }

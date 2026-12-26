@@ -6,12 +6,13 @@ import { isOnlineGame } from '../kit/shared/games'
 import { GROUP_PARTY } from '../kit/shared/group'
 import { LOBBY_PARTY, normalizeCode } from '../kit/shared/rooms'
 import { handleEvent } from './events'
+import { handleFeedback } from './feedback'
 import { inviteCode, rewriteMeta } from './invite'
 
 export { Group } from './group'
 export { Lobby } from './lobby'
 export { StitchRoom } from './stitchfour/room'
-export { ChessRoom, LudoRoom, PatchwordsRoom } from './table/rooms'
+export { CheckersRoom, ChessRoom, LudoRoom, PatchwordsRoom, SnakesRoom, TictactoeRoom } from './table/rooms'
 export { WhotRoom } from './whot/room'
 
 const notFound = () => new Response('Not found', { status: 404 })
@@ -26,11 +27,12 @@ function validRoom(path: string): boolean {
 }
 
 // Static files come from Workers assets. The Worker runs first only for the pages
-// (link preview tags), /parties/* (rooms) and /api/* (analytics events).
+// (link preview tags), /parties/* (rooms) and /api/* (analytics events, feedback).
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
     if (url.pathname === '/api/event') return handleEvent(request, env)
+    if (url.pathname === '/api/feedback') return handleFeedback(request, env)
     if (url.pathname.startsWith('/api/')) return notFound()
     if (url.pathname.startsWith('/parties/')) {
       if (!validRoom(url.pathname)) return notFound()

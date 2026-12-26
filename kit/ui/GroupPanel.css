@@ -33,9 +33,29 @@
   font-family: var(--font-display);
   white-space: nowrap;
 }
+.group-games {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.group-game {
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 10px;
+}
+.group-game .choice-label {
+  font-size: 14.5px;
+  line-height: 1.2;
+}
+.group-wait {
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-3);
+}
 .group-game img {
   flex: none;
-  border-radius: 12px;
+  border-radius: 10px;
 }
 .group-game:disabled {
   opacity: 0.55;

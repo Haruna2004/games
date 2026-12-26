@@ -186,7 +186,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
     const recorded = useRef<string | null>(null)
 
     // --- analytics: one start + one end per game. Online games are reported by the lowest seat only.
-    const gameLevel = mode === 'bot' ? { level } : {}
+    const gameLevel = mode === 'bot' && def.levels ? { level } : {}
     const started = useRef<{ key: string; at: number } | null>(null)
     const reporter = !isOnline || view?.active.indexOf(true) === you
     const startKey = view && !over && reporter && (isOnline ? view.ply === 0 : view.ply > 0) ? gameKey : null
@@ -214,7 +214,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
         })
       setTimeout(() => playOutcome(w, me), 350)
       if (mode === 'local' || (isOnline && !inGame && w !== me)) return
-      recordResult(mode === 'bot' ? 'bot' : 'online', w === null ? 'draw' : w === me ? 'win' : 'loss', level)
+      recordResult(mode === 'bot' ? 'bot' : 'online', w === null ? 'draw' : w === me ? 'win' : 'loss', def.levels ? level : 'medium')
       // only depends on the game ending
     }, [overKey])
 
@@ -247,7 +247,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
     const undo = () => {
       // against the computer, go back to your own last turn
       let i = past.length - 1
-      if (mode === 'bot') while (i > 0 && past[i].turn !== 0) i--
+      while (i > 0 && ((mode === 'bot' && past[i].turn !== 0) || def.midTurn?.(past[i]))) i--
       setGame(past[i])
       setPast(past.slice(0, i))
       playSound('undo')
@@ -562,7 +562,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
       const sub = !isOnline ? why : !others ? (isMatched ? 'Your opponent left' : 'Everyone else left the room') : asked ? 'Waiting for the others…' : wants >= 0 ? `${nameOf(wants)} wants another` : why || 'Another round?'
       const playAgain = { label: asked ? 'Waiting…' : 'Play again', off: isOnline && (asked || !others), run: isOnline ? again : () => newRound() }
       const [first, second] = !isOnline
-        ? [playAgain, mode === 'bot' ? { label: 'Difficulty', off: false, run: () => setSheet({ id: 'difficulty' }) } : { label: 'Change mode', off: false, run: () => setSheet({ id: 'mode' }) }]
+        ? [playAgain, mode === 'bot' ? { label: def.levels ? 'Difficulty' : 'Players', off: false, run: () => setSheet({ id: 'difficulty' }) } : { label: 'Change mode', off: false, run: () => setSheet({ id: 'mode' }) }]
         : isMatched
           ? [{ label: 'Find another player', off: false, run: () => findAnother() }, { ...playAgain, label: asked ? 'Waiting…' : 'Rematch' }]
           : [playAgain, { label: 'Leave', off: false, run: () => switchMode('bot') }]
@@ -751,6 +751,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
             <Menu
               key="menu"
               title={title}
+              game={def.id}
               levels={def.levels}
               players={def.sizes && settings.players}
               rules={<def.Help theme={theme} />}

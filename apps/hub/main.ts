@@ -11,7 +11,8 @@ import { connectGroup, forgetGroup, gameUrl, groupLink, rememberGroup, remembere
 import { GAMES, GAME_IDS, isOnlineGame, seatsLabel, type GameId } from '@kit/shared/games'
 import type { GroupState } from '@kit/shared/group'
 import { CODE_LENGTH, NAME_MAX, cleanName, normalizeCode, randomCode } from '@kit/shared/rooms'
-import { h } from './dom'
+import { h } from '@kit/lib/dom'
+import { openFeedback } from '@kit/ui/feedback'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const friends = $('friends')
@@ -192,7 +193,11 @@ const patches = new Map(order.map((g) => {
   el.dataset.game = g
   return [g, { el, note }] as const
 }))
-quilt.append(...[...patches.values()].map((p) => p.el))
+quilt.append(
+  ...[...patches.values()].map((p) => p.el),
+  // the last patch isn't sewn yet: chalk on bare linen
+  h('button', { class: 'patch is-ask', type: 'button', onclick: () => openFeedback(null) }, h('span', { class: 'patch-label' }, h('strong', {}, 'Ask for a game'), h('span', { class: 'patch-note' }, 'Or send feedback'))),
+)
 
 function render() {
   renderFriends()
@@ -294,7 +299,7 @@ window.addEventListener('pointerdown', () => (touched = true), { once: true })
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   const update = registerSW({
     onNeedRefresh() {
-      if (!touched && !settings.open) return void update(true)
+      if (!touched && !document.querySelector('dialog[open]')) return void update(true)
       document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && void update(true), { once: true })
     },
   })

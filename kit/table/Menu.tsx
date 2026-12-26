@@ -5,7 +5,9 @@ import { canVibrate } from '../lib/hooks'
 import type { GameSettings, Level, Mode, ThemePref } from '../lib/settings'
 import { updateProfile } from '../lib/profile'
 import { canPromptInstall, isIOS, isStandalone, promptInstall } from '../lib/pwa'
+import type { GameId } from '../shared/games'
 import { NAME_MAX, cleanName } from '../shared/rooms'
+import { openFeedback } from '../ui/feedback'
 import { PatchesIcon } from '../ui/icons'
 import { Sheet } from '../ui/Sheet'
 import { LEVELS, LevelOptions, ModeOptions, PlayerCount, type LevelInfo } from './Dialogs'
@@ -14,8 +16,10 @@ let iosHintTracked = false // once per session, not per menu open
 
 interface Props {
   title: string
+  game: GameId
   settings: GameSettings
-  levels: LevelInfo
+  /** Leave out for games of pure luck. */
+  levels?: LevelInfo
   /** Seats at the table per mode. Leave out for games that are always two players. */
   players?: { bot: number; local: number }
   mode: Mode
@@ -32,7 +36,7 @@ interface Props {
   onClose: () => void
 }
 
-export function Menu({ title, levels, players, rules, settings, mode, canNewGame, matched, onHome, onNewGame, onMode, onLevel, onPlayers, onRename, onClose }: Props) {
+export function Menu({ title, game, levels, players, rules, settings, mode, canNewGame, matched, onHome, onNewGame, onMode, onLevel, onPlayers, onRename, onClose }: Props) {
   const [name, setName] = useState(settings.name)
   const [installable, setInstallable] = useState(canPromptInstall)
   const commitName = () => {
@@ -84,7 +88,7 @@ export function Menu({ title, levels, players, rules, settings, mode, canNewGame
 
       {mode === 'bot' && (
         <Section title="Computer">
-          <LevelOptions level={settings.level} info={levels} onPick={onLevel} compact />
+          {levels && <LevelOptions level={settings.level} info={levels} onPick={onLevel} compact />}
           {players && <PlayerCount value={players.bot} onPick={onPlayers} bots />}
         </Section>
       )}
@@ -140,10 +144,10 @@ export function Menu({ title, levels, players, rules, settings, mode, canNewGame
             </tr>
           </thead>
           <tbody>
-            {LEVELS.map((l) => (
+            {(levels ? LEVELS : (['medium'] as const)).map((l) => (
               <tr key={l}>
                 <th>
-                  <span aria-hidden>{levels[l].emoji}</span> {levels[l].label}
+                  <span aria-hidden>{levels?.[l].emoji ?? '🎲'}</span> {levels?.[l].label ?? 'Computer'}
                 </th>
                 <td>{stats.bot[l].wins}</td>
                 <td>{stats.bot[l].losses}</td>
@@ -194,6 +198,9 @@ export function Menu({ title, levels, players, rules, settings, mode, canNewGame
         {rules}
       </Section>
 
+      <button type="button" className="btn is-wide" onClick={() => openFeedback(game)}>
+        Send feedback or ask for a game
+      </button>
     </Sheet>
   )
 }

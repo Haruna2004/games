@@ -1,10 +1,10 @@
 // Turns "this piece went from 3 to 9" into frames, so pieces walk square by square.
 import { useEffect, useRef, useState } from 'react'
 import { playSound } from '@kit/lib/sound'
+import { ROLL_MS } from '@kit/table/Die'
 import { BASE, type Event, type View } from '../../shared/game'
 
 const STEP_MS = 130
-const ROLL_MS = 420
 
 /** How long the last action takes to show. The computer waits for it. */
 export const showTime = (events: Event[]) =>

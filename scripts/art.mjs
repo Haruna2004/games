@@ -171,18 +171,79 @@ await save('patchwords', async () => {
   return c.toDataURL()
 })
 
+// buttons and marks, each with its own shadow
+await page.evaluate(() => {
+  window.sheet = (w, h) => {
+    const c = Object.assign(document.createElement('canvas'), { width: w, height: h })
+    const x = c.getContext('2d')
+    const put = (size, cx, cy, turn, draw) => {
+      const one = Object.assign(document.createElement('canvas'), { width: size, height: size })
+      draw(one.getContext('2d'), size)
+      x.save()
+      x.translate(cx, cy)
+      x.rotate(turn)
+      x.shadowColor = 'rgba(20,14,20,.42)'
+      x.shadowBlur = 22
+      x.shadowOffsetY = 9
+      x.drawImage(one, -size / 2, -size / 2)
+      x.restore()
+    }
+    return { c, x, put }
+  }
+})
+
+await save('checkers', async () => {
+  const { drawMan } = await import('/checkers/src/render/men.ts')
+  const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
+  const { c, put } = window.sheet(1000, 760)
+  for (const [man, x, y] of [[-1, 230, 190], [1, 720, 180], [1, 240, 560], [-1, 770, 550]]) put(330, x, y, 0, (g, s) => drawMan(g, man, s, PALETTE.light))
+  put(470, 495, 380, 0, (g, s) => drawMan(g, 2, s, PALETTE.light))
+  return c.toDataURL()
+})
+
+await save('tictactoe', async () => {
+  const { drawMark } = await import('/tictactoe/src/render/art.ts')
+  const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
+  const { drawStitches, rng } = await import(`${window.KIT}/render/thread.ts`)
+  const { c, x, put } = window.sheet(1000, 760)
+  const pal = PALETTE.light
+  // pale enough to stand out on dark cloth
+  const seats = [[222, 92, 80], pal.seats[1], pal.seats[2], [132, 168, 212]]
+  const lines = []
+  for (const k of [0, 1]) for (let i = 0; i < 9; i++) lines.push([140 + (720 * (i + 0.1)) / 9, 255 + k * 250, 140 + (720 * (i + 0.9)) / 9, 255 + k * 250], [375 + k * 250, 20 + (720 * (i + 0.1)) / 9, 375 + k * 250, 20 + (720 * (i + 0.9)) / 9])
+  drawStitches(x, lines, { color: [250, 240, 220], width: 20, pal, rand: rng(4) })
+  for (const [m, col, row] of [['x', 0, 0], ['o', 1, 0], ['o', 0, 1], ['x', 1, 1], ['x', 2, 2], ['o', 2, 0]]) put(270, 250 + col * 250, 130 + row * 250, 0, (g, s) => drawMark(g, m, s, { ...pal, seats }))
+  return c.toDataURL()
+})
+
+await save('snakes', async () => {
+  const { drawLadder, drawSnake } = await import('/snakes/src/render/board.ts')
+  const { drawPiece } = await import(`${window.KIT}/render/buttons.ts`)
+  const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
+  const { rng } = await import(`${window.KIT}/render/thread.ts`)
+  const { c, x, put } = window.sheet(1000, 760)
+  const pal = PALETTE.light
+  drawLadder(x, [250, 705], [425, 50], 330, { ...pal, wood: pal.woodLight, woodDark: pal.wood }, rng(3))
+  drawSnake(x, [640, 130], [880, 700], 330, pal, 1)
+  put(230, 560, 600, 0, (g, s) => drawPiece(g, 1, pal, s))
+  return c.toDataURL()
+})
+
 // each new game's icon and share image, from the same art
 for (const [game, name, line, cloth] of [
   ['chess', 'Chess', 'The old game, embroidered.', '#6f4a37'],
   ['ludo', 'Ludo', 'Race four buttons home.', '#37757a'],
   ['patchwords', 'Patchwords', 'Crosswords with letter patches.', '#b9543a'],
+  ['checkers', 'Checkers', 'Jump, and jump again.', '#46617f'],
+  ['snakes', 'Snakes and Ladders', 'Pure luck, on a patchwork board.', '#77803c'],
+  ['tictactoe', 'Tic-tac-toe', 'Three in a row, embroidered.', '#7b4a70'],
 ]) {
   await sharp(await sharp(`${pub}${game}/icon.svg`, { density: 144 }).png().toBuffer()).resize(192, 192).png({ palette: true }).toFile(`${pub}${game}/icon-192.png`)
   const share = await browser.newPage({ viewport: { width: 1200, height: 630 }, colorScheme: 'light' })
   await share.goto('http://localhost:5199/')
   await share.evaluate(([game, name, line, cloth]) => {
     document.body.innerHTML = `<div style="position:fixed;inset:0;display:grid;grid-template-columns:1fr 560px;align-items:center;gap:36px;padding:48px" class="linen">
-      <div><h1 style="font:700 ${name.length > 8 ? 88 : 128}px/1 Lora;margin:0">${name}</h1><p style="font:500 32px/1.3 'Inter Variable';color:var(--ink-2);margin:26px 0 0">${line}<br>Play alone or with friends.</p></div>
+      <div><h1 style="font:700 ${name.length > 12 ? 76 : name.length > 8 ? 88 : 128}px/1 Lora;margin:0">${name}</h1><p style="font:500 32px/1.3 'Inter Variable';color:var(--ink-2);margin:26px 0 0">${line}<br>Play alone or with friends.</p></div>
       <div style="height:500px;border-radius:26px;position:relative;display:grid;place-items:center;background:${cloth} url(/textures/linen-light.webp) 0 0/192px;background-blend-mode:multiply;box-shadow:var(--shadow)"><i style="position:absolute;inset:12px;border:3px dashed rgba(255,246,230,.6);border-radius:17px"></i><img src="/hub/${game}.webp" style="width:470px;max-height:420px;object-fit:contain"></div></div>`
   }, [game, name, line, cloth])
   await share.waitForTimeout(600)
@@ -203,7 +264,7 @@ await page.addStyleTag({
   .page { max-width: none !important; width: 1200px; height: 630px; padding: 44px 48px !important; grid-template-columns: 440px 1fr !important; align-items: center !important; gap: 40px !important }
   .top { grid-column: 1 !important; padding: 0 } .top h1 { font-size: 92px !important; line-height: 1 } .icon-btn, .friends, .is-soon { display: none !important }
   .top h1::after { content: 'Play alone or with friends.'; display: block; margin-top: 26px; font: 500 30px/1.3 var(--font-body); letter-spacing: 0; color: var(--ink-2) }
-  .patch { min-height: 138px !important } .patch:first-child { min-height: 190px !important } .patch:last-child { display: none !important } .patch-note { display: none }`,
+  .patch { min-height: 150px !important } .patch:first-child { min-height: 200px !important } .patch:nth-last-child(-n + 2) { display: none !important } .patch-note { display: none }`,
 })
 await page.waitForTimeout(400)
 await sharp(await page.screenshot()).png({ palette: true, quality: 70, effort: 10 }).toFile(`${pub}og-image.png`)

@@ -8,7 +8,7 @@ const BASE = process.env.BASE ?? 'http://localhost:4173'
 const SHOTS = process.env.SHOTS
 const browser = await chromium.launch()
 const problems = []
-const GAMES = ['whot', 'stitchfour', 'ludo', 'chess', 'patchwords', 'fabricman']
+const GAMES = ['whot', 'stitchfour', 'ludo', 'chess', 'patchwords', 'checkers', 'snakes', 'tictactoe', 'fabricman']
 
 async function player(name, { phone = true, dark = false, sw = 'block' } = {}) {
   const ctx = await browser.newContext({
@@ -25,7 +25,7 @@ async function player(name, { phone = true, dark = false, sw = 'block' } = {}) {
   const page = await ctx.newPage()
   page.setDefaultTimeout(10_000)
   page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`))
-  page.on('console', (m) => m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|WebSocket/.test(m.text()) && !(m.text().includes('ERR_FAILED') && m.location().url.endsWith('words-1.bin')) && problems.push(`${name}: ${m.text()} ${m.location().url}`))
+  page.on('console', (m) => m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|WebSocket/.test(m.text()) && !(m.text().includes('ERR_FAILED') && m.location().url.endsWith('words-1.bin')) && !m.location().url.endsWith('/api/feedback') && problems.push(`${name}: ${m.text()} ${m.location().url}`))
   return page
 }
 const shot = async (page, name) => {
@@ -56,7 +56,7 @@ const move = async (page, a, b) => {
   }
 }
 /** The board itself takes moves. (The words "Your turn" linger a moment as they fade.) */
-const live = (page) => page.locator('.chess.is-live')
+const live = (page) => page.locator('.squares.is-live')
 const yours = (page) => page.locator('.status', { hasText: 'Your turn' })
 /** Joins two or more people in one group and starts `game` with everyone at the table. */
 async function together(game, ...people) {
@@ -199,6 +199,107 @@ const tests = {
     await shot(other, 'patchwords-refused')
   },
 
+  async 'checkers online: a forced jump, draw offer, resign'() {
+    const [a, b] = await Promise.all([player('Wale'), player('Xia', { phone: false, dark: true })])
+    await together('checkers', a, b)
+    const red = await Promise.any([a, b].map((p) => live(p).waitFor().then(() => p)))
+    const gold = red === a ? b : a
+    await move(red, 'c3', 'd4')
+    await live(gold).waitFor()
+    await move(gold, 'f6', 'e5')
+    await live(red).waitFor()
+    await move(red, 'g3', 'h4') // not allowed: a jump is on
+    await red.waitForTimeout(300)
+    assert.equal(await red.locator('.mark.is-hint').count(), 1)
+    await Promise.all([shot(a, 'checkers-online'), shot(b, 'checkers-online-desktop-dark')])
+    await move(red, 'd4', 'f6')
+    await live(gold).waitFor()
+    await gold.getByLabel('12 red and 11 gold pieces left').waitFor()
+    await btn(gold, 'Offer draw').click()
+    await btn(red, 'Accept draw').click()
+    await red.getByText('Draw agreed').waitFor()
+    await Promise.all([a, b].map((p) => btn(p, 'Play again').click()))
+    await live(gold).waitFor() // the other one starts
+    await btn(red, 'Resign').click()
+    await btn(red, 'Sure?').click()
+    await gold.getByRole('heading', { name: 'You win!' }).waitFor()
+  },
+
+  async 'snakes online: three friends see the same board'() {
+    const all = await Promise.all([player('Yaw'), player('Zed'), player('Abi', { dark: true })])
+    await together('snakes', ...all)
+    for (let i = 0; i < 24; i++) {
+      await Promise.all(all.map(async (p) => {
+        const die = btn(p, 'Roll the die')
+        if (await die.count()) await die.click({ force: true, timeout: 800 }).catch(() => {})
+      }))
+      await all[0].waitForTimeout(200)
+    }
+    await all[0].waitForTimeout(1200)
+    const spots = await Promise.all(all.map((p) => p.locator('.pawn').evaluateAll((els) => els.map((e) => e.dataset.at).join())))
+    assert.equal(spots[0], spots[1])
+    assert.equal(spots[1], spots[2])
+    assert.notEqual(spots[0], '1,1,1')
+    await Promise.all(all.map((p, i) => shot(p, `snakes-online-${i}`)))
+  },
+
+  async 'tic-tac-toe online: three in a row'() {
+    const [a, b] = await Promise.all([player('Bo'), player('Cleo', { dark: true })])
+    await together('tictactoe', a, b)
+    const mine = (p) => p.locator('.ttt.is-live')
+    const x = await Promise.any([a, b].map((p) => mine(p).waitFor().then(() => p)))
+    const o = x === a ? b : a
+    for (const [p, i] of [[x, 0], [o, 3], [x, 1], [o, 4], [x, 2]]) {
+      await mine(p).waitFor()
+      await p.locator(`.ttt [data-i="${i}"]`).click()
+    }
+    await x.getByRole('heading', { name: 'You win!' }).waitFor()
+    await o.locator('.ttt-line').waitFor()
+    await x.waitForTimeout(900)
+    await Promise.all([shot(x, 'ttt-win'), shot(o, 'ttt-loss')])
+  },
+
+  // nothing is really sent: the server's answers are played by the test
+  async 'feedback: from the hub, a table game and Fabricman; words survive a failure'() {
+    const p = await player('Dee')
+    const sent = []
+    let status = 500
+    await p.route('**/api/feedback', (r) => {
+      sent.push(JSON.parse(r.request().postData()))
+      return r.fulfill({ status })
+    })
+    await p.goto(BASE)
+    await btn(p, 'Ask for a game', false).click()
+    await p.locator('.feedback-text').fill('Ayo')
+    await shot(p, 'feedback')
+    await btn(p, 'Send').click()
+    await p.getByText("That didn't send").waitFor()
+    assert.equal(await p.locator('.feedback-text').inputValue(), 'Ayo')
+    status = 204
+    await btn(p, 'Send').click()
+    await p.getByText('Thank you!').waitFor()
+    await btn(p, 'Done').click()
+    await p.locator('.feedback').waitFor({ state: 'detached' })
+    for (const [g, menu, open] of [['tictactoe', 'Menu', 'Send feedback or ask for a game'], ['whot', 'Menu', 'Send feedback or ask for a game'], ['stitchfour', 'Menu', 'Send feedback or ask for a game'], ['fabricman', 'Pause and menu', 'Send feedback']]) {
+      await p.goto(`${BASE}/${g}/`)
+      await btn(p, menu).click()
+      await btn(p, open).click()
+      await p.waitForTimeout(400)
+      await p.locator('.feedback-text').click()
+      await p.keyboard.type('More snakes')
+      await shot(p, `feedback-${g}`)
+      await btn(p, 'Send').click()
+      await p.getByText('Thank you!').waitFor()
+      await p.keyboard.press('Escape')
+      await p.locator('.feedback').waitFor({ state: 'detached' })
+    }
+    assert.deepEqual(sent.map((s) => [s.kind, s.from, s.text]), [['game', null, 'Ayo'], ['game', null, 'Ayo'], ...['tictactoe', 'whot', 'stitchfour', 'fabricman'].map((g) => ['idea', g, 'More snakes'])])
+    // and the real one refuses rubbish and other sites
+    const post = (body, origin) => fetch(`${BASE}/api/feedback`, { method: 'POST', body, headers: origin ? { origin } : {} }).then((r) => r.status)
+    assert.equal(await post('{}', new URL(BASE).origin), 400)
+    assert.equal(await post(JSON.stringify({ kind: 'game', text: 'hello', from: null }), 'https://example.com'), 400)
+  },
+
   async 'the computer plays, and pass & play hides racks'() {
     const [c, l, w] = await Promise.all([player('Tau'), player('Uma', { dark: true }), player('Vic')])
     await Promise.all([
@@ -339,7 +440,7 @@ const tests = {
   },
 
   ...Object.fromEntries(
-    ['whot', 'stitchfour', 'ludo', 'chess', 'patchwords'].map((game) => [
+    ['whot', 'stitchfour', 'ludo', 'chess', 'patchwords', 'checkers', 'snakes', 'tictactoe'].map((game) => [
       `matchmaking: ${game}`,
       async () => {
         const pair = await Promise.all([player('Ivy'), player('Jo')])

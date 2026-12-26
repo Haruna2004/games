@@ -838,6 +838,7 @@ export default function App() {
           <Menu
             key="menu"
             title="Whot"
+            game="whot"
             levels={LEVEL_INFO}
             players={settings.players}
             rules={<Rules theme={theme} />}

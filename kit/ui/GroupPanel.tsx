@@ -23,18 +23,22 @@ export function GroupPanel({ link, game, onPick }: { link: GroupLink; game: Onli
       <div className="divider" aria-hidden>
         <span>play something else together</span>
       </div>
-      {ONLINE_GAMES.filter((g) => g !== game).map((g) => {
-        const tooMany = here > GAMES[g].seats.max
-        return (
-          <button key={g} type="button" className="choice is-big group-game" disabled={group.playing || tooMany} onClick={() => onPick(g)}>
-            <img src={`/${g}/icon.svg`} width={46} height={46} alt="" />
-            <span className="choice-text">
-              <span className="choice-label">{GAMES[g].name}</span>
-              <span className="choice-blurb">{group.playing ? 'Finish this round first' : tooMany ? `Only ${seatsLabel(g)}` : 'Everyone moves with you'}</span>
-            </span>
-          </button>
-        )
-      })}
+      {group.playing && <p className="group-wait">Finish this round first.</p>}
+      <div className="group-games">
+        {ONLINE_GAMES.filter((g) => g !== game).map((g) => {
+          const tooMany = here > GAMES[g].seats.max
+          return (
+            <button key={g} type="button" className="choice group-game" disabled={group.playing || tooMany} onClick={() => onPick(g)}>
+              <img src={`/${g}/icon.svg`} width={38} height={38} alt="" />
+              <span className="choice-text">
+                <span className="choice-label">{GAMES[g].name}</span>
+                {tooMany && <span className="choice-blurb">Only {seatsLabel(g)}</span>}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      {!group.playing && <p className="group-wait">Everyone moves with you.</p>}
     </>
   )
 }

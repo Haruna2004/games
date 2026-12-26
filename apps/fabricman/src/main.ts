@@ -1,4 +1,5 @@
 import './styles.css'
+import { openFeedback } from '@kit/ui/feedback'
 import { Game, STEP, type GameEvent } from './game/game'
 import { BONUS_SPOT, type Dir } from './game/maze'
 import {
@@ -290,6 +291,7 @@ function openSheet() {
     <div class="choice"><span>Theme</span>
       <div class="seg" data-key="theme">${seg([['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], settings().theme)}</div></div>
     <button class="btn" id="how-sheet" style="width:100%">How to play</button>
+    <button class="btn" id="feedback" style="width:100%">Send feedback</button>
     <div class="install"></div>
     <div class="row">
       ${running ? '<button class="btn" id="quit">End game</button>' : '<a class="btn" href="/">All games</a>'}
@@ -327,6 +329,7 @@ function openSheet() {
   bind('opt-sound', 'sound')
   bind('opt-haptics', 'haptics')
 
+  panel.querySelector<HTMLButtonElement>('#feedback')!.onclick = () => openFeedback('fabricman')
   const inst = panel.querySelector<HTMLElement>('.install')!
   const renderInstall = () => {
     inst.innerHTML = ''
