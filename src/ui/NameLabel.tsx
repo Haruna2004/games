@@ -1,11 +1,10 @@
 // Sewn-on fabric clothing label for each player. The active one gets a loose wavy thread
 // beneath it; online that thread is also the turn timer (it shortens as time runs out).
-import { useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { Seat } from '../../shared/game'
 import type { Theme } from '../lib/theme'
 import { getCardBack } from '../render/cards'
-import { getPieceSprite } from '../render/pieces'
 
 interface Props {
   tag: string
@@ -18,7 +17,6 @@ interface Props {
   /** Local epoch ms when this player's turn runs out (online). */
   deadline?: number | null
   total?: number
-  offline?: boolean
   side: 'left' | 'right'
   /** Cards in this player's hand, shown as a little fan behind the label. */
   cards?: number
@@ -28,11 +26,8 @@ interface Props {
   bubble?: ReactNode
 }
 
-const SIZE = 22
-
-export function NameLabel({ tag, name, seat, theme, active, lively = false, deadline = null, total = 1, offline, side, cards = 0, muted = false, onClick, ariaLabel, bubble }: Props) {
+export function NameLabel({ tag, name, seat, theme, active, lively = false, deadline = null, total = 1, side, cards = 0, muted = false, onClick, ariaLabel, bubble }: Props) {
   const reduce = useReducedMotion() ?? false
-  const src = useMemo(() => getPieceSprite(seat, theme, SIZE, Math.min(3, window.devicePixelRatio || 1)), [seat, theme])
   return (
     <div className={`label-slot is-${side}${muted ? ' is-muted' : ''}`}>
       {cards > 0 && (
@@ -53,10 +48,6 @@ export function NameLabel({ tag, name, seat, theme, active, lively = false, dead
         transition={{ type: 'spring', stiffness: 420, damping: 26 }}
         whileTap={reduce || !onClick ? undefined : { scale: 0.97 }}
       >
-        <span className="label-piece">
-          <img src={src} width={SIZE} height={SIZE} alt="" />
-          {offline && <span className="label-offline" title="Disconnected" />}
-        </span>
         <span className="label-text">
           <span className="label-tag">{tag}</span>
           <span className="label-name">{name}</span>

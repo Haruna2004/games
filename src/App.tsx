@@ -562,7 +562,6 @@ export default function App() {
             lively={mode === 'bot'}
             deadline={!over && view?.turn === s ? deadline : null}
             total={TURN_MS}
-            offline={away}
             onClick={mode === 'bot' ? () => setSheet({ id: 'difficulty' }) : mode === 'local' ? () => setSheet({ id: 'rename', who: s }) : undefined}
             ariaLabel={`${nameOf(s)}, ${tag}${mode === 'bot' ? '. Change the computer players' : mode === 'local' ? '. Rename' : ''}`}
             bubble={bubbleOf(s)}
