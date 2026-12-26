@@ -130,7 +130,7 @@ function renderFriends() {
     const join = h('button', { class: 'btn', type: 'submit', disabled: true }, 'Join')
     friends.replaceChildren(
       h('h2', {}, 'Play with friends'),
-      h('p', { class: 'sheet-text' }, 'Send one link. Stay together from game to game.'),
+      h('p', { class: 'sheet-text' }, 'Stay together from game to game'),
       h('button', { class: 'btn is-primary is-wide', type: 'button', onclick: () => joinGroup(randomCode()) }, 'Start a group'),
       h('form', {
         class: 'join',
