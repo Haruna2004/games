@@ -6,8 +6,8 @@ import { pause } from '@kit/table/bot'
 import type { TableDef } from '@kit/table/def'
 import { levelInfo } from '@kit/table/Dialogs'
 import { tableGame } from '@kit/table/TableGame'
-import { HOME, movable, rules, type Action, type State, type View } from '../shared/game'
-import { chooseMove } from './bot/choose'
+import { HOME, rules, type Action, type State, type View } from '../shared/game'
+import { chooseMove, choices } from './bot/choose'
 import { Board } from './ui/Board'
 import { Help } from './ui/Help'
 import { showTime } from './ui/steps'
@@ -32,12 +32,10 @@ const def: TableDef<State, Action, View> = {
   },
   fallback: (v) => chooseMove(v, 'medium'),
   auto(v) {
-    const can = movable(v, v.turn)
-    // pieces standing together are the same choice
-    const same = can.length > 0 && can.every((p) => v.pieces[v.turn][p] === v.pieces[v.turn][can[0]])
-    return same ? { a: { t: 'move', p: can[0] }, after: showTime(v.events) + 260 } : null
+    const only = choices(v)
+    return only.length === 1 ? { a: only[0], after: showTime(v.events) + 260 } : null
   },
-  // the room throws the die, but where a piece lands is no secret
+  // the room throws the dice, but where a piece lands is no secret
   optimistic(v, a) {
     if (a.t !== 'move') return v
     const { seat, ...s } = v
@@ -48,9 +46,9 @@ const def: TableDef<State, Action, View> = {
   tag: (v, s) => `${home(v, s)} of 4 home`,
   react(v, { quiet, say, toast, me, nameOf }) {
     for (const e of v.events) {
-      if (e.k === 'three') say(e.seat, 'Three sixes!')
-      if (e.k === 'stuck' && e.seat !== me) say(e.seat, 'No move')
-      if (e.k === 'stuck' && e.seat === me) toast('No move this time')
+      if (e.k === 'roll' && v.again) setTimeout(() => say(e.seat, 'Double six!'), showTime([e]))
+      if (e.k === 'stuck' && e.seat !== me && e.dice.length > 1) say(e.seat, 'No move')
+      if (e.k === 'stuck' && e.seat === me) toast(e.dice.length > 1 ? 'No move this time' : `Nothing can move ${e.dice[0]}`)
       if (e.k === 'out') toast(`${nameOf(e.seat)} left`)
       if (quiet) continue
       if (e.k === 'hit') {

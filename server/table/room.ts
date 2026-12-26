@@ -70,6 +70,7 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
   async onStart() {
     await this.prepare()
     this.data = (await this.ctx.storage.get<Stored<S>>('data')) ?? this.freshData()
+    if (this.data.game && this.rules.revive) this.data.game = this.rules.revive(this.data.game)
   }
 
   /** Anything the rules need before they can judge a move. */

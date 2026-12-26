@@ -36,6 +36,8 @@ export interface Rules<S extends TableState, A, V extends TableView> {
   timeout(s: S, rand?: Rand): S
   dropOut(s: S, seat: Seat, why: 'forfeit' | 'timeout'): S
   view(s: S, seat: Seat | null): V
+  /** Brings a saved game up to date after the rules have changed shape. */
+  revive?(old: S): S
 }
 
 export const REDEAL_MS = 15_000 // once two players want another game, the rest get this long to join in

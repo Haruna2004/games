@@ -8,12 +8,13 @@ const STEP_MS = 130
 
 /** How long the last action takes to show. The computer waits for it. */
 export const showTime = (events: Event[]) =>
-  events.reduce((ms, e) => ms + (e.k === 'roll' ? ROLL_MS : e.k === 'move' ? Math.max(1, e.to - Math.max(0, e.from)) * STEP_MS : e.k === 'hit' ? 260 : e.k === 'stuck' || e.k === 'three' ? 500 : 0), 0)
+  events.reduce((ms, e) => ms + (e.k === 'roll' ? ROLL_MS : e.k === 'move' ? Math.max(1, e.to - Math.max(0, e.from)) * STEP_MS : e.k === 'hit' ? 260 : e.k === 'stuck' ? 500 : 0), 0)
 
 /** The pieces and die as they should look right now. */
 export function useSteps(view: View) {
   const [pieces, setPieces] = useState(view.pieces)
   const [rolling, setRolling] = useState(false)
+  const [busy, setBusy] = useState(false) // still showing the last action
   const seen = useRef(view.ply)
   useEffect(() => {
     const fresh = view.ply === seen.current + 1
@@ -21,12 +22,14 @@ export function useSteps(view: View) {
     if (!fresh || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setPieces(view.pieces)
       setRolling(false)
+      setBusy(false)
       return
     }
     const timers: ReturnType<typeof setTimeout>[] = []
     let t = 0
     const later = (f: () => void) => timers.push(setTimeout(f, t))
     const put = (seat: number, p: number, at: number) => setPieces((old) => old.map((row, s) => (s === seat ? row.map((v, i) => (i === p ? at : v)) : row)))
+    setBusy(true)
     for (const e of view.events) {
       if (e.k === 'roll') {
         setRolling(true)
@@ -51,7 +54,11 @@ export function useSteps(view: View) {
         t += 260
       }
     }
-    later(() => setPieces(view.pieces)) // whatever happened, end on the truth
+    // whatever happened, end on the truth
+    later(() => {
+      setPieces(view.pieces)
+      setBusy(false)
+    })
     return () => {
       timers.forEach(clearTimeout)
       setPieces(view.pieces)
@@ -59,5 +66,5 @@ export function useSteps(view: View) {
     }
     // the view is replaced as a whole with every action
   }, [view.ply])
-  return { pieces, rolling }
+  return { pieces, rolling, busy }
 }

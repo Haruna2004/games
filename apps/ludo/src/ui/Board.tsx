@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { fitSquare } from '@kit/render/board'
 import { getPieceSprite } from '@kit/render/buttons'
 import { haptic } from '@kit/lib/sound'
@@ -6,7 +6,7 @@ import type { BoardProps } from '@kit/table/def'
 import { DieDock } from '@kit/table/Die'
 import { TableLayout, type Size } from '@kit/table/TableLayout'
 import { useCanvas } from '@kit/table/useCanvas'
-import { BASE, movable, type Action, type View } from '../../shared/game'
+import { BASE, movable, usable, type Action, type View } from '../../shared/game'
 import { cellOf, drawLudoBoard } from '../render/board'
 import { useSteps } from './steps'
 import './Board.css'
@@ -19,25 +19,44 @@ export function Board(p: Props) {
 
 function Game(p: Props) {
   const { view, canAct, act, me } = p
-  const { pieces, rolling } = useSteps(view)
-  const canRoll = canAct && view.die === null && !rolling
-  const choices = canAct && !rolling ? movable(view, view.turn) : []
+  const { pieces, rolling, busy } = useSteps(view)
+  const canRoll = canAct && !view.dice.length && !busy
+  // one die at a time: the bigger one unless you tap the other
+  const [want, setWant] = useState<number | null>(null)
+  useEffect(() => setWant(null), [view.ply])
+  const dice = canAct && !rolling ? usable(view, view.turn) : []
+  const die = want !== null && dice.includes(want) ? want : (dice[0] ?? null)
+  const choices = die === null ? [] : movable(view, view.turn, die)
+  const spent = view.dice.length === 1 ? (view.shown[0] === view.dice[0] ? 1 : 0) : -1
   const whose = view.corner[view.turn] ?? 0
-  const last = view.events.at(-1)
-  const hint = view.result || p.over ? '' : canRoll ? (view.sixes || (last && last.k !== 'stuck' && last.k !== 'three' && last.k !== 'out' && last.seat === view.turn) || last?.k === 'hit' ? 'Roll again' : 'Tap to roll') : choices.length > 1 ? 'Pick a piece' : ''
+  const again = view.events.some((e) => (e.k === 'move' || e.k === 'stuck') && e.seat === view.turn)
+  const hint = view.result || p.over ? '' : canRoll ? (again ? 'Double six! Roll again' : 'Tap to roll') : dice.length > 1 ? 'Pick a piece, or swap dice' : choices.length ? 'Pick a piece' : ''
 
   return (
     <TableLayout
       opponents={p.opponents}
       over={p.over || p.cover}
-      dock={<DieDock face={view.shown} tone={whose} ready={canRoll} rolling={rolling} hint={hint} ply={view.ply} onRoll={() => act({ t: 'roll' })} />}
+      dock={
+        <DieDock
+          faces={view.shown}
+          tone={whose}
+          ready={canRoll}
+          rolling={rolling}
+          hint={hint}
+          ply={view.ply}
+          onRoll={() => act({ t: 'roll' })}
+          used={(i) => i === spent}
+          picked={die === null ? null : spent >= 0 ? 1 - spent : view.shown.indexOf(die)}
+          onPick={dice.length > 1 ? (i) => setWant(view.shown[i]) : undefined}
+        />
+      }
     >
-      {(size) => <Cloth {...p} size={size} pieces={pieces} choices={choices} spin={me === null ? 0 : (4 - view.corner[me]) % 4} />}
+      {(size) => <Cloth {...p} size={size} pieces={pieces} choices={choices} die={die} spin={me === null ? 0 : (4 - view.corner[me]) % 4} />}
     </TableLayout>
   )
 }
 
-function Cloth({ view, theme, act, size, pieces, choices, spin, nameOf }: Props & { size: Size; pieces: number[][]; choices: number[]; spin: number }) {
+function Cloth({ view, theme, act, size, pieces, choices, die, spin, nameOf }: Props & { size: Size; pieces: number[][]; choices: number[]; die: number | null; spin: number }) {
   const l = useMemo(() => fitSquare(size.w, size.h), [size])
   const s = l.size / 15
   const canvas = useCanvas(l.width, l.height, `${theme}${spin}`, (ctx) => drawLudoBoard(ctx, l, theme, spin))
@@ -84,7 +103,7 @@ function Cloth({ view, theme, act, size, pieces, choices, spin, nameOf }: Props 
               aria-label={`${nameOf(seat)}, piece ${i + 1}${can ? ', move it' : ''}`}
               onClick={() => {
                 haptic(12)
-                act({ t: 'move', p: i })
+                if (die !== null) act({ t: 'move', p: i, d: die })
               }}
             >
               <img src={getPieceSprite(view.corner[seat], theme, Math.round(s * 1.24), dpr)} alt="" draggable={false} />

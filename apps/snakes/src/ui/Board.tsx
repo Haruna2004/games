@@ -25,7 +25,7 @@ function Game(p: Props) {
     <TableLayout
       opponents={p.opponents}
       over={p.over || p.cover}
-      dock={<DieDock face={view.shown} tone={rolling && view.events[0]?.k === 'roll' ? view.events[0].seat : view.turn} ready={ready} rolling={rolling} hint={!ready || view.result || p.over ? '' : again ? 'A six! Roll again' : 'Tap to roll'} ply={view.ply} onRoll={() => act({ t: 'roll' })} />}
+      dock={<DieDock faces={[view.shown]} tone={rolling && view.events[0]?.k === 'roll' ? view.events[0].seat : view.turn} ready={ready} rolling={rolling} hint={!ready || view.result || p.over ? '' : again ? 'A six! Roll again' : 'Tap to roll'} ply={view.ply} onRoll={() => act({ t: 'roll' })} />}
     >
       {(size) => <Cloth {...p} size={size} at={at} riding={riding} turn={busy ? null : view.turn} />}
     </TableLayout>

@@ -71,8 +71,8 @@ async function together(game, ...people) {
 }
 /** Rolls and moves once if it's this player's turn. */
 async function ludoTurn(page) {
-  const die = btn(page, 'Roll the die')
-  if (await die.count()) await die.click({ force: true, timeout: 800 }).catch(() => {})
+  const die = btn(page, 'Roll the dice')
+  if (await die.count()) await die.first().click({ force: true, timeout: 800 }).catch(() => {})
   const can = page.locator('.token.can-move')
   if ((await can.count()) > 1) await can.first().click({ force: true, timeout: 800 }).catch(() => {})
 }

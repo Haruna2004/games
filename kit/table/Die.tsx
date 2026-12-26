@@ -1,4 +1,4 @@
-// A stuffed die on the dock, with a hint beside it. Shared by the dice games.
+// One or two stuffed dice on the dock, with a hint beside it. Shared by the dice games.
 import { useEffect, useState } from 'react'
 import { haptic, playSound } from '../lib/sound'
 import './Die.css'
@@ -7,7 +7,7 @@ export const ROLL_MS = 420
 const PIPS = [[], [4], [2, 6], [2, 4, 6], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]]
 
 interface Props {
-  face: number
+  faces: number[]
   /** Thread colour of whoever is rolling, 0 to 3. */
   tone: number
   ready: boolean
@@ -16,9 +16,14 @@ interface Props {
   /** Changes with every action: the answer to a roll has arrived. */
   ply: number
   onRoll: () => void
+  /** Already used: faded. */
+  used?: (i: number) => boolean
+  /** The die about to be used, and choosing the other one instead. */
+  picked?: number | null
+  onPick?: (i: number) => void
 }
 
-export function DieDock({ face, tone, ready, rolling, hint, ply, onRoll }: Props) {
+export function DieDock({ faces, tone, ready, rolling, hint, ply, onRoll, used, picked = null, onPick }: Props) {
   const [asked, setAsked] = useState(false) // tapped, waiting for the room to throw it
   useEffect(() => setAsked(false), [ply])
   useEffect(() => {
@@ -35,11 +40,28 @@ export function DieDock({ face, tone, ready, rolling, hint, ply, onRoll }: Props
   }
   return (
     <div className="die-dock">
-      <button type="button" className={`die is-c${tone}${ready ? ' is-ready' : ''}${rolling || asked ? ' is-rolling' : ''}`} onClick={roll} disabled={!ready} aria-label={ready ? 'Roll the die' : `Die: ${face}`} data-silent>
-        {Array.from({ length: 9 }, (_, i) => (
-          <span key={i} className={PIPS[face].includes(i) ? 'pip' : undefined} />
-        ))}
-      </button>
+      <div className="dice">
+        {faces.map((face, i) => {
+          const pick = !ready && !!onPick && !used?.(i)
+          const state = ready ? ' is-ready' : used?.(i) ? ' is-used' : picked === i ? ' is-picked' : ''
+          return (
+            <button
+              key={i}
+              type="button"
+              className={`die is-c${tone}${state}${rolling || asked ? ' is-rolling' : ''}`}
+              onClick={ready ? roll : () => onPick?.(i)}
+              disabled={!ready && !pick}
+              aria-label={ready ? (faces.length > 1 ? 'Roll the dice' : 'Roll the die') : `${pick ? 'Use the die' : 'Die'}: ${face}`}
+              aria-pressed={pick ? picked === i : undefined}
+              data-silent={ready || undefined}
+            >
+              {Array.from({ length: 9 }, (_, k) => (
+                <span key={k} className={PIPS[face].includes(k) ? 'pip' : undefined} />
+              ))}
+            </button>
+          )
+        })}
+      </div>
       <span className="die-hint" role="status">
         {hint}
       </span>
