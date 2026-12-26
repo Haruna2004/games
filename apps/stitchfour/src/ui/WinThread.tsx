@@ -4,7 +4,7 @@ import type { CSSProperties } from 'react'
 import type { Pos } from '../../shared/game'
 import { cellCenter, type Layout } from '../render/hoop'
 import type { Palette } from '../render/palette'
-import { css, lightNormal, mix } from '../render/thread'
+import { css, lightNormal, mix } from '@kit/render/thread'
 import { winBelt } from '../render/winpath'
 
 interface Props {

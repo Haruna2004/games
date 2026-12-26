@@ -10,25 +10,23 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="Fabricman" />
+    <meta name="apple-mobile-web-app-title" content="Games" />
     <meta name="format-detection" content="telephone=no" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Fabricman" />
     <meta property="og:title" content="Fabricman" />
     <meta property="og:description" content="A maze chase sewn onto linen. Eat every stitch, dodge the moths." />
-    <meta property="og:url" content="https://fabricman.harunafaruk.com/" />
-    <meta property="og:image" content="https://fabricman.harunafaruk.com/og-image.jpg" />
+    <meta property="og:url" content="https://games.harunafaruk.com/fabricman/" />
+    <meta property="og:image" content="https://games.harunafaruk.com/fabricman/og-image.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="icon" type="image/svg+xml" href="/fabricman/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/manifest.webmanifest" />
     <script>
       // pick the cloth before first paint so there is no flash
       try {
-        var t = JSON.parse(localStorage.getItem('fabricman:settings') || '{}').theme
+        var t = JSON.parse(localStorage.getItem('games:profile') || '{}').theme
         if (!t || t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
         document.documentElement.dataset.theme = t
         if (t === 'dark') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#47362a')
@@ -37,6 +35,6 @@
   </head>
   <body>
     <div id="app"></div>
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/fabricman/src/main.ts"></script>
   </body>
 </html>

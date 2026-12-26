@@ -1,0 +1,40 @@
+// Invite link previews: crawlers don't run JS, so rewrite the Open Graph tags
+// of each page on the server when the URL carries a valid ?room=CODE.
+import { normalizeCode } from '../kit/shared/rooms'
+
+export const inviteCode = (url: URL): string | null => {
+  const room = url.searchParams.get('room')
+  return room && room.length <= 32 ? normalizeCode(room) : null
+}
+
+const setContent = (value: string) => ({
+  element(el: Element) {
+    el.setAttribute('content', value)
+  },
+})
+
+const INVITES: Record<string, { title: string; text: string }> = {
+  '/': { title: 'Come play with me', text: 'Tap to join, then we pick a game.' },
+  '/whot/': { title: 'Come play Whot', text: 'Tap to join the table.' },
+  '/stitchfour/': { title: 'Join my Stitch Four game', text: 'Tap to play four in a row, embroidered.' },
+}
+
+/** Link previews need absolute URLs; an invite also gets its own title. */
+export function rewriteMeta(res: Response, url: URL, code: string | null): Response {
+  const invite = INVITES[url.pathname]
+  const out = new HTMLRewriter()
+  if (code && invite) {
+    out
+      .on('meta[property="og:title"], meta[name="twitter:title"]', setContent(invite.title))
+      .on('meta[property="og:description"], meta[name="twitter:description"]', setContent(`Room ${code} · ${invite.text}`))
+  }
+  return out
+    .on('meta[property="og:url"]', setContent(url.href))
+    .on('meta[property="og:image"], meta[name="twitter:image"]', {
+      element(el) {
+        const src = el.getAttribute('content')
+        if (src) el.setAttribute('content', new URL(src, url.origin).href)
+      },
+    })
+    .transform(res)
+}

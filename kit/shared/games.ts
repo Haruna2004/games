@@ -1,0 +1,25 @@
+// The catalogue. Add a game here and it shows up in the hub, and (if it has seats) in group rooms.
+export interface GameInfo {
+  name: string
+  blurb: string
+  seats: { min: number; max: number } | null // online seats; null = solo game
+}
+
+export const GAMES = {
+  whot: { name: 'Whot', blurb: 'The classic card game', seats: { min: 2, max: 4 } },
+  stitchfour: { name: 'Stitch Four', blurb: 'Four in a row', seats: { min: 2, max: 2 } },
+  fabricman: { name: 'Fabricman', blurb: 'A maze chase', seats: null },
+} as const satisfies Record<string, GameInfo>
+
+export type GameId = keyof typeof GAMES
+export type OnlineGameId = { [K in GameId]: (typeof GAMES)[K]['seats'] extends null ? never : K }[GameId]
+
+export const GAME_IDS = Object.keys(GAMES) as GameId[]
+export const ONLINE_GAMES = GAME_IDS.filter((g) => GAMES[g].seats) as OnlineGameId[]
+export const isOnlineGame = (v: unknown): v is OnlineGameId => ONLINE_GAMES.includes(v as OnlineGameId)
+
+/** "2 players", "2 to 4 players", "Solo" */
+export function seatsLabel(g: GameId): string {
+  const s: GameInfo['seats'] = GAMES[g].seats
+  return !s ? 'Solo' : s.min === s.max ? `${s.max} players` : `${s.min} to ${s.max} players`
+}

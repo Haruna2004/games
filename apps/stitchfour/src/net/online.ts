@@ -91,7 +91,7 @@ export function useOnlineRoom(code: string | null, name: string, clientId: strin
   }
 }
 
-export const roomLink = (code: string) => `${location.origin}/?room=${code}`
+export const roomLink = (code: string) => `${location.origin}/stitchfour/?room=${code}`
 
 export function readRoomFromUrl(): string | null {
   return new URLSearchParams(location.search).get('room')

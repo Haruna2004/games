@@ -5,28 +5,28 @@
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url('../node_modules/@fontsource/lora/files/lora-latin-600-normal.woff2') format('woff2');
+  src: url('../../../node_modules/@fontsource/lora/files/lora-latin-600-normal.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Lora';
   font-style: italic;
   font-weight: 600;
   font-display: swap;
-  src: url('../node_modules/@fontsource/lora/files/lora-latin-600-italic.woff2') format('woff2');
+  src: url('../../../node_modules/@fontsource/lora/files/lora-latin-600-italic.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Lora';
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('../node_modules/@fontsource/lora/files/lora-latin-700-normal.woff2') format('woff2');
+  src: url('../../../node_modules/@fontsource/lora/files/lora-latin-700-normal.woff2') format('woff2');
 }
 @font-face {
   font-family: 'Inter Variable';
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url('../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+  src: url('../../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
 }
 
 :root {
@@ -45,7 +45,7 @@
   --focus: rgba(91, 138, 106, 0.55);
   --shadow: 0 6px 20px rgba(60, 46, 26, 0.16), 0 1px 3px rgba(60, 46, 26, 0.1);
   --shadow-sm: rgba(60, 46, 26, 0.14);
-  --fabric: url('/linen.webp');
+  --fabric: url('/fabricman/linen.webp');
   --on-sage: #fbfaf5;
   --banner-halo: rgba(255, 252, 244, 0.9);
   --veil: rgba(42, 34, 24, 0.28);
@@ -65,7 +65,7 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
   --page: #47362a;
-  --fabric: url('/linen-dark.webp');
+  --fabric: url('/fabricman/linen-dark.webp');
   --panel: #2f241c;
   --panel-edge: #4a3a2d;
   --ink: #f2e9dc;
@@ -505,6 +505,12 @@ kbd {
   box-shadow: 0 1px 2px var(--shadow-sm);
   transition: transform 0.08s ease;
 }
+a.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
 .btn:active {
   transform: translateY(1px) scale(0.99);
 }
@@ -683,5 +689,11 @@ kbd {
   #app {
     padding-top: calc(var(--safe-t) + 18px);
     padding-bottom: 24px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
   }
 }

@@ -1,7 +1,7 @@
 // Embroidery hoop + stitched cell rings. Drawn once per size/theme/dpr.
 import { COLS, ROWS } from '../../shared/game'
 import type { Palette } from './palette'
-import { css, drawStitches, mix, ringStitches, rng, shadow, type Ctx } from './thread'
+import { css, drawStitches, mix, ringStitches, rng, shadow, type Ctx } from '@kit/render/thread'
 
 // Proportions in units of one cell pitch
 const U = {

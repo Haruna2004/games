@@ -1,15 +1,16 @@
 // Main menu (from the spool button).
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Level } from '../bot/search'
-import { discardQueued, track } from '../lib/analytics'
-import { canVibrate } from '../lib/hooks'
+import { discardQueued, track } from '@kit/lib/analytics'
+import { canVibrate } from '@kit/lib/hooks'
 import { LEVELS, LEVEL_INFO } from '../lib/levels'
 import { updateSettings, type Mode, type Settings, type ThemePref } from '../lib/settings'
-import { canPromptInstall, isIOS, isStandalone, promptInstall } from '../pwa'
+import { canPromptInstall, isIOS, isStandalone, promptInstall } from '@kit/lib/pwa'
 import { NAME_MAX, cleanName } from '../../shared/protocol'
-import type { Theme } from '../lib/theme'
+import type { Theme } from '@kit/lib/theme'
 import { LevelOptions, ModeOptions, PlayerCount, Rules } from './Dialogs'
-import { Sheet } from './Sheet'
+import { PatchesIcon } from '@kit/ui/icons'
+import { Sheet } from '@kit/ui/Sheet'
 
 let iosHintTracked = false // once per session, not per menu open
 
@@ -18,6 +19,7 @@ interface Props {
   mode: Mode
   canNewGame: boolean
   matched: boolean // in a matched game your name is hidden behind a random one
+  onHome: () => void
   onNewGame: () => void
   onMode: (m: Mode) => void
   onLevel: (l: Level) => void
@@ -27,7 +29,7 @@ interface Props {
   onClose: () => void
 }
 
-export function Menu({ settings, mode, canNewGame, matched, onNewGame, onMode, onLevel, onPlayers, theme, onRename, onClose }: Props) {
+export function Menu({ settings, mode, canNewGame, matched, onHome, onNewGame, onMode, onLevel, onPlayers, theme, onRename, onClose }: Props) {
   const [name, setName] = useState(settings.name)
   const [installable, setInstallable] = useState(canPromptInstall)
   const commitName = () => {
@@ -62,11 +64,16 @@ export function Menu({ settings, mode, canNewGame, matched, onNewGame, onMode, o
 
   return (
     <Sheet title="Whot" onClose={onClose}>
-      {canNewGame && (
-        <button type="button" className="btn is-primary is-wide" onClick={onNewGame}>
-          New game
+      <div className="btn-row">
+        <button type="button" className="btn" onClick={onHome}>
+          <PatchesIcon /> All games
         </button>
-      )}
+        {canNewGame && (
+          <button type="button" className="btn is-primary" onClick={onNewGame}>
+            New game
+          </button>
+        )}
+      </div>
 
       <Section title="Mode">
         <ModeOptions mode={mode} onPick={onMode} />
@@ -170,11 +177,11 @@ export function Menu({ settings, mode, canNewGame, matched, onNewGame, onMode, o
                 setInstallable(canPromptInstall())
               }}
             >
-              Add Whot to your home screen
+              Add these games to your home screen
             </button>
           ) : (
             <p className="sheet-text">
-              Tap <strong>Share</strong> then <strong>Add to Home Screen</strong> to keep Whot on your phone. It works offline.
+              Tap <strong>Share</strong> then <strong>Add to Home Screen</strong> to keep these games on your phone. They work offline.
             </p>
           )}
         </Section>

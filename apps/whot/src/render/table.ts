@@ -1,6 +1,6 @@
 // Stitched places on the linen for the market and the pile.
 import type { Palette } from './palette'
-import { drawStitches, rng, type Ctx, type Stitch } from './thread'
+import { drawStitches, rng, type Ctx, type Stitch } from '@kit/render/thread'
 
 export interface Box {
   x: number

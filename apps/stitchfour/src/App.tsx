@@ -6,24 +6,27 @@ import {
   type GameState, type Player,
 } from '../shared/game'
 import { REACTIONS, TURN_MS, normalizeCode, randomCode, type EndReason } from '../shared/protocol'
-import { haptic, playSound, unlockAudio } from './audio/sound'
+import { haptic, playSound, unlockAudio } from '@kit/lib/sound'
 import { askBot, type Level } from './bot/client'
-import { track } from './lib/analytics'
-import { useNetworkOnline } from './lib/hooks'
+import { track } from '@kit/lib/analytics'
+import { useNetworkOnline } from '@kit/lib/hooks'
 import { LEVEL_INFO } from './lib/levels'
 import { recordResult, updateSettings, useSettings, type Mode } from './lib/settings'
-import { useTheme } from './lib/theme'
-import { useMatchmaking } from './net/lobby'
+import { useTheme } from '@kit/lib/theme'
+import { useMatchmaking } from '@kit/net/lobby'
+import { useGroup } from '@kit/net/useGroup'
 import { readRoomFromUrl, roomLink, useOnlineRoom } from './net/online'
 import { Board } from './ui/Board'
 import { ConfirmSheet, DifficultySheet, ModeSheet, ReactionsSheet, RenameSheet, type ConfirmInfo } from './ui/Dialogs'
-import { ChatIcon, ChevronIcon, ShareIcon, SpoolIcon, UndoIcon, UpdateIcon } from './ui/icons'
+import { ChatIcon, ChevronIcon, ShareIcon, SpoolIcon, UndoIcon, UpdateIcon } from '@kit/ui/icons'
+import { getPieceSprite } from './render/pieces'
 import { Menu } from './ui/Menu'
 import { NameLabel, ReactionBubble } from './ui/NameLabel'
-import { MatchSearch, MatchedWaiting } from './ui/MatchSearch'
-import { Offline, OnlineSheet, RoomCode } from './ui/OnlineSheet'
+import { MatchSearch, MatchedWaiting } from '@kit/ui/MatchSearch'
+import { GroupPanel } from '@kit/ui/GroupPanel'
+import { Offline, OnlineSheet, RoomCode, type Pieces } from '@kit/ui/OnlineSheet'
 import { TurnStatus } from './ui/TurnStatus'
-import { applyUpdate, freshGame, justUpdated, setGameInProgress, useUpdateStatus } from './pwa'
+import { applyUpdate, freshGame, justUpdated, setGameInProgress, useUpdateStatus } from '@kit/lib/pwa'
 import './App.css'
 
 // ?room=CODE joins online straight away; the URL is cleaned so it isn't shared by accident.
@@ -87,6 +90,8 @@ function initialGame(): GameState {
   }
 }
 
+const pieces: Pieces = (theme, size, dpr) => ([1, 2] as Player[]).map((p) => getPieceSprite(p, theme, size, dpr))
+
 type SheetState =
   | { id: 'menu' | 'mode' | 'online' | 'difficulty' | 'reactions' }
   | { id: 'rename'; who: 'me' | Player }
@@ -139,6 +144,10 @@ export default function App() {
   const isMatched = isOnline && (room ? room.anonymous : matched)
   const oppName = oppSeat?.name ?? (isMatched ? 'Your opponent' : 'Friend')
   const myName = isMatched ? (room?.seats[you]?.name ?? '…') : settings.name
+  // friends stay together from game to game
+  const friends = isOnline && !!room && !room.anonymous
+  const group = useGroup(friends ? code : null, 'stitchfour')
+
   // optimistic move so your piece drops instantly; cleared by the next server state
   const [pending, setPending] = useState<{ ply: number; col: number } | null>(null)
   useEffect(() => setPending(null), [room])
@@ -322,6 +331,7 @@ export default function App() {
     if (!isOnline) return
     abandon()
     online.leave()
+    group.leave()
     setCode(null)
   }
   const switchMode = (m: Mode) => {
@@ -350,6 +360,7 @@ export default function App() {
       if (isOnline) {
         abandon()
         online.leave()
+        group.leave()
       }
       setMatched(false)
       setCode(c)
@@ -361,6 +372,7 @@ export default function App() {
   // --- Find a player
   const [keepLooking, setKeepLooking] = useState(false)
   const match = useMatchmaking(
+    'stitchfour',
     settings.clientId,
     (c, waited) => {
       track('match_found', { durationSec: waited })
@@ -400,6 +412,18 @@ export default function App() {
     match.cancel()
     switchMode('bot')
   }
+
+  // back to all the games. Friends stay in the group, so they can pick what's next.
+  const goHome = () =>
+    guard(
+      () => {
+        if (!friends) exitOnline()
+        else if (inProgress) online.leave()
+        close()
+        setTimeout(() => location.assign(friends ? `/?room=${code}` : '/'), 60) // let the goodbye reach the server
+      },
+      { title: 'Leave this game?', ok: 'Leave game' },
+    )
 
   const share = async () => {
     if (!code) return
@@ -447,7 +471,10 @@ export default function App() {
   const saveName = (who: 'me' | Player, v: string) => {
     if (who === 'me') {
       updateSettings({ name: v })
-      if (isOnline && !isMatched) online.rename(v)
+      if (isOnline && !isMatched) {
+        online.rename(v)
+        group.rename(v)
+      }
     } else setNames((n) => ({ ...n, [who]: v }))
     close()
   }
@@ -654,6 +681,9 @@ export default function App() {
         <>
           <h3 className="overlay-title">That room is full</h3>
           <p className="sheet-text is-center">Two players are already stitching away in {code}.</p>
+          <button type="button" className="btn" onClick={() => location.assign(`/?room=${code}`)}>
+            Go to the group
+          </button>
           <button type="button" className="btn is-primary" onClick={() => switchMode('bot')}>
             Play vs Computer
           </button>
@@ -751,6 +781,11 @@ export default function App() {
                     {card.primary}
                   </button>
                 </div>
+                {friends && (
+                  <button type="button" className="link-btn switch-game" onClick={() => setSheet({ id: 'online' })}>
+                    Switch game
+                  </button>
+                )}
               </motion.div>
             ) : (
               <motion.div
@@ -850,6 +885,7 @@ export default function App() {
             settings={settings}
             mode={mode}
             canNewGame={!isOnline}
+            onHome={goHome}
             onNewGame={() =>
               guard(() => {
                 newRound()
@@ -861,7 +897,10 @@ export default function App() {
             matched={isMatched}
             onRename={(n) => {
               updateSettings({ name: n })
-              if (isOnline && !isMatched) online.rename(n)
+              if (isOnline && !isMatched) {
+                online.rename(n)
+                group.rename(n)
+              }
             }}
             onClose={close}
           />
@@ -886,11 +925,16 @@ export default function App() {
             waiting={room?.status !== 'playing'}
             matched={isMatched}
             theme={theme}
+            pieces={pieces}
+            inviteText="Send this to a friend. The game starts when they join."
+            createText="Get a code to send to a friend."
+            group={group.link && <GroupPanel link={group.link} game="stitchfour" onPick={group.pick} />}
             search={
               searching ? (
                 <MatchSearch
                   match={match}
                   theme={theme}
+                  pieces={pieces}
                   fallbackAfter={MATCH_WAIT_S}
                   keepLooking={keepLooking}
                   onKeepLooking={() => setKeepLooking(true)}

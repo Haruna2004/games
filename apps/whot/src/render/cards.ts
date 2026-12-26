@@ -3,7 +3,7 @@
 import { DECK, type Shape } from '../../shared/game'
 import { rectStitches } from './table'
 import { PALETTE, type Palette, type RGB, type Theme } from './palette'
-import { css, drawStitches, mix, rng, shadow, type Ctx, type Stitch } from './thread'
+import { css, drawStitches, mix, rng, shadow, type Ctx, type Stitch } from '@kit/render/thread'
 
 export const CARD_RATIO = 1.5 // height / width
 const TILT = (-32 * Math.PI) / 180 // satin stitch direction

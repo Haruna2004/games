@@ -4,8 +4,8 @@ import type { Level } from '../bot/search'
 import { LEVELS, LEVEL_INFO } from '../lib/levels'
 import type { Mode } from '../lib/settings'
 import { NAME_MAX, REACTIONS, cleanName } from '../../shared/protocol'
-import { ComputerIcon, OnlineIcon, PassIcon } from './icons'
-import { Sheet } from './Sheet'
+import { ComputerIcon, OnlineIcon, PassIcon } from '@kit/ui/icons'
+import { Sheet } from '@kit/ui/Sheet'
 
 export const MODE_INFO: Record<Mode, { label: string; blurb: string; icon: ReactNode }> = {
   bot: { label: 'vs Computer', blurb: 'Play the bot. Works offline.', icon: <ComputerIcon /> },

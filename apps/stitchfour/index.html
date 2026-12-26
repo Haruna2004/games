@@ -9,28 +9,27 @@
     <meta property="og:site_name" content="Stitch Four" />
     <meta property="og:title" content="Stitch Four" />
     <meta property="og:description" content="Four in a row, embroidered. Play the computer, a friend, or online." />
-    <meta property="og:url" content="https://stitchfour.harunafaruk.com/" />
-    <meta property="og:image" content="https://stitchfour.harunafaruk.com/og-image.png" />
+    <meta property="og:url" content="https://games.harunafaruk.com/stitchfour/" />
+    <meta property="og:image" content="https://games.harunafaruk.com/stitchfour/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="An embroidered four-in-a-row board in a wooden hoop" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Stitch Four" />
     <meta name="twitter:description" content="Four in a row, embroidered. Play the computer, a friend, or online." />
-    <meta name="twitter:image" content="https://stitchfour.harunafaruk.com/og-image.png" />
+    <meta name="twitter:image" content="https://games.harunafaruk.com/stitchfour/og-image.png" />
     <meta name="theme-color" content="#f3f1eb" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#4a392c" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="Stitch Four" />
-    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <meta name="apple-mobile-web-app-title" content="Games" />
+    <link rel="icon" type="image/svg+xml" href="/stitchfour/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="manifest" href="/manifest.webmanifest" />
     <script>
       // Apply saved theme before first paint to avoid a flash.
       try {
-        var t = JSON.parse(localStorage.getItem('stitchfour:settings') || '{}').theme
+        var t = JSON.parse(localStorage.getItem('games:profile') || '{}').theme
         if (t === 'system' || !t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
         document.documentElement.dataset.theme = t
       } catch (e) {}
@@ -38,6 +37,6 @@
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/stitchfour/src/main.tsx"></script>
   </body>
 </html>

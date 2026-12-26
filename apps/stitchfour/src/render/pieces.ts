@@ -2,7 +2,7 @@
 // Drawn once per (player, theme, size, dpr) and cached as a data URL.
 import type { Player } from '../../shared/game'
 import { PALETTE, type Palette, type Theme } from './palette'
-import { css, drawStitches, mix, rng, shadow, type Ctx, type Stitch } from './thread'
+import { css, drawStitches, mix, rng, shadow, type Ctx, type Stitch } from '@kit/render/thread'
 
 /** Disc radius as a fraction of the sprite box. */
 export const DISC = 0.44

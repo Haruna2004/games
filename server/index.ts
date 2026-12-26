@@ -1,0 +1,39 @@
+import { routePartykitRequest } from 'partyserver'
+import { PARTY as STITCH_PARTY } from '../apps/stitchfour/shared/protocol'
+import { PARTY as WHOT_PARTY } from '../apps/whot/shared/protocol'
+import { isOnlineGame } from '../kit/shared/games'
+import { GROUP_PARTY } from '../kit/shared/group'
+import { LOBBY_PARTY, normalizeCode } from '../kit/shared/rooms'
+import { handleEvent } from './events'
+import { inviteCode, rewriteMeta } from './invite'
+
+export { Group } from './group'
+export { Lobby } from './lobby'
+export { StitchRoom } from './stitchfour/room'
+export { WhotRoom } from './whot/room'
+
+const notFound = () => new Response('Not found', { status: 404 })
+
+/** Only real codes and real games get a Durable Object. */
+function validRoom(path: string): boolean {
+  const [, party, name] = /^\/parties\/([^/]+)\/([^/]+)/.exec(path) ?? []
+  if (party === LOBBY_PARTY) return isOnlineGame(name)
+  return [GROUP_PARTY, WHOT_PARTY, STITCH_PARTY].includes(party) && normalizeCode(name) === name
+}
+
+// Static files come from Workers assets. The Worker runs first only for the pages
+// (link preview tags), /parties/* (rooms) and /api/* (analytics events).
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url)
+    if (url.pathname === '/api/event') return handleEvent(request, env)
+    if (url.pathname.startsWith('/api/')) return notFound()
+    if (url.pathname.startsWith('/parties/')) {
+      if (!validRoom(url.pathname)) return notFound()
+      return (await routePartykitRequest(request, env as unknown as Record<string, DurableObjectNamespace>)) ?? notFound()
+    }
+    const res = await env.ASSETS.fetch(request)
+    const isHtml = res.headers.get('content-type')?.includes('text/html')
+    return request.method === 'GET' && isHtml && res.ok ? rewriteMeta(res, url, inviteCode(url)) : res
+  },
+} satisfies ExportedHandler<Env>

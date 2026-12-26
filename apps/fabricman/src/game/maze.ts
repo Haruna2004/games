@@ -39,12 +39,8 @@ export const LAYOUT = [
 export const W = LAYOUT[0].length
 export const H = LAYOUT.length
 
-export const enum T {
-  Floor = 0,
-  Wall = 1,
-  Door = 2,
-  Pen = 3,
-}
+export const T = { Floor: 0, Wall: 1, Door: 2, Pen: 3 } as const
+export type T = (typeof T)[keyof typeof T]
 
 export type Dir = 0 | 1 | 2 | 3 // up, left, down, right (also the moths' tie-break order)
 export const UP: Dir = 0

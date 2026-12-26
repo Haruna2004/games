@@ -201,7 +201,8 @@ function titleCard() {
     <p>Eat every stitch on the linen. Buttons turn the moths timid, so snip them while they flutter.</p>
     <button class="btn primary" id="play">Play</button>
     <p class="fine">${isTouch ? 'Swipe anywhere to move' : 'Arrow keys or WASD to move. P to pause'}</p>
-    <button class="btn quiet" id="how">How to play</button>`
+    <button class="btn quiet" id="how">How to play</button>
+    <a class="btn quiet" href="/">All games</a>`
   renderer.el.append(card)
   card.querySelector<HTMLButtonElement>('#play')!.onclick = startGame
   card.querySelector<HTMLButtonElement>('#how')!.onclick = () => howCard(titleCard)
@@ -291,7 +292,7 @@ function openSheet() {
     <button class="btn" id="how-sheet" style="width:100%">How to play</button>
     <div class="install"></div>
     <div class="row">
-      ${running ? '<button class="btn" id="quit">End game</button>' : ''}
+      ${running ? '<button class="btn" id="quit">End game</button>' : '<a class="btn" href="/">All games</a>'}
       <button class="btn primary" id="resume">${running ? 'Resume' : 'Close'}</button>
     </div>`
   sheet.append(panel)
@@ -331,7 +332,7 @@ function openSheet() {
     inst.innerHTML = ''
     if (isStandalone()) return
     if (canInstall()) {
-      const b = h('button', 'btn', 'Install app')
+      const b = h('button', 'btn', 'Install these games')
       b.style.width = '100%'
       b.onclick = () => void install()
       inst.append(b)

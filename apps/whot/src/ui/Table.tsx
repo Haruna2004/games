@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { DECK, MAX_SEATS, fits, type Seat, type View } from '../../shared/game'
-import type { Theme } from '../lib/theme'
+import type { Theme } from '@kit/lib/theme'
 import { CARD_RATIO, getCardBack, getCardFace, getShape } from '../render/cards'
 import { drawPlaces } from '../render/table'
 import { PALETTE } from '../render/palette'

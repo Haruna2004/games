@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { Player } from '../../shared/game'
-import type { Theme } from '../lib/theme'
+import type { Theme } from '@kit/lib/theme'
 import { getPieceSprite } from '../render/pieces'
 
 interface Props {

@@ -4,11 +4,11 @@ import type { Level } from '../bot/search'
 import { LEVELS, LEVEL_INFO } from '../lib/levels'
 import type { Mode } from '../lib/settings'
 import { DECK, SHAPES, type Shape } from '../../shared/game'
-import type { Theme } from '../lib/theme'
+import type { Theme } from '@kit/lib/theme'
 import { getCardFace, getShape } from '../render/cards'
 import { NAME_MAX, REACTIONS, cleanName } from '../../shared/protocol'
-import { ComputerIcon, OnlineIcon, PassIcon } from './icons'
-import { Sheet } from './Sheet'
+import { ComputerIcon, OnlineIcon, PassIcon } from '@kit/ui/icons'
+import { Sheet } from '@kit/ui/Sheet'
 
 export const SHAPE_NAME: Record<Shape, string> = { circle: 'Circle', triangle: 'Triangle', cross: 'Cross', square: 'Square', star: 'Star' }
 
