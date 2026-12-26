@@ -55,6 +55,8 @@ const move = async (page, a, b) => {
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   }
 }
+/** The board itself takes moves. (The words "Your turn" linger a moment as they fade.) */
+const live = (page) => page.locator('.chess.is-live')
 const yours = (page) => page.locator('.status', { hasText: 'Your turn' })
 /** Joins two or more people in one group and starts `game` with everyone at the table. */
 async function together(game, ...people) {
@@ -101,10 +103,10 @@ const tests = {
   async 'chess online: play, draw offer, checkmate, wins'() {
     const [a, b] = await Promise.all([player('Mo'), player('Nia', { phone: false, dark: true })])
     await together('chess', a, b)
-    const white = await Promise.any([a, b].map((p) => yours(p).waitFor().then(() => p)))
+    const white = await Promise.any([a, b].map((p) => live(p).waitFor().then(() => p)))
     const black = white === a ? b : a
     await move(white, 'e2', 'e4')
-    await yours(black).waitFor()
+    await live(black).waitFor()
     await black.waitForTimeout(400)
     await Promise.all([shot(a, 'chess-online'), shot(b, 'chess-online-desktop-dark')])
     await btn(white, 'Offer draw').click()
@@ -112,7 +114,7 @@ const tests = {
     await move(black, 'e7', 'e5') // plays on instead
     await btn(white, 'Offer draw').waitFor()
     for (const [p, x, y] of [[white, 'd1', 'h5'], [black, 'b8', 'c6'], [white, 'f1', 'c4'], [black, 'g8', 'f6'], [white, 'h5', 'f7']]) {
-      await yours(p).waitFor()
+      await live(p).waitFor()
       await move(p, x, y)
     }
     await white.getByRole('heading', { name: 'You win!' }).waitFor()
@@ -121,7 +123,7 @@ const tests = {
     await Promise.all([shot(a, 'chess-result'), shot(b, 'chess-result-desktop')])
     await btn(white, 'Play again').click()
     await btn(black, 'Play again').click()
-    await yours(black).waitFor() // the other one gets white
+    await live(black).waitFor() // the other one gets white
     await btn(black, 'Resign').click()
     await btn(black, 'Sure?').click()
     await black.getByRole('heading', { name: / wins!/ }).waitFor()
