@@ -8,6 +8,7 @@ import { GROUP_PARTY } from '../kit/shared/group'
 import { LOBBY_PARTY, normalizeCode } from '../kit/shared/rooms'
 import { handleEvent } from './events'
 import { handleFeedback } from './feedback'
+import { moved } from './moved'
 import { sendReport } from './report'
 import { inviteCode, rewriteMeta } from './invite'
 
@@ -34,6 +35,8 @@ function validRoom(path: string): boolean {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url)
+    const elsewhere = moved(url)
+    if (elsewhere) return elsewhere
     if (url.pathname === '/api/event') return handleEvent(request, env)
     if (url.pathname === '/api/feedback') return handleFeedback(request, env, ctx)
     if (url.pathname.startsWith('/api/')) return notFound()

@@ -2,10 +2,10 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "games",
   "main": "./server/index.ts",
-  // the first is the main address; both serve the same site
+  // the first is the main address; the other redirects to it (server/moved.ts)
   "routes": [
-    { "pattern": "fabricgames.harunafaruk.com", "custom_domain": true },
-    { "pattern": "games.harunafaruk.com", "custom_domain": true }
+    { "pattern": "fabricgames.live", "custom_domain": true },
+    { "pattern": "fabricgames.harunafaruk.com", "custom_domain": true }
   ],
   "workers_dev": true,
   "compatibility_date": "2026-10-01",
@@ -13,7 +13,7 @@
     "not_found_handling": "404-page",
     "binding": "ASSETS",
     // pages go through the Worker so invite links get their own preview
-    "run_worker_first": ["/", "/whot/", "/stitchfour/", "/fabricman/", "/ludo/", "/chess/", "/patchwords/", "/checkers/", "/snakes/", "/tictactoe/", "/parties/*", "/api/*"]
+    "run_worker_first": ["/", "/sw.js", "/whot/", "/stitchfour/", "/fabricman/", "/ludo/", "/chess/", "/patchwords/", "/checkers/", "/snakes/", "/tictactoe/", "/parties/*", "/api/*"]
   },
   "durable_objects": {
     "bindings": [
