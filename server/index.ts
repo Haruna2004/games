@@ -30,12 +30,15 @@ function validRoom(path: string): boolean {
   return ROOMS.includes(party) && normalizeCode(name) === name
 }
 
+// Off while networks learn the new address: until then both addresses serve the site.
+const REDIRECT_OLD: boolean = false
+
 // Static files come from Workers assets. The Worker runs first only for the pages
 // (link preview tags), /parties/* (rooms) and /api/* (usage counts, feedback).
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url)
-    const elsewhere = moved(url)
+    const elsewhere = REDIRECT_OLD ? moved(url) : null
     if (elsewhere) return elsewhere
     if (url.pathname === '/api/event') return handleEvent(request, env)
     if (url.pathname === '/api/feedback') return handleFeedback(request, env, ctx)

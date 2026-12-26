@@ -14,5 +14,5 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
 export function moved(url: URL): Response | null {
   if (url.hostname !== OLD_HOST) return null
   if (url.pathname === '/sw.js') return new Response(FAREWELL, { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-cache' } })
-  return new Response(null, { status: 301, headers: { location: MAIN + url.pathname + url.search } })
+  return new Response(null, { status: 301, headers: { location: MAIN + url.pathname + url.search, 'cache-control': 'max-age=300' } })
 }
