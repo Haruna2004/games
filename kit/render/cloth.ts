@@ -28,8 +28,8 @@ export function outline(pts: Pt[], w: number): Stitch[] {
   return out
 }
 
-/** Fills whatever `paint` draws (a shape or some lettering) with satin stitch. ctx must be in device px. */
-export function satin(ctx: Ctx, w: number, h: number, paint: (c: Ctx) => void, color: RGB, thread: number, pal: ThreadPalette, seed: number) {
+/** A whole sheet of satin stitch. Slow to draw, so anything that fills many shapes with the same thread keeps one. */
+export function satinSheet(w: number, h: number, color: RGB, thread: number, pal: ThreadPalette, seed: number): Canvas {
   const threads = makeCanvas(w, h)
   const t = threads.getContext('2d')!
   t.fillStyle = css(mix(color, pal.shadeMix, 0.3))
@@ -45,18 +45,23 @@ export function satin(ctx: Ctx, w: number, h: number, paint: (c: Ctx) => void, c
     lines.push([px - dx * R, py - dy * R, px + dx * R, py + dy * R])
   }
   drawStitches(t, lines, { color, width: thread, pal, rand, tone: 0.09, holes: false, twist: false, shadow: 0.5, light: 0.55, edge: 0.8 })
+  return threads
+}
 
+/** Fills whatever `paint` draws (a shape or some lettering) with satin stitch. ctx must be in device px. */
+export function satin(ctx: Ctx, w: number, h: number, paint: (c: Ctx) => void, color: RGB, thread: number, pal: ThreadPalette, seed: number, sheet = satinSheet(w, h, color, thread, pal, seed)) {
   const layer = makeCanvas(w, h)
   const l = layer.getContext('2d')!
   l.fillStyle = '#000'
   paint(l)
   l.globalCompositeOperation = 'source-in'
-  l.drawImage(threads, 0, 0)
+  l.drawImage(sheet, 0, 0)
 
   ctx.save()
   shadow(ctx, css(pal.shadowInk, 0.42), thread * 0.9, thread * 0.25, thread * 0.45)
   ctx.drawImage(layer, 0, 0)
   ctx.restore()
+  layer.width = 0 // phones are slow to take canvas memory back by themselves
 }
 
 /** A plain cotton patch with a fine weave and a pressed edge. */

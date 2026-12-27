@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { DECK, MAX_SEATS, fits, type Seat, type View } from '../../shared/game'
 import type { Theme } from '@kit/lib/theme'
-import { CARD_RATIO, getCardBack, getCardFace, getShape } from '../render/cards'
+import { CARD_RATIO, drawAhead, getCardBack, getCardFace, getShape } from '../render/cards'
 import { drawPlaces } from '../render/table'
 import { PALETTE } from '@kit/render/palette'
 import { SHAPE_NAME } from './Dialogs'
@@ -118,6 +118,15 @@ export function Table({ view, theme, hand, faceUp, canAct, gameKey, opponents, o
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+  // once the first cards have settled
+  useEffect(() => {
+    let stop = () => {}
+    const t = setTimeout(() => (stop = drawAhead(theme)), 1200)
+    return () => {
+      clearTimeout(t)
+      stop()
+    }
+  }, [theme])
   const g = useMemo(() => (size.w > 0 && size.h > 0 ? geometry(size.w, size.h, opponents.length) : null), [size, opponents.length])
 
   return (
@@ -290,6 +299,9 @@ function CardView({ id, theme, base, spot, from, delay = 0, z, faceUp, dim, fade
     const t = setTimeout(() => setWait(0), wait * 1000 + 50)
     return () => clearTimeout(t)
   }, [wait])
+  // once it lies face up, the hidden back is dropped: half the pictures to keep moving
+  const [turned, setTurned] = useState(faceUp && (!from || reduce))
+  if (turned && !faceUp) setTurned(false)
   const spring = reduce ? { duration: 0 } : { type: 'spring' as const, stiffness: 300, damping: 30, mass: 0.8, delay: wait }
   return (
     <motion.button
@@ -306,10 +318,10 @@ function CardView({ id, theme, base, spot, from, delay = 0, z, faceUp, dim, fade
       aria-hidden={label ? undefined : true}
       data-silent
     >
-      <motion.span className="card-turn" initial={from && !reduce ? { rotateY: 180 } : false} animate={{ rotateY: faceUp ? 0 : 180 }} transition={reduce ? { duration: 0 } : { duration: 0.32, delay: wait + 0.04, ease: 'easeInOut' }}>
+      <motion.span className="card-turn" initial={from && !reduce ? { rotateY: 180 } : false} animate={{ rotateY: faceUp ? 0 : 180 }} transition={reduce ? { duration: 0 } : { duration: 0.32, delay: wait + 0.04, ease: 'easeInOut' }} onAnimationComplete={() => setTurned(faceUp)}>
         {/* a face-down card carries no picture of its front */}
         {faceUp && <img className="card-side" src={getCardFace(id, theme)} alt="" draggable={false} />}
-        <img className="card-side is-back" src={getCardBack(theme)} alt="" draggable={false} />
+        {!turned && <img className="card-side is-back" src={getCardBack(theme)} alt="" draggable={false} />}
       </motion.span>
     </motion.button>
   )

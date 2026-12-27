@@ -3,7 +3,7 @@
 import { DECK, type Shape } from '../../shared/game'
 import { rectStitches } from './table'
 import { PALETTE, type Palette, type RGB, type Theme } from '@kit/render/palette'
-import { cotton, makeCanvas, outline, satin, type Pt } from '@kit/render/cloth'
+import { cotton, makeCanvas, outline, satin, satinSheet, type Pt } from '@kit/render/cloth'
 import { css, drawStitches, mix, rng, type Ctx } from '@kit/render/thread'
 
 export const CARD_RATIO = 1.5 // height / width
@@ -67,11 +67,26 @@ function lettering(ctx: Ctx, w: number, h: number, size: number, color: RGB, pal
   }, color, thread, pal, 5)
 }
 
+// The blank card and its two threads are the same on every face, and take most of the drawing time.
+const parts = new Map<string, HTMLCanvasElement>()
+function part(key: string, make: () => HTMLCanvasElement) {
+  let c = parts.get(key)
+  if (!c) parts.set(key, (c = make()))
+  return c
+}
+const blank = (w: number, h: number, pal: Palette) => {
+  const c = makeCanvas(w, h)
+  cotton(c.getContext('2d')!, w, h, pal.felt, pal, 0.05)
+  return c
+}
+
 export function drawCardFace(ctx: Ctx, id: number, w: number, pal: Palette) {
   const h = w * CARD_RATIO
   const card = DECK[id]
   const thread = Math.max(1.6, w * 0.021)
-  cotton(ctx, w, h, pal.felt, pal, 0.05)
+  const key = `${pal.card}|${pal.felt}|${w}`
+  ctx.drawImage(part(`${key}|blank`, () => blank(w, h, pal)), 0, 0)
+  const sheet = (k: number) => part(`${key}|${k}`, () => satinSheet(w, h, pal.card, thread * k, pal, 3))
 
   // index in two corners, the second upside down
   const size = w * (card.n > 9 ? 0.245 : 0.29)
@@ -95,13 +110,13 @@ export function drawCardFace(ctx: Ctx, id: number, w: number, pal: Palette) {
       c.restore()
     }
   }
-  satin(ctx, w, h, index, pal.card, thread * 0.85, pal, 3 + id)
+  satin(ctx, w, h, index, pal.card, thread * 0.85, pal, 3, sheet(0.85))
 
   if (card.shape === 'whot') return lettering(ctx, w, h, w * 0.27, pal.card, pal, thread)
 
   const R = w * 0.315
   const big = place(corners(card.shape), w / 2, h / 2, R)
-  satin(ctx, w, h, (c) => (trace(c, big), c.fill()), pal.card, thread * 1.25, pal, 40 + id)
+  satin(ctx, w, h, (c) => (trace(c, big), c.fill()), pal.card, thread * 1.25, pal, 3, sheet(1.25))
   // padded sheen, then a stem-stitch edge
   ctx.save()
   trace(ctx, big)
@@ -144,6 +159,7 @@ function sprite(key: string, w: number, h: number, draw: (ctx: Ctx) => void): st
     if (!ctx) return ''
     draw(ctx)
     url = canvas.toDataURL('image/png')
+    canvas.width = 0
     cache.set(key, url)
   }
   return url
@@ -162,6 +178,40 @@ export const getCardBack = (theme: Theme) => {
   return sprite(`${theme}|back|${px}`, px, Math.round(px * CARD_RATIO), (c) => drawCardBack(c, px, PALETTE[theme]))
 }
 export const getShape = (shape: Shape, theme: Theme) => sprite(`${theme}|${shape}`, 120, 120, (c) => drawShape(c, shape, 120, PALETTE[theme]))
+
+/**
+ * Draws the rest of the deck while nothing else is going on, a card at a time, so none has to be
+ * drawn at the moment it's played. Returns a stop function.
+ */
+export function drawAhead(theme: Theme): () => void {
+  const px = cardPx()
+  const h = Math.round(px * CARD_RATIO)
+  let stopped = false
+  let id = 0
+  const later = (f: () => void) => setTimeout(() => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 1000 }) : f()), 60)
+  const next = () => {
+    while (id < DECK.length && cache.has(`${theme}|${id}|${px}`)) id++
+    // of the five Whots only the last is ever drawn
+    while (DECK[id]?.shape === 'whot' && id < DECK.length - 1) id++
+    if (stopped || id >= DECK.length || cache.has(`${theme}|${id}|${px}`)) return
+    const key = `${theme}|${id}|${px}`
+    const canvas = makeCanvas(px, h)
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    drawCardFace(ctx, id, px, PALETTE[theme])
+    // packed away from the main thread, unlike toDataURL
+    canvas.toBlob((blob) => {
+      canvas.width = 0
+      if (blob && !cache.has(key)) cache.set(key, URL.createObjectURL(blob))
+      id++
+      later(next)
+    }, 'image/png')
+  }
+  later(next)
+  return () => {
+    stopped = true
+  }
+}
 
 /** The lettering needs the display font; anything drawn before it loaded is thrown away. */
 export async function loadCardFont() {

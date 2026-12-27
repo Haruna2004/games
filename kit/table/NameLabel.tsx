@@ -99,22 +99,22 @@ function LooseThread({ lively, deadline, total }: { lively: boolean; deadline: n
       el.classList.remove('is-low')
       return
     }
-    let raf = 0
+    let timer: ReturnType<typeof setTimeout>
     const tick = () => {
       const left = Math.max(0, deadline - Date.now())
       el.style.width = `${(threadLeft(left, total) * 100).toFixed(2)}%`
       el.classList.toggle('is-low', left <= LOW)
-      if (left > 0) raf = requestAnimationFrame(tick)
+      if (left > 0) timer = setTimeout(tick, 200) // it shrinks a pixel or two at a time
     }
     tick()
-    return () => cancelAnimationFrame(raf)
+    return () => clearTimeout(timer)
   }, [deadline, total])
 
   const d = lively ? LIVELY : CALM
   return (
     <span ref={clip} className={`lt-clip${lively ? ' is-lively' : ''}`}>
       <svg className="lt-svg" width={LONG} height={H}>
-        <g className="lt-wave">
+        <g>
           <path className="lt-shadow" d={d} transform="translate(0.5 0.8)" />
           <path className="lt-thread" d={d} />
           <path className="lt-twist" d={d} transform="translate(0 -0.4)" />

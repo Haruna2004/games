@@ -293,6 +293,9 @@
   translate: -50% 0;
   display: block;
   overflow: visible;
+  /* slides as one picture, on the graphics chip: the only thing that moves while nobody does */
+  will-change: transform;
+  animation: lt-travel 3.6s linear infinite;
 }
 .lt-svg path {
   fill: none;
@@ -303,13 +306,11 @@
   stroke-width: 2.4;
   stroke-dasharray: 10 4;
   transition: stroke 0.4s ease;
-  animation: lt-flow 3.6s linear infinite;
 }
 .lt-shadow {
   stroke: rgba(60, 40, 20, 0.22);
   stroke-width: 2.6;
   stroke-dasharray: 10 4;
-  animation: lt-flow 3.6s linear infinite;
 }
 [data-theme='dark'] .lt-shadow {
   stroke: rgba(10, 6, 2, 0.45);
@@ -318,14 +319,9 @@
   stroke: rgba(255, 252, 240, 0.5);
   stroke-width: 0.8;
   stroke-dasharray: 1.4 12.6;
-  animation: lt-flow 3.6s linear infinite;
-}
-.lt-wave {
-  animation: lt-travel 3.6s linear infinite;
 }
 /* computer thinking: a touch quicker and looser */
-.lt-clip.is-lively .lt-wave,
-.lt-clip.is-lively path {
+.lt-clip.is-lively .lt-svg {
   animation-duration: 2.2s;
 }
 /* online: last 10 seconds */
@@ -336,11 +332,6 @@
 @keyframes lt-travel {
   to {
     transform: translateX(-28px);
-  }
-}
-@keyframes lt-flow {
-  to {
-    stroke-dashoffset: -28;
   }
 }
 @keyframes lt-pulse {
@@ -691,10 +682,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lt-wave,
-  .lt-svg path,
-  .lt-clip.is-lively .lt-wave,
-  .lt-clip.is-lively path {
+  .lt-svg,
+  .lt-clip.is-lively .lt-svg {
     animation-duration: 10s;
   }
   .lt-clip.is-low {
