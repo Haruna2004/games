@@ -24,6 +24,12 @@ const notFound = () => new Response('Not found', { status: 404 })
 
 const ROOMS: string[] = [GROUP_PARTY, WHOT_PARTY, STITCH_PARTY, ...Object.values(TABLE_PARTIES)]
 
+/** Pages name the build's own files, so no browser may reuse an old one. The files themselves can be. */
+const fresh = (page: Response) => {
+  page.headers.set('cache-control', 'no-store')
+  return page
+}
+
 /** Only real codes and real games get a Durable Object. */
 function validRoom(path: string): boolean {
   const [, party, name] = /^\/parties\/([^/]+)\/([^/]+)/.exec(path) ?? []
@@ -52,7 +58,7 @@ export default {
     }
     const res = await env.ASSETS.fetch(request)
     const isHtml = res.headers.get('content-type')?.includes('text/html')
-    return request.method === 'GET' && isHtml && res.ok ? rewriteMeta(res, url, inviteCode(url)) : res
+    return request.method === 'GET' && isHtml && res.ok ? fresh(rewriteMeta(res, url, inviteCode(url))) : res
   },
   scheduled: (_event, env) => sendReport(env),
 } satisfies ExportedHandler<Env>

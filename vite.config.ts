@@ -6,6 +6,22 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
+// First thing in every page. If one of its files won't load (a deploy is still spreading, or the page is an
+// old copy), try again with a fresh page: up to four times, waiting longer each time.
+const HEAL = `(function(){
+  var K='games:heal',hurt=false
+  function tries(v){try{if(v===undefined)return Number(sessionStorage.getItem(K))||0;v?sessionStorage.setItem(K,v):sessionStorage.removeItem(K);return true}catch(e){return v===undefined?9:false}}
+  addEventListener('error',function(e){
+    var t=e.target
+    if(hurt||!t||!/^(LINK|SCRIPT)$/.test(t.tagName)||(t.href||t.src||'').indexOf('/assets/')<0||!navigator.onLine)return
+    hurt=true
+    var n=tries()
+    if(n>3||!tries(n+1))return
+    setTimeout(function(){location.reload()},[300,2000,6000,15000][n])
+  },true)
+  addEventListener('load',function(){if(!hurt)tries(0)})
+})()`
+
 // One build, one page per game. Pages share chunks (React, fonts, linen) but never load each other's code.
 export default defineConfig({
   root: at('./apps'),
@@ -38,6 +54,7 @@ export default defineConfig({
   server: { host: true, fs: { allow: [at('.')] } }, // host: reachable from a phone on the same Wi-Fi
   plugins: [
     react(),
+    { name: 'heal', transformIndexHtml: () => [{ tag: 'script', children: HEAL, injectTo: 'head-prepend' }] },
     cloudflare({ configPath: at('./wrangler.jsonc') }),
     VitePWA({
       registerType: 'prompt', // each page decides when to activate

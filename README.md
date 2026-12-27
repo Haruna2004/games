@@ -54,6 +54,10 @@ Anyone can report a player. The room itself adds the last messages that player s
 
 Voice notes are up to 10 seconds, sent straight through the room and never stored (`kit/shared/voice.ts`, 6 KB a second in a plain format every browser can play). Friends' notes play by themselves; a matched stranger's waits for a tap. Anyone can be muted, by name, for as long as the tab is open.
 
+## Deploying
+
+`bun run deploy`, never `wrangler deploy` alone: it first copies the live site's older files into the new build (`scripts/keep-assets.mjs`), so people with an old page open don't lose them. Pages also reload themselves if a file won't load.
+
 ## Usage counts
 
 Pages send anonymous events (`kit/lib/analytics.ts`), and `server/events.ts` adds them up per day in D1. No ids, names or room codes are sent or kept: each device notes for itself whether it has been counted. Nothing counts until someone taps, scrolls or presses a key, which leaves out most bots; automated browsers are skipped.

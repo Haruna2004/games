@@ -632,6 +632,23 @@ const tests = {
   },
 
   // in a browser that doesn't say it's automated; the counts are caught here, never sent
+  async 'a page whose files are missing mends itself'() {
+    const page = await (await browser.newContext({ serviceWorkers: 'block' })).newPage()
+    let missing = 2
+    await page.route(/\/assets\/.*\.css$/, (r) => (missing-- > 0 ? r.fulfill({ status: 404, body: 'gone' }) : r.continue()))
+    await page.goto(BASE)
+    await page.waitForFunction(() => getComputedStyle(document.body).fontFamily.includes('Inter') && document.querySelectorAll('.patch').length > 8 && !sessionStorage.getItem('games:heal'))
+    // gone for good: it gives up instead of reloading forever
+    let loads = 0
+    page.on('framenavigated', () => loads++)
+    await page.evaluate(() => sessionStorage.setItem('games:heal', '4'))
+    missing = 1e9
+    await page.reload()
+    await page.waitForTimeout(1500)
+    assert.equal(loads, 1)
+    assert.equal((await fetch(BASE)).headers.get('cache-control'), 'no-store')
+  },
+
   async 'only someone who taps or scrolls is counted'() {
     const real = await chromium.launch({ args: ['--disable-blink-features=AutomationControlled'] })
     try {
