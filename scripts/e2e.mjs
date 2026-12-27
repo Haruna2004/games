@@ -25,7 +25,7 @@ async function player(name, { phone = true, dark = false, sw = 'block' } = {}) {
   const page = await ctx.newPage()
   page.setDefaultTimeout(10_000)
   page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`))
-  page.on('console', (m) => m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|WebSocket/.test(m.text()) && !(m.text().includes('ERR_FAILED') && m.location().url.endsWith('words-1.bin')) && !m.location().url.endsWith('/api/feedback') && !m.location().url.includes('/api/admin/') && problems.push(`${name}: ${m.text()} ${m.location().url}`))
+  page.on('console', (m) => m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|WebSocket/.test(m.text()) && !(m.text().includes('ERR_FAILED') && m.location().url.endsWith('words-1.bin')) && !m.location().url.endsWith('/api/feedback') && !m.location().url.includes('/api/handoff/') && !m.location().url.includes('/api/admin/') && problems.push(`${name}: ${m.text()} ${m.location().url}`))
   return page
 }
 const shot = async (page, name) => {
@@ -494,6 +494,45 @@ const tests = {
     await btn(b, 'Sure? Your wins here will go').click()
     await btn(b, 'Start a group').waitFor()
     assert.equal(await btn(b, 'Your groups').count(), 0)
+  },
+
+  async 'another device: a code brings your name, groups and scores, once'() {
+    const [a, b, c] = await Promise.all([player('Abi'), player('Someone', { dark: true }), player('Chi')])
+    const code = await newGroup(a)
+    await c.goto(`${BASE}/?room=${code}`)
+    await a.getByText('Chi').waitFor()
+    await a.evaluate(() => localStorage.setItem('chess:settings', '{"level":"hard"}'))
+    await b.goto(BASE)
+    await b.evaluate(() => localStorage.setItem('ludo:settings', '{"level":"easy"}'))
+    const menu = (p) => btn(p, 'Your name and settings').click()
+    await menu(a)
+    await shot(a, 'move-menu')
+    await btn(a, 'Use on another device').click()
+    await shot(a, 'move-start')
+    const offer = async () => {
+      await btn(a, 'Get a code').click()
+      await a.getByRole('heading', { name: 'Your code' }).waitFor()
+      return (await a.locator('#settings .room-char').allTextContents()).join('')
+    }
+    const first = await offer()
+    await shot(a, 'move-code')
+    // typed in
+    await menu(b)
+    await btn(b, 'Use on another device').click()
+    await b.getByLabel('Code from your other device').fill(first)
+    await btn(b, 'Use').click()
+    await shot(b, 'move-arrive')
+    await btn(b, 'Bring them').click()
+    await btn(b, 'Your groups').click()
+    await b.locator('.groups .choice', { hasText: 'Chi' }).click()
+    await b.getByText('Abi (you)').waitFor()
+    assert.equal(await b.locator('.friends .people li').count(), 2) // the same person, not a third
+    assert.deepEqual(await b.evaluate(() => [localStorage.getItem('chess:settings'), localStorage.getItem('ludo:settings')]), ['{"level":"hard"}', null])
+    // only once, by link too
+    await c.goto(`${BASE}/#move=${first}`)
+    await btn(c, 'Bring them').click()
+    await c.getByText('That code is used up').waitFor()
+    assert.equal(await c.evaluate(() => JSON.parse(localStorage.getItem('games:profile')).name), 'Chi')
   },
 
   async 'files are kept, misses never are'() {

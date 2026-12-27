@@ -13,6 +13,8 @@ import { GAMES, GAME_IDS, isOnlineGame, seatsLabel, type GameId, type GameInfo }
 import { TITLE_MAX, cleanTitle, type GroupPeek, type GroupState } from '@kit/shared/group'
 import { CODE_LENGTH, NAME_MAX, cleanName, normalizeCode, randomCode } from '@kit/shared/rooms'
 import { h } from '@kit/lib/dom'
+import { handoffLink, linkedHandoff, offerHandoff, takeHandoff } from '@kit/lib/handoff'
+import { HANDOFF_MINUTES } from '@kit/shared/handoff'
 import { openFeedback } from '@kit/ui/feedback'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -75,12 +77,11 @@ const seated = (g: GameId) => group?.members.filter((m) => m.at === g).length ??
 /** Friends are in a game right now and you're not. */
 const inGame = () => (group?.game && seated(group.game) > 0 ? group.game : null)
 
-async function share() {
-  if (!code) return
-  const url = groupLink(code)
+const share = () => code && send(groupLink(code), `Come play with me. Code ${code}`)
+async function send(url: string, text: string) {
   if (navigator.share) {
     try {
-      return await navigator.share({ title: 'Fabric Games', text: `Come play with me. Code ${code}`, url })
+      return await navigator.share({ title: 'Fabric Games', text, url })
     } catch (e) {
       if ((e as Error).name === 'AbortError') return
     }
@@ -88,6 +89,7 @@ async function share() {
   try {
     await navigator.clipboard.writeText(url)
     toast('Link copied')
+    return 'copied'
   } catch {
     toast(url)
   }
@@ -224,16 +226,29 @@ function choose(game: GameId) {
 
 // ---------- drawing ----------
 
+/** A box for a code, and the button that uses it. */
+function codeForm(label: string, action: string, run: (code: string) => void) {
+  const input = h('input', {
+    class: 'text-input is-code', placeholder: 'K7Q2MX', ariaLabel: label, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, enterKeyHint: 'go',
+    oninput: () => {
+      input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH)
+      go.disabled = !normalizeCode(input.value)
+    },
+  })
+  const go = h('button', { class: 'btn', type: 'submit', disabled: true }, action)
+  return h('form', {
+    class: 'join',
+    onsubmit: (e: Event) => {
+      e.preventDefault()
+      const c = normalizeCode(input.value)
+      if (c) run(c)
+    },
+  }, input, go)
+}
+const bigCode = (c: string) => h('div', { class: 'room-code', ariaLabel: `Code ${c.split('').join(' ')}` }, ...c.split('').map((ch) => h('span', { class: 'room-char' }, ch)))
+
 function renderFriends() {
   if (!code) {
-    const input = h('input', {
-      class: 'text-input is-code', placeholder: 'K7Q2MX', ariaLabel: "Friend's code", autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, enterKeyHint: 'go',
-      oninput: () => {
-        input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH)
-        join.disabled = !normalizeCode(input.value)
-      },
-    })
-    const join = h('button', { class: 'btn', type: 'submit', disabled: true }, 'Join')
     friends.replaceChildren(
       h('div', { class: 'friends-head' },
         h('h2', {}, 'Play with friends'),
@@ -241,14 +256,7 @@ function renderFriends() {
       ),
       h('p', { class: 'sheet-text' }, 'Stay together from game to game'),
       h('button', { class: 'btn is-primary is-wide', type: 'button', onclick: () => (track('room_create'), joinGroup(randomCode())) }, 'Start a group'),
-      h('form', {
-        class: 'join',
-        onsubmit: (e: Event) => {
-          e.preventDefault()
-          const c = normalizeCode(input.value)
-          if (c) joinGroup(c)
-        },
-      }, input, join),
+      codeForm("Friend's code", 'Join', joinGroup),
     )
     return
   }
@@ -261,7 +269,7 @@ function renderFriends() {
     : here() < 2 ? 'Waiting for friends' : 'Everyone here? Pick a game'
   friends.replaceChildren(
     ...(group?.title ? [h('h2', {}, group.title), h('p', { class: 'sheet-text' }, status)] : [h('h2', {}, status)]),
-    h('div', { class: 'room-code', ariaLabel: `Code ${code.split('').join(' ')}` }, ...code.split('').map((ch) => h('span', { class: 'room-char' }, ch))),
+    bigCode(code),
     h('ul', { class: 'people' }, ...(group?.members ?? []).map((m) =>
       h('li', { class: m.at ? '' : 'is-away' },
         h('span', { class: 'person' }, m.id === you ? `${m.name} (you)` : m.name),
@@ -394,10 +402,96 @@ function drawSettings() {
           drawSettings()
         },
       }, t[0].toUpperCase() + t.slice(1)))),
-    h('p', { class: 'field-note' }, 'Used in every game. Saved on this device only.'),
+    h('p', { class: 'field-note' }, 'Used in every game. Saved on this device.'),
     h('button', { type: 'button', class: 'btn is-primary is-wide', onclick: () => settings.close() }, 'Done'),
+    h('button', { type: 'button', class: 'link-btn', onclick: () => drawMove() }, 'Use on another device'),
   )
 }
+
+// ---------- another device: a code that works once ----------
+
+const WHAT = 'your name, groups and scores'
+const note = (text: string) => h('p', { class: 'sheet-text' }, text)
+const oops = (text = '') => h('p', { class: 'field-error', role: 'alert' }, text) // a toast would hide behind the box
+const back = () => h('button', { type: 'button', class: 'link-btn', onclick: drawSettings }, 'Back')
+
+function drawMove(ready?: string, wrong = '') {
+  if (ready) {
+    settings.replaceChildren(
+      h('h2', {}, 'Your code'),
+      note('Open the link on your other device. Or go to Fabric Games there, tap the gold button, and type this in.'),
+      bigCode(ready),
+      h('button', {
+        type: 'button', class: 'btn is-primary is-wide',
+        onclick: async (e: Event) => {
+          const b = e.currentTarget as HTMLElement
+          if ((await send(handoffLink(ready), 'My Fabric Games')) === 'copied') b.textContent = 'Link copied'
+        },
+      }, 'Share link'),
+      h('p', { class: 'field-note' }, `Works once, in the next ${HANDOFF_MINUTES} minutes. Keep it to yourself: whoever uses it becomes you.`),
+      h('button', { type: 'button', class: 'btn is-wide', onclick: () => settings.close() }, 'Done'),
+    )
+    return
+  }
+  const error = oops(wrong)
+  const get = h('button', {
+    type: 'button', class: 'btn is-primary is-wide',
+    onclick: async () => {
+      get.disabled = true
+      try {
+        const c = await offerHandoff()
+        if (get.isConnected) drawMove(c)
+      } catch {
+        get.disabled = false
+        error.textContent = navigator.onLine ? "Couldn't get a code. Try again in a minute." : "You're offline."
+      }
+    },
+  }, 'Get a code')
+  settings.replaceChildren(
+    h('h2', {}, 'Use on another device'),
+    note(`Take ${WHAT} with you. They stay here too.`),
+    get,
+    h('div', { class: 'divider', ariaHidden: 'true' }, h('span', {}, 'or bring them here')),
+    codeForm('Code from your other device', 'Use', drawArrive),
+    error,
+    back(),
+  )
+}
+
+/** Asked every time: it replaces what's here. */
+function drawArrive(c: string) {
+  const error = oops()
+  const go = h('button', {
+    type: 'button', class: 'btn is-primary',
+    onclick: async () => {
+      go.disabled = true
+      try {
+        if (!(await takeHandoff(c))) return drawMove(undefined, 'That code is used up, too old or mistyped.')
+        conn?.close()
+        forgetGroup()
+        location.replace('/')
+        location.reload() // the address may be the same one
+      } catch {
+        go.disabled = false
+        error.textContent = navigator.onLine ? "That didn't work. Try again in a minute." : "You're offline."
+      }
+    },
+  }, 'Bring them')
+  settings.replaceChildren(
+    h('h2', {}, 'Bring your games here?'),
+    note(`This replaces ${WHAT} on this device with the ones from your other device.`),
+    h('div', { class: 'btn-row' }, h('button', { type: 'button', class: 'btn', onclick: () => settings.close() }, 'Not now'), go),
+    error,
+  )
+}
+function arriveByLink() {
+  const c = linkedHandoff()
+  if (!c) return
+  history.replaceState(null, '', '/')
+  drawArrive(c)
+  if (!settings.open) settings.showModal()
+}
+window.addEventListener('hashchange', arriveByLink)
 $('open-settings').onclick = () => {
   drawSettings()
   settings.showModal()
@@ -421,6 +515,8 @@ window.addEventListener('online', render)
 window.addEventListener('offline', render)
 // back button: browsers may bring this page back frozen, with its connection gone
 window.addEventListener('pageshow', (e) => e.persisted && location.reload())
+
+arriveByLink()
 
 setupBeacon()
 initAnalytics('')

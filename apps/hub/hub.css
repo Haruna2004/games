@@ -104,6 +104,15 @@ body.hub {
   font-weight: 600;
   color: color-mix(in srgb, var(--sage) 80%, var(--ink));
 }
+.settings .sheet-text {
+  margin: 0;
+}
+.settings .field-error {
+  margin: 0;
+}
+.settings .field-error:empty {
+  display: none;
+}
 .join .btn {
   min-width: 84px;
 }

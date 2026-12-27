@@ -57,6 +57,10 @@ Anyone can report a player. The room itself adds the last messages that player s
 
 Voice notes are up to 10 seconds, sent straight through the room and never stored (`kit/shared/voice.ts`, 6 KB a second in a plain format every browser can play). Friends' notes play by themselves; a matched stranger's waits for a tap. Anyone can be muted, by name, for as long as the tab is open.
 
+## Another device
+
+No accounts. The hub's menu gives a code (`server/handoff.ts`) that copies what this browser keeps to another one. It works once, for ten minutes, then the copy is deleted. New per-device keys must be added to `kit/shared/handoff.ts`.
+
 ## Deploying
 
 `bun run deploy`, never `wrangler deploy` alone: it first copies the live site's older files into the new build (`scripts/keep-assets.mjs`), so people with an old page open don't lose them. Pages also reload themselves if a file won't load.

@@ -28,7 +28,8 @@
       { "name": "CheckersRoom", "class_name": "CheckersRoom" },
       { "name": "SnakesRoom", "class_name": "SnakesRoom" },
       { "name": "TictactoeRoom", "class_name": "TictactoeRoom" },
-      { "name": "FabricRoom", "class_name": "FabricRoom" }
+      { "name": "FabricRoom", "class_name": "FabricRoom" },
+      { "name": "Handoff", "class_name": "Handoff" }
     ]
   },
   "migrations": [
@@ -36,7 +37,8 @@
     { "tag": "v2", "new_sqlite_classes": ["LudoRoom", "ChessRoom", "PatchwordsRoom"] },
     { "tag": "v3", "new_sqlite_classes": ["CheckersRoom", "SnakesRoom", "TictactoeRoom"] },
     { "tag": "v4", "new_sqlite_classes": ["FabricRoom"] },
-    { "tag": "v5", "renamed_classes": [{ "from": "PatchwordsRoom", "to": "ScribbleRoom" }] }
+    { "tag": "v5", "renamed_classes": [{ "from": "PatchwordsRoom", "to": "ScribbleRoom" }] },
+    { "tag": "v6", "new_sqlite_classes": ["Handoff"] }
   ],
   // players' notes (`bun run feedback`) and daily counts (`bun run stats`)
   "d1_databases": [{ "binding": "DB", "database_name": "games-feedback", "database_id": "7bd8796c-beb7-4bc1-a31a-d45d3cf78f30", "migrations_dir": "server/migrations" }],

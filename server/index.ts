@@ -10,11 +10,13 @@ import { handleAdmin } from './admin'
 import { handleEvent } from './events'
 import { handleFeedback } from './feedback'
 import { handleGroups } from './groups'
+import { handleHandoff } from './handoff'
 import { moved } from './moved'
 import { sendReport } from './report'
 import { inviteCode, rewriteMeta } from './invite'
 
 export { Group } from './group'
+export { Handoff } from './handoff'
 export { Lobby } from './lobby'
 export { FabricRoom } from './fabricman/room'
 export { StitchRoom } from './stitchfour/room'
@@ -57,6 +59,7 @@ export default {
     if (url.pathname === '/api/event') return handleEvent(request, env)
     if (url.pathname === '/api/feedback') return handleFeedback(request, env, ctx)
     if (url.pathname === '/api/groups') return handleGroups(request, env)
+    if (/^\/api\/handoff(\/|$)/.test(url.pathname)) return handleHandoff(request, env)
     if (url.pathname.startsWith('/api/admin/')) return handleAdmin(request, env)
     if (url.pathname.startsWith('/api/')) return notFound()
     if (url.pathname.startsWith(FABRIC_PATH)) {

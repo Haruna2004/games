@@ -8,6 +8,7 @@ interface Env {
   TELEGRAM_BOT_TOKEN?: string // secrets: where notes and reports go
   TELEGRAM_CHAT_ID?: string
   Group: DurableObjectNamespace<import('./group').Group>
+  Handoff: DurableObjectNamespace<import('./handoff').Handoff>
   Lobby: DurableObjectNamespace<import('./lobby').Lobby>
   StitchRoom: DurableObjectNamespace<import('./stitchfour/room').StitchRoom>
   LudoRoom: DurableObjectNamespace<import('./table/rooms').LudoRoom>
