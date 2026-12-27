@@ -8,7 +8,7 @@ const BASE = process.env.BASE ?? 'http://localhost:4173'
 const SHOTS = process.env.SHOTS
 const browser = await chromium.launch()
 const problems = []
-const GAMES = ['whot', 'stitchfour', 'ludo', 'chess', 'patchwords', 'checkers', 'snakes', 'tictactoe', 'fabricman']
+const GAMES = ['whot', 'stitchfour', 'ludo', 'chess', 'scribble', 'checkers', 'snakes', 'tictactoe', 'fabricman']
 
 async function player(name, { phone = true, dark = false, sw = 'block' } = {}) {
   const ctx = await browser.newContext({
@@ -79,7 +79,7 @@ async function ludoTurn(page) {
 /** A word of 2 to 4 letters this rack can make, from the same list the game uses. */
 let dictionary
 async function rackWord(page) {
-  dictionary ??= new Uint32Array(await (await fetch(`${BASE}/patchwords/words-1.bin`)).arrayBuffer())
+  dictionary ??= new Uint32Array(await (await fetch(`${BASE}/scribble/words-1.bin`)).arrayBuffer())
   const rack = await page.locator('.rack-tile').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))
   const find = (node, used, word) => {
     for (let i = node; node; i++) {
@@ -148,16 +148,16 @@ const tests = {
     await Promise.any([0, 1].map((i) => yours(all[i]).waitFor()))
   },
 
-  async 'patchwords online: a real word, a made-up one, hidden racks'() {
+  async 'scribble online: a real word, a made-up one, hidden racks'() {
     const [a, b] = await Promise.all([player('Rae'), player('Sol')])
-    await together('patchwords', a, b)
+    await together('scribble', a, b)
     const me = await Promise.any([a, b].map((p) => yours(p).waitFor().then(() => p)))
     const them = me === a ? b : a
     await me.waitForTimeout(800)
     await btn(me, 'Swap').click()
     await btn(me, 'Pass turn').waitFor()
     await me.waitForTimeout(400)
-    await shot(me, 'patchwords-swap')
+    await shot(me, 'scribble-swap')
     await me.keyboard.press('Escape')
     let word = await rackWord(me)
     let who = me
@@ -189,14 +189,14 @@ const tests = {
     assert.equal(await other.locator('.cell[role=img]').count(), word.length)
     assert.equal(await who.locator('.rack-tile').count(), 7) // refilled
     await other.waitForTimeout(400)
-    await shot(who, 'patchwords-online')
+    await shot(who, 'scribble-online')
     // floating off on its own: refused, and nothing happens
     await other.locator('.rack-tile').first().click()
     await other.locator('[data-i="0"]').click()
     if (await btn(other, 'A').count() && await other.getByText('Which letter?').count()) await btn(other, 'A').last().click()
     await btn(other, 'Play', false).click()
     await other.locator('.toast').waitFor()
-    await shot(other, 'patchwords-refused')
+    await shot(other, 'scribble-refused')
   },
 
   async 'checkers online: a forced jump, draw offer, resign'() {
@@ -323,7 +323,7 @@ const tests = {
         await yours(l).waitFor({ timeout: 30_000 })
       })(),
       (async () => {
-        await w.goto(`${BASE}/patchwords/`)
+        await w.goto(`${BASE}/scribble/`)
         await yours(w).waitFor()
         await w.waitForTimeout(1200) // word list
         await btn(w, 'Swap').click()
@@ -331,7 +331,7 @@ const tests = {
         await w.waitForFunction(() => document.querySelectorAll('.cell[role=img]').length > 1)
         await yours(w).waitFor()
         await w.waitForTimeout(500)
-        await shot(w, 'patchwords-bot')
+        await shot(w, 'scribble-bot')
         await w.locator('.mode-chip').click()
         await w.locator('.choice', { hasText: 'Pass & play' }).click()
         await w.waitForTimeout(300)
@@ -339,7 +339,7 @@ const tests = {
         if (await again.count()) await again.click()
         await w.getByText("Tap when you're ready").waitFor()
         assert.equal(await w.locator('.rack-tile').first().isVisible(), false)
-        await shot(w, 'patchwords-cover')
+        await shot(w, 'scribble-cover')
         await w.getByText("Tap when you're ready").click()
         await w.locator('.rack-tile').first().waitFor()
       })(),
@@ -480,7 +480,7 @@ const tests = {
   },
 
   ...Object.fromEntries(
-    ['whot', 'stitchfour', 'ludo', 'chess', 'patchwords', 'checkers', 'snakes', 'tictactoe'].map((game) => [
+    ['whot', 'stitchfour', 'ludo', 'chess', 'scribble', 'checkers', 'snakes', 'tictactoe'].map((game) => [
       `matchmaking: ${game}`,
       async () => {
         const pair = await Promise.all([player('Ivy'), player('Jo')])
@@ -522,6 +522,7 @@ const tests = {
 
     const html = await (await fetch(`${BASE}/whot/?room=K7Q2MX`)).text()
     assert(/og:description" content="[^"]*K7Q2MX/.test(html), 'invite preview')
+    assert.equal(new URL((await fetch(`${BASE}/patchwords/?room=K7Q2MX`)).url).pathname, '/scribble/')
     assert.equal((await fetch(`${BASE}/nope`)).status, 404)
     assert.equal((await fetch(`${BASE}/parties/whot-room/bad`)).status, 404)
   },

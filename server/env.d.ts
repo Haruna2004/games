@@ -12,7 +12,7 @@ interface Env {
   StitchRoom: DurableObjectNamespace<import('./stitchfour/room').StitchRoom>
   LudoRoom: DurableObjectNamespace<import('./table/rooms').LudoRoom>
   ChessRoom: DurableObjectNamespace<import('./table/rooms').ChessRoom>
-  PatchwordsRoom: DurableObjectNamespace<import('./table/rooms').PatchwordsRoom>
+  ScribbleRoom: DurableObjectNamespace<import('./table/rooms').ScribbleRoom>
   CheckersRoom: DurableObjectNamespace<import('./table/rooms').CheckersRoom>
   SnakesRoom: DurableObjectNamespace<import('./table/rooms').SnakesRoom>
   TictactoeRoom: DurableObjectNamespace<import('./table/rooms').TictactoeRoom>

@@ -127,7 +127,7 @@ body.hub {
   --cloth-fabricman: #d39a35;
   --cloth-ludo: #37757a;
   --cloth-chess: #6f4a37;
-  --cloth-patchwords: #b9543a;
+  --cloth-scribble: #b9543a;
   --cloth-checkers: #46617f;
   --cloth-snakes: #77803c;
   --cloth-tictactoe: #7b4a70;
@@ -139,7 +139,7 @@ body.hub {
   --cloth-fabricman: #b37d24;
   --cloth-ludo: #2d5f64;
   --cloth-chess: #5d3c2c;
-  --cloth-patchwords: #9a4430;
+  --cloth-scribble: #9a4430;
   --cloth-checkers: #385069;
   --cloth-snakes: #606830;
   --cloth-tictactoe: #643b5b;
@@ -181,8 +181,8 @@ body.hub {
 .patch[data-game='chess'] {
   --cloth: var(--cloth-chess);
 }
-.patch[data-game='patchwords'] {
-  --cloth: var(--cloth-patchwords);
+.patch[data-game='scribble'] {
+  --cloth: var(--cloth-scribble);
 }
 .patch[data-game='checkers'] {
   --cloth: var(--cloth-checkers);

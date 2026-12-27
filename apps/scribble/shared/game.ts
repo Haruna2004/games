@@ -1,4 +1,4 @@
-// Patchwords: a crossword game with letter patches on a 15 x 15 cloth.
+// Scribble: a crossword game with letter patches on a 15 x 15 cloth.
 // Plays are checked against the dictionary before they land, so there are no challenges.
 import { nextSeat, seatsOf, type Rand, type Result, type Rules, type Seat, type TableState } from '../../../kit/shared/table'
 import { isWord, type Words } from './words'

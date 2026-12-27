@@ -1,6 +1,6 @@
 # Fabric Games
 
-Cozy games on cloth, at [fabricgames.live](https://fabricgames.live). Whot, Stitch Four, Ludo, Chess, Patchwords, Checkers, Snakes and Ladders, Tic-tac-toe and Fabricman.
+Cozy games on cloth, at [fabricgames.live](https://fabricgames.live). Whot, Stitch Four, Ludo, Chess, Scribble, Checkers, Snakes and Ladders, Tic-tac-toe and Fabricman.
 
 One site, one Worker, one profile. Friends share one code and move from game to game together.
 `fabricgames.harunafaruk.com` redirects there. To change the main address: `routes` in `wrangler.jsonc`, `server/moved.ts`, then the links in `apps/*/index.html`.
@@ -25,7 +25,7 @@ bun run test     # rules, rooms, limits
 bun run lint
 bun run e2e      # real browsers; needs Playwright, and `bun run build && bun run preview` first
 bun run art      # redraws hub art and icons from the games' own renderers
-node scripts/words.mjs   # repacks the Patchwords word list (new list = new file number in shared/words.ts)
+node scripts/words.mjs   # repacks the Scribble word list (new list = new file number in shared/words.ts)
 bun run feedback # what players asked for (add a number for more)
 bun run stats    # visits, people and games so far this period
 bun run deploy   # test, build, ship to Cloudflare
@@ -66,4 +66,4 @@ Every three full days (UTC) a report goes to Telegram at 07:00 UTC, with growth 
 
 ## Word list
 
-Patchwords uses the npm package `word-list` (MIT), about 270,000 English words, British and American spellings. It isn't an official tournament list.
+Scribble uses the npm package `word-list` (MIT), about 270,000 English words, British and American spellings. It isn't an official tournament list.

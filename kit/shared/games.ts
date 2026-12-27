@@ -11,7 +11,7 @@ export const GAMES = {
   stitchfour: { name: 'Stitch Four', blurb: 'Four in a row', seats: { min: 2, max: 2 } },
   ludo: { name: 'Ludo', blurb: 'Race four pieces home', seats: { min: 2, max: 4 } },
   chess: { name: 'Chess', blurb: 'The old game, embroidered', seats: { min: 2, max: 2 } },
-  patchwords: { name: 'Patchwords', blurb: 'Crossword game with letter patches', seats: { min: 2, max: 4 } },
+  scribble: { name: 'Scribble', blurb: 'Build words from letter tiles', seats: { min: 2, max: 4 } },
   checkers: { name: 'Checkers', blurb: 'Jump, and jump again', seats: { min: 2, max: 2 } },
   snakes: { name: 'Snakes and Ladders', blurb: 'Pure luck', seats: { min: 2, max: 4 } },
   tictactoe: { name: 'Tic-tac-toe', blurb: 'Three in a row', seats: { min: 2, max: 2 } },

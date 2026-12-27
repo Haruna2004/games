@@ -52,7 +52,7 @@ export function nextSeat(active: boolean[], from: Seat): Seat {
 }
 
 /** Kebab-case of each room's binding. */
-export const TABLE_PARTIES = { ludo: 'ludo-room', chess: 'chess-room', patchwords: 'patchwords-room', checkers: 'checkers-room', snakes: 'snakes-room', tictactoe: 'tictactoe-room' } as const
+export const TABLE_PARTIES = { ludo: 'ludo-room', chess: 'chess-room', scribble: 'scribble-room', checkers: 'checkers-room', snakes: 'snakes-room', tictactoe: 'tictactoe-room' } as const
 export type TableGameId = keyof typeof TABLE_PARTIES
 
 // --- messages between the browser and server/table/room.ts ---

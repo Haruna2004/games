@@ -2,7 +2,7 @@
 // Each number is one letter: bits 0-4 letter, 5 last sibling, 6 ends a word, 7+ where the next letters start (0 = none).
 export type Words = Uint32Array
 
-export const WORDS_URL = '/patchwords/words-1.bin' // new list, new number: it's cached for good
+export const WORDS_URL = '/scribble/words-1.bin' // new list, new number: it's cached for good
 
 export const ROOT = 1
 export const code = (letter: string) => letter.charCodeAt(0) - 65

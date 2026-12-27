@@ -17,7 +17,7 @@ export { Group } from './group'
 export { Lobby } from './lobby'
 export { FabricRoom } from './fabricman/room'
 export { StitchRoom } from './stitchfour/room'
-export { CheckersRoom, ChessRoom, LudoRoom, PatchwordsRoom, SnakesRoom, TictactoeRoom } from './table/rooms'
+export { CheckersRoom, ChessRoom, LudoRoom, ScribbleRoom, SnakesRoom, TictactoeRoom } from './table/rooms'
 export { WhotRoom } from './whot/room'
 
 const notFound = () => new Response('Not found', { status: 404 })
@@ -31,15 +31,12 @@ function validRoom(path: string): boolean {
   return ROOMS.includes(party) && normalizeCode(name) === name
 }
 
-// Set to false to let the old address serve the site itself.
-const REDIRECT_OLD: boolean = true
-
 // Static files come from Workers assets. The Worker runs first only for the pages
 // (link preview tags), /parties/* (rooms) and /api/* (usage counts, feedback, the stats page).
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url)
-    const elsewhere = REDIRECT_OLD ? moved(url) : null
+    const elsewhere = moved(url)
     if (elsewhere) return elsewhere
     if (url.pathname === '/api/event') return handleEvent(request, env)
     if (url.pathname === '/api/feedback') return handleFeedback(request, env, ctx)

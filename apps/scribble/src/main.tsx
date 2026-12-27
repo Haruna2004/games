@@ -12,7 +12,7 @@ import { loadWords } from './words'
 
 void loadWords().catch(() => {}) // the board says so if it fails
 
-const settings = createSettings('patchwords:settings', { players: { bot: 2, local: 2 } })
+const settings = createSettings('scribble:settings', { players: { bot: 2, local: 2 } })
 const think = workerBot<View, Action>(() => new Worker(new URL('./bot/bot.worker.ts', import.meta.url), { type: 'module' }))
 
 /** A letter as an image, for the "find a player" screen. */
@@ -41,7 +41,7 @@ function letterSprite(l: string, size: number, dpr: number) {
 }
 
 const def: TableDef<State, Action, View> = {
-  id: 'patchwords',
+  id: 'scribble',
   rules,
   settings,
   Board,
@@ -51,7 +51,7 @@ const def: TableDef<State, Action, View> = {
   bots: ['Bobbin', 'Thimble', 'Button'],
   sizes: true,
   secret: true,
-  words: { invite: 'Send this to friends. Up to four can play.', create: 'Get a code to share. 2 to 4 players.', forfeit: 'Your letters go back in the bag and you lose this game.', share: 'Come play Patchwords with me.' },
+  words: { invite: 'Send this to friends. Up to four can play.', create: 'Get a code to share. 2 to 4 players.', forfeit: 'Your letters go back in the bag and you lose this game.', share: 'Come play Scribble with me.' },
   async bot(v, level, signal) {
     const [a] = await Promise.all([think(v, level, signal, 1100), loadWords()])
     return a
@@ -76,4 +76,4 @@ const def: TableDef<State, Action, View> = {
   totals: (v) => v.scores.flatMap((n, seat) => (v.active[seat] ? [{ seat, n }] : [])).sort((a, b) => b.n - a.n),
 }
 
-boot('patchwords', tableGame(def), settings.getSettings().mode)
+boot('scribble', tableGame(def), settings.getSettings().mode)

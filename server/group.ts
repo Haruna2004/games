@@ -20,6 +20,7 @@ export class Group extends Server<Env> {
 
   async onStart() {
     this.data = (await this.ctx.storage.get<GroupData>('data')) ?? freshGroup(Date.now())
+    if ((this.data.game as string | null) === 'patchwords') this.data.game = 'scribble' // renamed; groups live a day or so
   }
 
   onConnect(conn: Connection<ConnState>) {

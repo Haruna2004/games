@@ -1,4 +1,4 @@
-// The Patchwords computer: finds every legal play (Appel & Jacobson's method), then picks one to suit its level.
+// The Scribble computer: finds every legal play (Appel & Jacobson's method), then picks one to suit its level.
 import type { Level } from '@kit/lib/settings'
 import { BLANK, BONUS, CELLS, CENTRE, LETTERS, N, RACK, SQUARES, empty, type Action, type Placed, type Tile, type View } from '../../shared/game'
 import { ROOT, code, step, type Words } from '../../shared/words'

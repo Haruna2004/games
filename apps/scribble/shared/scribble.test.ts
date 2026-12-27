@@ -6,7 +6,7 @@ import { isWord, readWords, type Words } from './words'
 
 let g: Words
 beforeAll(() => {
-  const b = readFileSync(new URL('../../../public/patchwords/words-1.bin', import.meta.url))
+  const b = readFileSync(new URL('../../../public/scribble/words-1.bin', import.meta.url))
   g = readWords(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer)
   setWords(g)
 })
@@ -22,7 +22,7 @@ describe('dictionary', () => {
   })
 })
 
-describe('patchwords', () => {
+describe('scribble', () => {
   it('has 100 letters and a mirrored board', () => {
     expect(Object.values(LETTERS).reduce((n, [, c]) => n + c, 0)).toBe(100)
     const count = (k: string) => SQUARES.filter((s) => s === k).length
@@ -81,7 +81,7 @@ describe('patchwords', () => {
   })
 })
 
-describe('patchwords computer', () => {
+describe('scribble computer', () => {
   it('every play it finds is legal, scored right, and found once', () => {
     let s = rules.newGame([true, true, false, false], 0)
     for (let turn = 0; turn < 8 && !s.result; turn++) {

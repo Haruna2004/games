@@ -144,8 +144,8 @@ export class Lobby extends Server<Env> {
         return (await getServerByName(env.LudoRoom, code)).initMatch(names)
       case 'chess':
         return (await getServerByName(env.ChessRoom, code)).initMatch(names)
-      case 'patchwords':
-        return (await getServerByName(env.PatchwordsRoom, code)).initMatch(names)
+      case 'scribble':
+        return (await getServerByName(env.ScribbleRoom, code)).initMatch(names)
       case 'checkers':
         return (await getServerByName(env.CheckersRoom, code)).initMatch(names)
       case 'snakes':

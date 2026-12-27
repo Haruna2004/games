@@ -1,4 +1,4 @@
-// The old address sends everyone to the main one, room codes and all.
+// Old addresses send everyone to the new ones, room codes and all.
 export const MAIN = 'https://fabricgames.live'
 const OLD_HOST = 'fabricgames.harunafaruk.com'
 
@@ -11,8 +11,12 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const c of await self.clients.matchAll({ type: 'window' })) c.navigate(c.url)
 })()))`
 
+const to = (location: string) => new Response(null, { status: 301, headers: { location, 'cache-control': 'max-age=300' } })
+
 export function moved(url: URL): Response | null {
-  if (url.hostname !== OLD_HOST) return null
+  // Scribble used to be called Patchwords
+  const path = url.pathname.replace(/^\/patchwords(?=\/|$)/, '/scribble')
+  if (url.hostname !== OLD_HOST) return path === url.pathname ? null : to(url.origin + path + url.search)
   if (url.pathname === '/sw.js') return new Response(FAREWELL, { headers: { 'content-type': 'text/javascript', 'cache-control': 'no-cache' } })
-  return new Response(null, { status: 301, headers: { location: MAIN + url.pathname + url.search, 'cache-control': 'max-age=300' } })
+  return to(MAIN + path + url.search)
 }

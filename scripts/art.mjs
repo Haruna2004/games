@@ -144,11 +144,11 @@ await save('ludo', async () => {
   return c.toDataURL()
 })
 
-await save('patchwords', async () => {
+await save('scribble', async () => {
   await document.fonts.load('700 40px Lora')
   const { cotton, satin } = await import(`${window.KIT}/render/cloth.ts`)
   const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
-  const { LETTERS } = await import('/patchwords/shared/game.ts')
+  const { LETTERS } = await import('/scribble/shared/game.ts')
   const pal = PALETTE.light
   const c = Object.assign(document.createElement('canvas'), { width: 1100, height: 800 })
   const x = c.getContext('2d')
@@ -241,7 +241,7 @@ await save('snakes', async () => {
 for (const [game, name, line, cloth] of [
   ['chess', 'Chess', 'The old game, embroidered.', '#6f4a37'],
   ['ludo', 'Ludo', 'Race four buttons home.', '#37757a'],
-  ['patchwords', 'Patchwords', 'Crosswords with letter patches.', '#b9543a'],
+  ['scribble', 'Scribble', 'Build words from letter tiles.', '#b9543a'],
   ['checkers', 'Checkers', 'Jump, and jump again.', '#46617f'],
   ['snakes', 'Snakes and Ladders', 'Pure luck, on a patchwork board.', '#77803c'],
   ['tictactoe', 'Tic-tac-toe', 'Three in a row, embroidered.', '#7b4a70'],

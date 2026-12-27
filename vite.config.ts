@@ -23,7 +23,7 @@ export default defineConfig({
             stitchfour: at('./apps/stitchfour/index.html'),
             ludo: at('./apps/ludo/index.html'),
             chess: at('./apps/chess/index.html'),
-            patchwords: at('./apps/patchwords/index.html'),
+            scribble: at('./apps/scribble/index.html'),
             checkers: at('./apps/checkers/index.html'),
             snakes: at('./apps/snakes/index.html'),
             tictactoe: at('./apps/tictactoe/index.html'),
@@ -66,7 +66,7 @@ export default defineConfig({
         navigateFallback: null, // every page is precached under its own address
         ignoreURLParametersMatching: [/./], // ?room=CODE is still the same page
         // the dictionary is big and only one game needs it: kept from the first time it's opened
-        runtimeCaching: [{ urlPattern: /\/patchwords\/words-\d+\.bin$/, handler: 'CacheFirst', options: { cacheName: 'words', expiration: { maxEntries: 1 } } }],
+        runtimeCaching: [{ urlPattern: /\/scribble\/words-\d+\.bin$/, handler: 'CacheFirst', options: { cacheName: 'words', expiration: { maxEntries: 1 } } }],
         cleanupOutdatedCaches: true,
       },
     }),

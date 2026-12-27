@@ -1,4 +1,4 @@
-// Packs the word list into public/patchwords/words-1.bin. Run: node scripts/words.mjs
+// Packs the word list into public/scribble/words-1.bin. Run: node scripts/words.mjs
 // Words come from the `word-list` package (MIT), which cleans up atebits/Words (public domain, CC0).
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'word-list'
@@ -51,5 +51,5 @@ for (const n of queue)
     out[n.at + i] = (c | (i === n.kids.length - 1 ? 32 : 0) | (node.end ? 64 : 0) | ((node.at ?? 0) << 7)) >>> 0
   })
 out[0] = out.length
-writeFileSync(new URL('../public/patchwords/words-1.bin', import.meta.url), new Uint8Array(Uint32Array.from(out).buffer))
+writeFileSync(new URL('../public/scribble/words-1.bin', import.meta.url), new Uint8Array(Uint32Array.from(out).buffer))
 console.log(`${words.length} words, ${(out.length * 4 / 1024).toFixed(0)} KB`)
