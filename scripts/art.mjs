@@ -21,6 +21,7 @@ const save = async (name, draw) => {
   const url = await page.evaluate(draw)
   const tight = await sharp(Buffer.from(url.split(',')[1], 'base64')).trim().toBuffer()
   await sharp(tight).resize(720).webp({ quality: 80, alphaQuality: 90 }).toFile(`${pub}hub/${name}.webp`)
+  await sharp(tight).resize(420).webp({ quality: 72, alphaQuality: 80 }).toFile(`${pub}hub/${name}-small.webp`) // what most phones get
   console.log('drew', name)
 }
 

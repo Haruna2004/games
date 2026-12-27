@@ -29,6 +29,11 @@ export function useGroup(code: string | null, game: OnlineGameId) {
       },
       onGo: follow,
       onFull: () => setLink(null),
+      onGone: () => setLink(null),
+      onMoved(to) {
+        moving = true
+        location.replace(gameUrl(game, to))
+      },
     })
     conn.current = c
     return () => {
@@ -42,8 +47,9 @@ export function useGroup(code: string | null, game: OnlineGameId) {
     link,
     pick: (g: OnlineGameId) => conn.current?.pick(g),
     rename: (name: string) => conn.current?.rename(name),
+    /** Steps out. Your place in the group is kept. */
     leave: () => {
-      conn.current?.leave()
+      conn.current?.close()
       forgetGroup()
     },
   }

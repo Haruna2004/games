@@ -8,6 +8,7 @@ export function GroupPanel({ link, game, onPick }: { link: GroupLink; game: Onli
   const here = group.members.filter((m) => m.at).length
   return (
     <>
+      {group.title && <h3 className="group-title">{group.title}</h3>}
       <ul className="group-people" aria-label="Your group">
         {group.members.map((m) => (
           <li key={m.id} className={m.at ? undefined : 'is-away'}>

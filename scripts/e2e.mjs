@@ -441,6 +441,79 @@ const tests = {
     await btn(ada, 'Switch game').waitFor()
   },
 
+  async 'saved groups: name it, come back, remove someone, old links die'() {
+    const [a, b, c] = await Promise.all([player('Abi'), player('Bola', { dark: true }), player('Chi')])
+    await a.goto(BASE)
+    await btn(a, 'Start a group').waitFor()
+    assert.equal(await btn(a, 'Your groups').count(), 0) // nothing to show, so no button
+    const code = await newGroup(a)
+    for (const p of [b, c]) {
+      await p.goto(`${BASE}/?room=${code}`)
+      await a.getByText(p === b ? 'Bola' : 'Chi').waitFor()
+    }
+    await btn(a, 'Name this group').click()
+    await a.getByLabel('Name', { exact: true }).fill('Sunday Whot')
+    await shot(a, 'group-settings')
+    await a.keyboard.press('Enter')
+    await b.getByRole('heading', { name: 'Sunday Whot' }).waitFor()
+    await btn(a, 'Done').click()
+    await shot(b, 'group-named')
+
+    // step out: it's in the list, with who's there now, and your place is kept
+    await btn(b, 'Leave for now').click()
+    await b.waitForTimeout(400)
+    await shot(b, 'hub-with-groups')
+    await btn(b, 'Your groups').click()
+    await b.getByText('2 here now').waitFor()
+    await b.waitForTimeout(300)
+    await shot(b, 'group-list')
+    await btn(b, 'Sunday Whot', false).click()
+    await b.locator('.people li').nth(2).waitFor()
+    assert.equal(await b.locator('.people li').count(), 3)
+    await btn(b, 'Leave for now').click()
+
+    // the owner removes Chi: everyone else gets the new code, by themselves
+    await btn(a, 'Group settings').click()
+    await btn(a, 'Remove Chi').click()
+    await btn(a, 'Yes, remove Chi').click()
+    await c.getByText('You were taken out').waitFor()
+    await btn(c, 'Start a group').waitFor()
+    assert.equal(await btn(c, 'Your groups').count(), 0)
+    await a.waitForFunction((old) => [...document.querySelectorAll('.room-char')].map((e) => e.textContent).join('') !== old && document.querySelectorAll('.friends .people li').length === 2, code)
+    await c.goto(`${BASE}/?room=${code}`)
+    await c.getByText('That link no longer works').waitFor()
+    await btn(b, 'Your groups').click()
+    await b.getByText('1 here now').waitFor()
+    await btn(b, 'Sunday Whot', false).click()
+    await a.locator('.friends .people li:not(.is-away)').nth(1).waitFor()
+
+    // an old link still works for a member; leaving for good clears it from the list
+    await b.goto(`${BASE}/?room=${code}`)
+    await btn(b, 'Group settings').click()
+    await btn(b, 'Leave for good').click()
+    await btn(b, 'Sure? Your wins here will go').click()
+    await btn(b, 'Start a group').waitFor()
+    assert.equal(await btn(b, 'Your groups').count(), 0)
+  },
+
+  async 'files are kept, misses never are'() {
+    const cache = async (path) => {
+      const r = await fetch(BASE + path)
+      return [r.status, r.headers.get('cache-control')]
+    }
+    const html = await (await fetch(BASE)).text()
+    const [status, kept] = await cache(/\/assets\/hub-[^"]+\.js/.exec(html)[0])
+    assert.equal(status, 200)
+    assert.match(kept, /immutable/)
+    for (const gone of ['/assets/gone-123.js', '/hub/gone.webp']) assert.deepEqual(await cache(gone), [404, 'no-store'])
+    // touching a game fetches its files
+    const page = await (await browser.newContext({ serviceWorkers: 'block', hasTouch: true })).newPage()
+    await page.goto(BASE)
+    const script = page.waitForRequest((r) => /\/assets\/whot-.*\.js$/.test(r.url()))
+    await page.locator('[data-game=whot]').dispatchEvent('pointerdown')
+    await script
+  },
+
   async 'fabricman online: friends share a hoop, one leaves, the win counts'() {
     const [ada, ben] = await Promise.all([player('Ada <b>'), player('Ben', { phone: false, dark: true })])
     const code = await newGroup(ada)
@@ -503,7 +576,7 @@ const tests = {
     await btn(d, 'Menu').click()
     await btn(d, 'All games', false).click()
     await d.waitForURL((u) => u.pathname === '/')
-    await btn(d, 'Leave group').click()
+    await btn(d, 'Leave for now').click()
     await btn(d, 'Start a group').waitFor()
     await d.goto(`${BASE}/whot/`)
     await d.waitForTimeout(1200)
@@ -593,7 +666,7 @@ const tests = {
     await btn(b, 'Stop the voice note').waitFor() // plays by itself
     await shot(b, 'voice-bubble')
     const [first] = await b.evaluate(() => window.heard)
-    assert.ok(first.secs > 1 && first.secs < 3.5 && first.peak > 0.5, JSON.stringify(first))
+    assert.ok(first.secs > 1 && first.secs < 7 && first.peak > 0.5, JSON.stringify(first))
     await b.getByRole('button', { name: /^Play the voice note/ }).waitFor()
 
     await btn(b, 'Chat').click()

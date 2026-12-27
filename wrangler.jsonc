@@ -10,7 +10,8 @@
   "workers_dev": true,
   "compatibility_date": "2026-10-01",
   "assets": {
-    "not_found_handling": "404-page",
+    // missing files reach the Worker, which sends the 404 page itself (server/index.ts)
+    "not_found_handling": "none",
     "binding": "ASSETS",
     // pages go through the Worker so invite links get their own preview
     "run_worker_first": ["/", "/sw.js", "/whot/", "/stitchfour/", "/fabricman/", "/ludo/", "/chess/", "/scribble/", "/patchwords/*", "/checkers/", "/snakes/", "/tictactoe/", "/admin/*", "/parties/*", "/api/*"]

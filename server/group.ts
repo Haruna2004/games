@@ -1,12 +1,11 @@
 import { Server, getServerByName, type Connection } from 'partyserver'
 import type { OnlineGameId } from '../kit/shared/games'
 import type { GroupServerMsg, Place } from '../kit/shared/group'
-import { cleanName, normalizeCode } from '../kit/shared/rooms'
-import { arrive, freshGroup, join, parseGroupMsg, pick, publicGroup, report, type GroupData, type Places } from './groupRules'
+import { cleanName, normalizeCode, randomCode } from '../kit/shared/rooms'
+import { arrive, freshGroup, join, keepFor, parseGroupMsg, pick, publicGroup, remove, report, type GroupData, type Places } from './groupRules'
 import { MAX_MSG_BYTES, byteSize, check, createLimiter, type Limiter } from './limits'
 
 const MAX_CONNECTIONS = 24 // 8 people, plus old pages still closing
-const GROUP_TTL_MS = 24 * 60 * 60 * 1000 // empty groups are forgotten after this
 
 type ConnState = { id: number; at: Place; since: number }
 
@@ -38,6 +37,11 @@ export class Group extends Server<Env> {
     if (verdict === 'drop' || !msg) return
 
     if (msg.t === 'hello') {
+      if (this.data.moved) {
+        const known = this.data.members.some((m) => m.clientId === msg.clientId)
+        this.send(conn, known ? { t: 'moved', code: this.data.moved } : { t: 'error', code: 'gone', message: 'That link no longer works' })
+        return conn.close(1000, 'Moved')
+      }
       const others = this.places(conn.id)
       const member = join(this.data, msg.clientId, msg.name, others)
       if (!member) {
@@ -50,7 +54,7 @@ export class Group extends Server<Env> {
     }
 
     const member = this.data.members.find((m) => m.id === conn.state?.id)
-    if (!member) return
+    if (!member || this.data.moved) return
     switch (msg.t) {
       case 'pick': {
         const ok = pick(this.data, msg.game, this.places(), now)
@@ -61,6 +65,12 @@ export class Group extends Server<Env> {
       case 'rename':
         member.name = cleanName(msg.name) || member.name
         return this.commit()
+      case 'title':
+        this.data.title = msg.title
+        return this.commit()
+      case 'remove':
+        if (remove(this.data, member.id, msg.id, this.places())) await this.move()
+        return
       case 'leave':
         this.data.members = this.data.members.filter((m) => m !== member)
         for (const c of this.getConnections<ConnState>()) if (c.state?.id === member.id) c.close(1000, 'Left')
@@ -81,8 +91,39 @@ export class Group extends Server<Env> {
 
   /** Called by game rooms (Worker only: not reachable over HTTP). */
   async report(game: OnlineGameId, playing: boolean, winner: string | null) {
+    if (this.data.moved) return
     report(this.data, game, playing, winner)
     await this.commit()
+  }
+
+  /** Same friends, new code. The old one tells members where to go, and strangers nothing. */
+  async move() {
+    const code = randomCode()
+    await (await getServerByName(this.env.Group, code)).adopt(this.data)
+    this.data.moved = code
+    await this.ctx.storage.put('data', this.data)
+    await this.ctx.storage.setAlarm(Date.now() + keepFor(this.data))
+    const known = new Set(this.data.members.map((m) => m.id))
+    for (const c of this.getConnections<ConnState>()) {
+      if (c.state) this.send(c, known.has(c.state.id) ? { t: 'moved', code } : { t: 'error', code: 'gone', message: 'You were taken out of this group' })
+      c.close(1000, 'Moved')
+    }
+  }
+
+  /** Called by the group's old code (Worker only). */
+  async adopt(data: GroupData) {
+    this.data = { ...data, game: null, playing: false }
+    await this.commit()
+  }
+
+  /** For your list of groups (Worker only). Says nothing unless you're in it. */
+  peek(clientId: string): { moved: string } | { title: string; others: string[]; here: number; game: OnlineGameId | null } | null {
+    const d = this.data
+    if (!d.members.some((m) => m.clientId === clientId)) return null
+    if (d.moved) return { moved: d.moved }
+    const places = this.places()
+    const now = d.game && [...places.values()].includes(d.game) ? d.game : null
+    return { title: d.title ?? '', others: d.members.filter((m) => m.clientId !== clientId).map((m) => m.name), here: places.size, game: now }
   }
 
   /** Connected members. Someone mid-navigation has two sockets: the newest page wins. */
@@ -94,11 +135,12 @@ export class Group extends Server<Env> {
   }
 
   async commit(closingId?: string) {
+    if (this.data.moved) return
     this.data.lastActive = Date.now()
     const places = this.places(closingId)
     await this.ctx.storage.put('data', this.data)
     if (places.size) await this.ctx.storage.deleteAlarm()
-    else await this.ctx.storage.setAlarm(Date.now() + GROUP_TTL_MS)
+    else await this.ctx.storage.setAlarm(Date.now() + keepFor(this.data))
     const group = publicGroup(this.name, this.data, places)
     for (const c of this.getConnections<ConnState>())
       if (c.id !== closingId && c.state) this.send(c, { t: 'state', group, you: c.state.id })

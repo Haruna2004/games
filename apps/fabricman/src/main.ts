@@ -403,7 +403,7 @@ function joinRoom(code: string) {
     moving = true
     location.replace(gameUrl(to, code))
   }
-  group = connectGroup(code, 'fabricman', { onState: (g) => g.game && follow(g.game), onGo: follow, onFull: () => {} })
+  group = connectGroup(code, 'fabricman', { onState: (g) => g.game && follow(g.game), onGo: follow, onFull: () => {}, onGone: () => {}, onMoved: (to) => location.replace(gameUrl('fabricman', to)) })
   const { clientId, name } = getProfile()
   online = new Online(code, { clientId, name }, { penalty: settings().penalty, difficulty: settings().difficulty }, {
     room: onRoom,
@@ -423,11 +423,8 @@ function leaveRoom(notice?: string, keepGroup = false) {
   online = null
   lastRoom = null
   roomCardKey = ''
-  if (keepGroup) group?.close()
-  else {
-    group?.leave()
-    forgetGroup()
-  }
+  group?.close() // your place in it is kept
+  if (!keepGroup) forgetGroup()
   group = null
   try {
     sessionStorage.removeItem(ROOM_KEY)

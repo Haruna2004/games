@@ -71,6 +71,39 @@ body.hub {
   font-size: 21px;
   line-height: 1.25;
 }
+.friends-head,
+.friends-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.friends-head .link-btn,
+.settings .people .link-btn {
+  margin: -8px -10px -8px 0;
+}
+.friends-foot .link-btn {
+  margin: 0 -10px;
+}
+.groups {
+  display: grid;
+  gap: 8px;
+  max-height: min(50dvh, 420px);
+  margin: 0;
+  padding: 2px 2px 6px;
+  overflow-y: auto;
+  list-style: none;
+}
+.groups .choice {
+  padding-left: 16px;
+  border-color: var(--stitch);
+}
+.group-live {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: color-mix(in srgb, var(--sage) 80%, var(--ink));
+}
 .join .btn {
   min-width: 84px;
 }

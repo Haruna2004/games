@@ -8,9 +8,9 @@ import './hub.css'
 import { initAnalytics, track } from '@kit/lib/analytics'
 import { setupBeacon } from '@kit/lib/beacon'
 import { getProfile, updateProfile, type ThemePref } from '@kit/lib/profile'
-import { connectGroup, forgetGroup, gameUrl, groupLink, rememberGroup, rememberedGroup, type GroupConnection } from '@kit/net/group'
+import { connectGroup, forgetGroup, gameUrl, groupLink, peekGroups, rememberGroup, rememberedGroup, savedGroups, type GroupConnection } from '@kit/net/group'
 import { GAMES, GAME_IDS, isOnlineGame, seatsLabel, type GameId, type GameInfo } from '@kit/shared/games'
-import type { GroupState } from '@kit/shared/group'
+import { TITLE_MAX, cleanTitle, type GroupPeek, type GroupState } from '@kit/shared/group'
 import { CODE_LENGTH, NAME_MAX, cleanName, normalizeCode, randomCode } from '@kit/shared/rooms'
 import { h } from '@kit/lib/dom'
 import { openFeedback } from '@kit/ui/feedback'
@@ -34,15 +34,23 @@ function joinGroup(c: string) {
   rememberGroup(c)
   conn = connectGroup(c, 'hub', {
     onState(g, me) {
+      const old = group
       group = g
       you = me
+      // someone came, went or renamed it: keep the box true, but not under your typing
+      if (groupBox.open && JSON.stringify(old) !== JSON.stringify(g) && document.activeElement?.id !== 'group-title') drawGroupSettings()
       render()
     },
     onGo: (game) => open(game),
     onFull() {
-      leaveGroup()
+      stepOut()
       toast('That group is full')
     },
+    onGone(why) {
+      stepOut()
+      toast(why)
+    },
+    onMoved: (to) => joinGroup(to), // same friends, new code
     onLink(open) {
       linked = open
       if (!open) render()
@@ -51,11 +59,14 @@ function joinGroup(c: string) {
   render()
 }
 
-function leaveGroup() {
-  conn?.leave()
+/** Leaves the page's group. Your place in it is kept, unless you leave for good. */
+function stepOut(forGood = false) {
+  if (forGood) conn?.leave()
+  else conn?.close()
   conn = null
   code = group = null
   forgetGroup()
+  groupBox.close()
   render()
 }
 
@@ -80,6 +91,100 @@ async function share() {
   } catch {
     toast(url)
   }
+}
+
+// ---------- the group box: your groups, or the one you're in ----------
+
+const groupBox = $<HTMLDialogElement>('group-box')
+groupBox.addEventListener('click', (e) => e.target === groupBox && groupBox.close())
+const done = () => h('button', { type: 'button', class: 'btn is-wide', onclick: () => groupBox.close() }, 'Done')
+
+/** "Ben", "Ben and Cora", "Ben, Cora and 2 more" */
+function names(all: string[]): string {
+  if (all.length <= 2) return all.join(' and ')
+  return all.length === 3 ? `${all[0]}, ${all[1]} and ${all[2]}` : `${all[0]}, ${all[1]} and ${all.length - 2} more`
+}
+
+function drawGroups(now?: GroupPeek[]) {
+  const list = savedGroups()
+  const by = new Map(now?.flatMap((p) => ('gone' in p ? [] : [[p.code, p] as const])))
+  groupBox.setAttribute('aria-label', 'Your groups')
+  groupBox.replaceChildren(
+    h('h2', {}, 'Your groups'),
+    list.length
+      ? h('ul', { class: 'groups' }, ...list.map((g) => {
+          const p = by.get(g.code)
+          const live = p?.game ? `In ${GAMES[p.game].name}` : p?.here ? `${p.here} here now` : ''
+          const who = names(g.others)
+          return h('li', {},
+            h('button', { type: 'button', class: 'choice', onclick: () => (groupBox.close(), joinGroup(g.code)) },
+              h('span', { class: 'choice-text' },
+                h('span', { class: 'choice-label' }, g.title || who),
+                g.title && who ? h('span', { class: 'choice-blurb' }, who) : null,
+              ),
+              live ? h('span', { class: 'group-live' }, live) : null,
+            ))
+        }))
+      : h('p', { class: 'sheet-text' }, 'Groups you play in show up here.'),
+    done(),
+  )
+}
+function showGroups() {
+  drawGroups()
+  groupBox.showModal()
+  peekGroups().then(
+    (now) => {
+      if (groupBox.open && !code) drawGroups(now)
+      renderFriends()
+    },
+    () => {}, // offline: the list still opens
+  )
+}
+
+let removing: number | null = null // asked once, tap again to do it
+function drawGroupSettings() {
+  if (!group) return groupBox.close()
+  const g = group
+  const title = h('input', {
+    class: 'text-input', id: 'group-title', value: g.title, maxLength: TITLE_MAX, placeholder: 'Sunday Whot', autocomplete: 'off', enterKeyHint: 'done',
+    onchange: () => conn?.title(cleanTitle(title.value)),
+    onkeydown: (e: KeyboardEvent) => e.key === 'Enter' && title.blur(),
+  })
+  const others = g.owner === you ? g.members.filter((m) => m.id !== you) : []
+  const busy = g.members.some((m) => m.at && m.at !== 'hub')
+  groupBox.setAttribute('aria-label', 'Group settings')
+  groupBox.replaceChildren(
+    h('h2', {}, 'Group settings'),
+    h('label', { class: 'field' }, h('span', { class: 'section-title' }, 'Name'), title),
+    ...(others.length ? [h('ul', { class: 'people' }, ...others.map((m) =>
+      h('li', {},
+        h('span', { class: 'person' }, m.name),
+        h('span', { class: 'where' }),
+        h('button', {
+          type: 'button', class: 'link-btn', disabled: busy, ariaLabel: removing === m.id ? `Yes, remove ${m.name}` : `Remove ${m.name}`,
+          onclick: () => {
+            if (removing === m.id) conn?.remove(m.id)
+            removing = removing === m.id ? null : m.id
+            drawGroupSettings()
+          },
+        }, removing === m.id ? 'Sure?' : 'Remove'),
+      ))), h('p', { class: 'field-note' }, busy ? "You can't remove anyone while friends are in a game." : 'Removing someone changes the code. Old links stop working.')] : []),
+    done(),
+    h('button', {
+      type: 'button', class: 'link-btn',
+      onclick: (e: Event) => {
+        const b = e.currentTarget as HTMLButtonElement
+        if (b.dataset.sure) return stepOut(true)
+        b.dataset.sure = '1'
+        b.textContent = 'Sure? Your wins here will go'
+      },
+    }, 'Leave for good'),
+  )
+}
+function showGroupSettings() {
+  removing = null
+  drawGroupSettings()
+  groupBox.showModal()
 }
 
 // ---------- moving to a game ----------
@@ -130,7 +235,10 @@ function renderFriends() {
     })
     const join = h('button', { class: 'btn', type: 'submit', disabled: true }, 'Join')
     friends.replaceChildren(
-      h('h2', {}, 'Play with friends'),
+      h('div', { class: 'friends-head' },
+        h('h2', {}, 'Play with friends'),
+        savedGroups().length ? h('button', { class: 'link-btn', type: 'button', onclick: showGroups }, 'Your groups') : null,
+      ),
       h('p', { class: 'sheet-text' }, 'Stay together from game to game'),
       h('button', { class: 'btn is-primary is-wide', type: 'button', onclick: () => (track('room_create'), joinGroup(randomCode())) }, 'Start a group'),
       h('form', {
@@ -145,13 +253,14 @@ function renderFriends() {
     return
   }
 
+  const kept = !!group && (group.members.length > 1 || !!group.title)
   const now = inGame()
   const status = !group || !linked
     ? navigator.onLine ? 'Connecting…' : "You're offline"
     : now ? `${GAMES[now].name} is on`
     : here() < 2 ? 'Waiting for friends' : 'Everyone here? Pick a game'
   friends.replaceChildren(
-    h('h2', {}, status),
+    ...(group?.title ? [h('h2', {}, group.title), h('p', { class: 'sheet-text' }, status)] : [h('h2', {}, status)]),
     h('div', { class: 'room-code', ariaLabel: `Code ${code.split('').join(' ')}` }, ...code.split('').map((ch) => h('span', { class: 'room-char' }, ch))),
     h('ul', { class: 'people' }, ...(group?.members ?? []).map((m) =>
       h('li', { class: m.at ? '' : 'is-away' },
@@ -163,7 +272,12 @@ function renderFriends() {
       h('button', { class: `btn${here() < 2 ? ' is-primary' : ''}`, type: 'button', onclick: share }, 'Share link'),
       now && !blocked(now) ? h('button', { class: 'btn is-primary', type: 'button', onclick: () => open(now) }, `Join ${GAMES[now].name}`) : null,
     ),
-    h('button', { class: 'link-btn', type: 'button', onclick: leaveGroup }, 'Leave group'),
+    kept
+      ? h('div', { class: 'friends-foot' },
+          h('button', { class: 'link-btn', type: 'button', onclick: showGroupSettings }, group?.title ? 'Group settings' : 'Name this group'),
+          h('button', { class: 'link-btn', type: 'button', onclick: () => (stepOut(), toast("It's in Your groups")) }, 'Leave for now'),
+        )
+      : h('button', { class: 'link-btn', type: 'button', onclick: () => stepOut(true) }, 'Leave group'),
   )
 }
 
@@ -178,17 +292,33 @@ const order = (() => {
   return [...GAME_IDS].sort((a, b) => Number(b === last) - Number(a === last))
 })()
 
-const patches = new Map(order.map((g) => {
+/** The files each game needs, listed at build time. Fetched as a finger lands, so the page opens from the browser's own copy. */
+const files = JSON.parse($('game-files')?.textContent || '{}') as Partial<Record<GameId, string[]>>
+function warm(g: GameId) {
+  for (const f of files[g] ?? []) fetch(f).catch(() => {})
+  delete files[g]
+}
+
+const patches = new Map(order.map((g, i) => {
   const note = h('span', { class: 'patch-note' })
   const el = h('a', {
     class: 'patch', href: `/${g}/`,
+    onpointerdown: () => warm(g),
+    onpointerenter: (e: PointerEvent) => e.pointerType === 'mouse' && warm(g),
     onclick: (e: MouseEvent) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey) return
       e.preventDefault()
       choose(g)
     },
   },
-    h('img', { src: `/hub/${g}.webp`, alt: '', width: 480, height: 360, draggable: false }),
+    h('img', {
+      alt: '', width: 480, height: 360, draggable: false,
+      // the first few are on screen at once; the rest wait for a scroll. These go before the address, or it's fetched at once.
+      loading: i < 5 ? 'eager' : 'lazy',
+      sizes: i ? '(min-width: 820px) 200px, 140px' : '(min-width: 820px) 300px, 230px',
+      srcset: `/hub/${g}-small.webp 420w, /hub/${g}.webp 720w`,
+      src: `/hub/${g}.webp`,
+    }),
     h('span', { class: 'patch-label' }, h('strong', {}, GAMES[g].name), note),
   )
   el.dataset.game = g

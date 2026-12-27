@@ -9,6 +9,7 @@ import { LOBBY_PARTY, normalizeCode } from '../kit/shared/rooms'
 import { handleAdmin } from './admin'
 import { handleEvent } from './events'
 import { handleFeedback } from './feedback'
+import { handleGroups } from './groups'
 import { moved } from './moved'
 import { sendReport } from './report'
 import { inviteCode, rewriteMeta } from './invite'
@@ -24,10 +25,19 @@ const notFound = () => new Response('Not found', { status: 404 })
 
 const ROOMS: string[] = [GROUP_PARTY, WHOT_PARTY, STITCH_PARTY, ...Object.values(TABLE_PARTIES)]
 
-/** Pages name the build's own files, so no browser may reuse an old one. The files themselves can be. */
-const fresh = (page: Response) => {
-  page.headers.set('cache-control', 'no-store')
-  return page
+/** Pages name the build's own files, so no browser may reuse an old one. The files themselves can be (public/_headers).
+ *  Those rules cover missing files too, and a remembered miss would leave a page broken for good: never keep one. */
+const fresh = (r: Response) => {
+  const out = new Response(r.body, r)
+  out.headers.set('cache-control', 'no-store')
+  return out
+}
+
+/** The 404 page for people; nothing for scripts and pictures. */
+async function missing(request: Request, env: Env) {
+  const wantsPage = request.headers.get('accept')?.includes('text/html')
+  const page = wantsPage ? await env.ASSETS.fetch(new URL('/404', request.url)) : null
+  return fresh(new Response(page?.body ?? null, { status: 404, headers: page?.ok ? { 'content-type': 'text/html; charset=utf-8' } : {} }))
 }
 
 /** Only real codes and real games get a Durable Object. */
@@ -46,6 +56,7 @@ export default {
     if (elsewhere) return elsewhere
     if (url.pathname === '/api/event') return handleEvent(request, env)
     if (url.pathname === '/api/feedback') return handleFeedback(request, env, ctx)
+    if (url.pathname === '/api/groups') return handleGroups(request, env)
     if (url.pathname.startsWith('/api/admin/')) return handleAdmin(request, env)
     if (url.pathname.startsWith('/api/')) return notFound()
     if (url.pathname.startsWith(FABRIC_PATH)) {
@@ -58,6 +69,7 @@ export default {
     }
     const res = await env.ASSETS.fetch(request)
     const isHtml = res.headers.get('content-type')?.includes('text/html')
+    if (res.status === 404) return missing(request, env)
     return request.method === 'GET' && isHtml && res.ok ? fresh(rewriteMeta(res, url, inviteCode(url))) : res
   },
   scheduled: (_event, env) => sendReport(env),

@@ -37,6 +37,9 @@ bun run deploy   # test, build, ship to Cloudflare
 - `server/group.ts` knows who is here, what's being played, and wins across games. It never sees cards or moves.
 - Someone picks a game, the group says `go`, and every page opens `/<game>/?room=CODE`.
 - No switching mid-round. A game with too few seats is blocked.
+- A group with a friend or a name in it is kept for 90 days after its last use, and listed under "Your groups" on the hub (the list is on the device; `/api/groups` says who's there now, to members only).
+- Leaving a game or "Leave for now" keeps your place and wins. "Leave for good" doesn't.
+- Whoever has been in it longest can remove someone. That gives the group a new code: members follow, old links stop working.
 - Matched strangers never join a group.
 
 ## Feedback
@@ -57,6 +60,8 @@ Voice notes are up to 10 seconds, sent straight through the room and never store
 ## Deploying
 
 `bun run deploy`, never `wrangler deploy` alone: it first copies the live site's older files into the new build (`scripts/keep-assets.mjs`), so people with an old page open don't lose them. Pages also reload themselves if a file won't load.
+
+Browsers keep files under `/assets/` for good (`public/_headers`), so a miss there must never be kept: the Worker answers those with `no-store`.
 
 ## Usage counts
 

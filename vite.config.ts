@@ -1,7 +1,7 @@
 import { cloudflare } from '@cloudflare/vite-plugin'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url))
@@ -21,6 +21,33 @@ const HEAL = `(function(){
   },true)
   addEventListener('load',function(){if(!hurt)tries(0)})
 })()`
+
+/** Tells the hub which files each game needs, so it can fetch them the moment one is touched. */
+const gameFiles: Plugin = {
+  name: 'game-files',
+  transformIndexHtml: {
+    order: 'post',
+    handler(_html, { bundle, filename }) {
+      if (!filename.endsWith('/apps/index.html')) return
+      const out: Record<string, string[]> = {}
+      for (const c of Object.values(bundle ?? {})) {
+        const game = c.type === 'chunk' && c.isEntry && /\/apps\/(\w+)\/index\.html$/.exec(c.facadeModuleId ?? '')?.[1]
+        if (!game) continue
+        const files = new Set<string>()
+        const add = (name: string) => {
+          const chunk = bundle![name]
+          if (files.has(name) || chunk?.type !== 'chunk') return
+          files.add(name)
+          chunk.viteMetadata?.importedCss.forEach((f) => files.add(f))
+          chunk.imports.forEach(add)
+        }
+        add(c.fileName)
+        out[game] = [...files].map((f) => `/${f}`)
+      }
+      return [{ tag: 'script', attrs: { type: 'application/json', id: 'game-files' }, children: JSON.stringify(out), injectTo: 'body-prepend' as const }]
+    },
+  },
+}
 
 // One build, one page per game. Pages share chunks (React, fonts, linen) but never load each other's code.
 export default defineConfig({
@@ -54,6 +81,7 @@ export default defineConfig({
   server: { host: true, fs: { allow: [at('.')] } }, // host: reachable from a phone on the same Wi-Fi
   plugins: [
     react(),
+    gameFiles,
     { name: 'heal', transformIndexHtml: () => [{ tag: 'script', children: HEAL, injectTo: 'head-prepend' }] },
     cloudflare({ configPath: at('./wrangler.jsonc') }),
     VitePWA({
