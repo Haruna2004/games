@@ -5,6 +5,7 @@ import { REDEAL_MS, nextSeat, type RoomState, type Rules, type Seat, type Server
 import { MAX_MSG_BYTES, byteSize, check, createLimiter, type Limiter } from '../limits'
 import { MAX_CONNECTIONS, parseClientMsg } from './messages'
 import { helloName, renameTo, validPair, type AssignedNames } from '../anon'
+import { RoomChat } from '../chat'
 import { GroupReporter } from '../group'
 import { dueActions, nextAlarm, type ClockState } from '../whot/schedule'
 
@@ -40,6 +41,7 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
   abstract game: OnlineGameId
   data!: Stored<S>
   limiters = new Map<string, Limiter>() // best effort: lost on hibernation
+  chat = new RoomChat(this.ctx.storage, this.env)
   private reporter: GroupReporter | null = null
 
   get group() {
@@ -111,7 +113,10 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
       case 'act':
         return this.act(conn, seat, msg.ply, msg.a)
       case 'react':
-        return this.broadcast(JSON.stringify({ t: 'react', from: seat, id: msg.id } satisfies ServerMsg<V>))
+        this.broadcast(JSON.stringify({ t: 'react', from: seat, text: msg.text } satisfies ServerMsg<V>))
+        return this.chat.said(seat, this.data.owners[seat]!, msg.text)
+      case 'report':
+        return this.chat.report(this.game, this.data.owners[seat]!, msg.seat, this.data.owners[msg.seat] ?? null, msg.name, msg.why)
       case 'rename': {
         const name = renameTo(this.data.names, msg.name) // matched rooms ignore renames
         if (!name) return

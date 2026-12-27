@@ -1,4 +1,5 @@
 // Pure abuse limits and shared validation helpers for the rooms.
+import { cleanPhrase, isReason, type ReportReason } from '../kit/shared/chat'
 import type { LobbyClientMsg } from '../kit/shared/rooms'
 
 export const MAX_MSG_BYTES = 1024
@@ -10,7 +11,7 @@ export const BUCKET_BURST = 10
 export const BUCKET_REFILL_PER_S = 4
 export const ABUSE_WINDOW_MS = 10_000
 export const ABUSE_MAX_MSGS = 60
-export const TYPE_COOLDOWN_MS: Partial<Record<string, number>> = { react: 1200, rename: 2000, pick: 1500 }
+export const TYPE_COOLDOWN_MS: Partial<Record<string, number>> = { react: 1200, report: 5000, rename: 2000, pick: 1500 }
 
 export interface Limiter {
   tokens: number
@@ -68,6 +69,15 @@ export function parseObject(text: string): Record<string, unknown> | null {
   } catch {
     return null
   }
+}
+
+// Quick messages and reports, the same in every room.
+export function parseReact(o: Record<string, unknown>): { t: 'react'; text: string } | null {
+  const text = isStr(o.text, 1) ? cleanPhrase(o.text) : ''
+  return text ? { t: 'react', text } : null
+}
+export function parseReport(o: Record<string, unknown>): { t: 'report'; seat: number; name: string; why: ReportReason } | null {
+  return isInt(o.seat, 0, 7) && isStr(o.name, 1) && isReason(o.why) ? { t: 'report', seat: o.seat, name: o.name, why: o.why } : null
 }
 
 // Lobby messages (server/lobby.ts).

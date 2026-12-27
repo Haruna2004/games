@@ -1,5 +1,6 @@
 // Messages between the browser and the online room (server/whot/room.ts).
 export * from '../../../kit/shared/rooms'
+import type { ReportReason } from '../../../kit/shared/chat'
 import type { Seat, Shape, View } from './game'
 
 export const PARTY = 'whot-room' // kebab-case of the WhotRoom binding
@@ -19,7 +20,6 @@ export const REACTIONS = [
   '🔥',
   '🙄',
 ] as const
-export type ReactionId = number // index into REACTIONS
 
 export interface SeatInfo {
   name: string
@@ -45,12 +45,13 @@ export type ClientMsg =
   | { t: 'start' } // host deals the first game
   | { t: 'play'; card: number; shape?: Shape; ply: number } // ply = what the client saw, guards double taps
   | { t: 'draw'; ply: number }
-  | { t: 'react'; id: ReactionId }
+  | { t: 'react'; text: string }
+  | { t: 'report'; seat: number; name: string; why: ReportReason }
   | { t: 'rename'; name: string }
   | { t: 'rematch' }
   | { t: 'leave' }
 
 export type ServerMsg =
   | { t: 'state'; room: RoomState; view: View | null; you: Seat | null; now: number }
-  | { t: 'react'; from: Seat; id: ReactionId }
+  | { t: 'react'; from: Seat; text: string }
   | { t: 'error'; code: 'full' | 'bad-msg'; message: string }

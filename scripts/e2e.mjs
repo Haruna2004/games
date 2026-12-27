@@ -67,7 +67,7 @@ async function together(game, ...people) {
   await first.locator(`[data-game=${game}]`).click()
   await Promise.all(people.map((p) => at(p, game)))
   if (people.length > 2) await Promise.any(people.map((p) => p.getByText(`${people.length} at the table`).waitFor()))
-  await Promise.any(people.map((p) => btn(p, 'Start game').click()))
+  await Promise.any(people.map((p) => p.getByRole('button', { name: /^(Start game|Deal cards)$/ }).click()))
 }
 /** Rolls and moves once if it's this player's turn. */
 async function ludoTurn(page) {
@@ -467,6 +467,61 @@ const tests = {
     await d.waitForTimeout(1200)
     await btn(a, 'Menu').waitFor()
     assert.equal(await d.getByText('at the table').count(), 0)
+  },
+
+  async 'chat: your own phrases and emojis, in every game; a reported player goes quiet'() {
+    const [a, b] = await Promise.all([player('Ngo'), player('Pam', { dark: true })])
+    await together('whot', a, b)
+    const open = async (p) => {
+      await p.waitForTimeout(1600) // sending has a short pause
+      await btn(p, 'Send a reaction').click()
+    }
+    await open(a)
+    await shot(a, 'chat')
+    await btn(a, 'Change these').click()
+    await a.getByLabel('Phrase 1', { exact: true }).fill('  Abeg   play! ')
+    await a.getByLabel('Phrase 6', { exact: true }).fill('Omo see this person ehn!')
+    await a.getByLabel('Emoji 6', { exact: true }).fill('🇳🇬')
+    await a.getByLabel('Emoji 1', { exact: true }).fill('no')
+    await a.waitForTimeout(400)
+    await shot(a, 'chat-edit')
+    await btn(a, 'Save').click()
+    await btn(a, 'Go to market!').waitFor()
+    assert.equal(await btn(a, 'Hurry up').count(), 0)
+    await shot(a, 'chat-own')
+    await btn(a, 'Abeg play!').click()
+    await b.locator('.bubble', { hasText: 'Abeg play!' }).waitFor()
+    await open(a)
+    await btn(a, 'Omo see this person ehn!').click()
+    await b.locator('.bubble', { hasText: 'Omo see this' }).waitFor()
+    await b.waitForTimeout(350)
+    await shot(b, 'chat-bubble')
+    await open(a)
+    await btn(a, 'Send 🇳🇬').click()
+    await b.locator('.bubble.is-emoji').waitFor()
+
+    // the same set in another game
+    for (const [game, seatsReady] of [['stitchfour', '.board-input'], ['chess', '.squares']]) {
+      const code = 'ABCDEFGHJKMNPQRSTUVWXYZ'.split('').sort(() => Math.random() - 0.5).slice(0, 6).join('')
+      await Promise.all([a, b].map((p) => p.goto(`${BASE}/${game}/?room=${code}`)))
+      await a.locator(seatsReady).first().waitFor()
+      await open(a)
+      await btn(a, 'Abeg play!').click()
+      await b.locator('.bubble', { hasText: 'Abeg play!' }).waitFor()
+    }
+
+    await open(b)
+    await btn(b, 'Report a player').click()
+    await b.getByRole('heading', { name: 'Report Ngo' }).waitFor()
+    await b.waitForTimeout(400)
+    await shot(b, 'chat-report')
+    if (!BASE.includes('localhost')) return // a real report would reach the owner
+    await btn(b, 'Send report').click()
+    await btn(b, 'Done').click()
+    await open(a)
+    await btn(a, 'Abeg play!').click()
+    await b.waitForTimeout(700)
+    assert.equal(await b.locator('.bubble').count(), 0)
   },
 
   async 'a link straight into a game joins the same group'() {

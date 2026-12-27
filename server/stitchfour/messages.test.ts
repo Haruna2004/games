@@ -7,7 +7,8 @@ describe('parseClientMsg', () => {
   it('accepts valid messages', () => {
     expect(p({ t: 'hello', clientId: 'abc', name: 'Ann' })).toEqual({ t: 'hello', clientId: 'abc', name: 'Ann' })
     expect(p({ t: 'move', col: 6, ply: 0 })).toEqual({ t: 'move', col: 6, ply: 0 })
-    expect(p({ t: 'react', id: 9 })).toEqual({ t: 'react', id: 9 })
+    expect(p({ t: 'react', text: ' Hi  there ' })).toEqual({ t: 'react', text: 'Hi there' })
+    expect(p({ t: 'report', seat: 1, name: 'Bo', why: 'words', x: 1 })).toEqual({ t: 'report', seat: 1, name: 'Bo', why: 'words' })
     expect(p({ t: 'rename', name: 'Bo' })).toEqual({ t: 'rename', name: 'Bo' })
     expect(p({ t: 'rematch' })).toEqual({ t: 'rematch' })
     expect(p({ t: 'leave' })).toEqual({ t: 'leave' })
@@ -26,10 +27,10 @@ describe('parseClientMsg', () => {
     expect(p({ t: 'move', col: 1, ply: 99 })).toBeNull()
     expect(p({ t: 'move', col: 1 })).toBeNull()
   })
-  it('validates react id', () => {
-    expect(p({ t: 'react', id: 10 })).toBeNull()
-    expect(p({ t: 'react', id: -1 })).toBeNull()
-    expect(p({ t: 'react', id: 'a' })).toBeNull()
+  it('validates quick messages and reports', () => {
+    expect(p({ t: 'react', id: 1 })).toBeNull()
+    expect(p({ t: 'react', text: '\u200B' })).toBeNull()
+    expect(p({ t: 'report', seat: 1, name: 'Bo', why: 'toString' })).toBeNull()
   })
   it('validates strings', () => {
     const long = 'x'.repeat(MAX_STRING + 1)

@@ -17,10 +17,12 @@ import { useMatchmaking } from '@kit/net/lobby'
 import { useGroup } from '@kit/net/useGroup'
 import { readRoomFromUrl, roomLink, useOnlineRoom } from './net/online'
 import { Board } from './ui/Board'
-import { ConfirmSheet, DifficultySheet, ModeSheet, ReactionsSheet, RenameSheet, type ConfirmInfo } from './ui/Dialogs'
+import { ConfirmSheet, DifficultySheet, ModeSheet, RenameSheet, type ConfirmInfo } from './ui/Dialogs'
 import { ChatIcon, ChevronIcon, ShareIcon, SpoolIcon, UndoIcon, UpdateIcon } from '@kit/ui/icons'
 import { getPieceSprite } from './render/pieces'
 import { Menu } from './ui/Menu'
+import { useChat } from '@kit/net/useChat'
+import { ChatSheet } from '@kit/ui/ChatSheet'
 import { NameLabel, ReactionBubble } from './ui/NameLabel'
 import { MatchSearch, MatchedWaiting } from '@kit/ui/MatchSearch'
 import { GroupPanel } from '@kit/ui/GroupPanel'
@@ -485,27 +487,14 @@ export default function App() {
   }, [room?.status])
 
   // --- reactions
-  const lastSent = useRef(0)
-  const [cooling, setCooling] = useState(false)
-  const sendReaction = (id: number) => {
-    const now = Date.now()
-    if (now - lastSent.current < 1500) return
-    lastSent.current = now
-    online.react(id)
-    track('reaction')
-    close()
-    setCooling(true)
-    setTimeout(() => setCooling(false), 1500)
-  }
-  const [bubble, setBubble] = useState<typeof online.lastReaction>(null)
+  const [bubble, setBubble] = useState<{ from: number; text: string; at: number } | null>(null)
+  const chat = useChat(online, room?.code ?? null, you, (s) => room?.seats[s as Player]?.name ?? '', (from, text) => setBubble({ from, text, at: Date.now() }))
+  const people = chat.people(([1, 2] as const).flatMap((seat) => (room?.seats[seat] && seat !== you ? [{ seat, name: room.seats[seat].name }] : [])))
   useEffect(() => {
-    const r = online.lastReaction
-    if (!r) return
-    setBubble(r)
-    playSound('react')
-    const t = setTimeout(() => setBubble((b) => (b === r ? null : b)), 2500)
+    if (!bubble) return
+    const t = setTimeout(() => setBubble(null), 2500)
     return () => clearTimeout(t)
-  }, [online.lastReaction])
+  }, [bubble])
 
   // --- status line
   let statusText: string
@@ -552,7 +541,7 @@ export default function App() {
   const activeFor = (p: Player) =>
     outcome ? outcome.winner === p : isOnline ? room?.status === 'playing' && state.turn === p : state.turn === p
   const bubbleFor = (p: Player) =>
-    isOnline && bubble && bubble.from === p ? <ReactionBubble key={bubble.at} text={REACTIONS[bubble.id] ?? ''} /> : null
+    isOnline && bubble && bubble.from === p ? <ReactionBubble key={bubble.at} text={bubble.text} /> : null
 
   const left =
     mode === 'local'
@@ -716,7 +705,7 @@ export default function App() {
               type="button"
               className="icon-btn"
               onClick={() => setSheet({ id: 'reactions' })}
-              disabled={!room || room.status === 'waiting' || !oppSeat}
+              disabled={!room || !people.length}
               aria-label="Send a reaction"
             >
               <ChatIcon />
@@ -964,7 +953,7 @@ export default function App() {
             }}
           />
         )}
-        {sheet?.id === 'reactions' && <ReactionsSheet key="reactions" onSend={sendReaction} cooling={cooling} onClose={close} />}
+        {sheet?.id === 'reactions' && <ChatSheet key="reactions" defaults={REACTIONS} cooling={chat.cooling} people={people} onSend={(t) => chat.send(t) && close()} onReport={chat.report} onClose={close} />}
       </AnimatePresence>
 
       <motion.div

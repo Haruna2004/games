@@ -4,6 +4,7 @@ import { MAX_STRIKES, REDEAL_MS, TURN_MS, normalizeCode, type RoomState, type Se
 import { MAX_MSG_BYTES, byteSize, check, createLimiter, type Limiter } from '../limits'
 import { MAX_CONNECTIONS, parseClientMsg } from './messages'
 import { helloName, renameTo, validPair, type AssignedNames } from '../anon'
+import { RoomChat } from '../chat'
 import { GroupReporter } from '../group'
 import { dueActions, nextAlarm, type ClockState } from './schedule'
 
@@ -39,6 +40,7 @@ export class WhotRoom extends Server<Env> {
 
   data!: Stored
   limiters = new Map<string, Limiter>() // best effort: lost on hibernation
+  chat = new RoomChat(this.ctx.storage, this.env)
   group = new GroupReporter('whot')
 
   freshData(): Stored {
@@ -100,7 +102,10 @@ export class WhotRoom extends Server<Env> {
       case 'draw':
         return this.act(conn, seat, msg.ply, { t: 'draw' })
       case 'react':
-        return this.broadcast(JSON.stringify({ t: 'react', from: seat, id: msg.id } satisfies ServerMsg))
+        this.broadcast(JSON.stringify({ t: 'react', from: seat, text: msg.text } satisfies ServerMsg))
+        return this.chat.said(seat, this.data.owners[seat]!, msg.text)
+      case 'report':
+        return this.chat.report('whot', this.data.owners[seat]!, msg.seat, this.data.owners[msg.seat] ?? null, msg.name, msg.why)
       case 'rename': {
         const name = renameTo(this.data.names, msg.name) // matched rooms ignore renames
         if (!name) return

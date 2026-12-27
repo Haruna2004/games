@@ -1,7 +1,8 @@
 import { PartySocket } from 'partysocket'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Action, Seat, View } from '../../shared/game'
-import { PARTY, type ClientMsg, type ReactionId, type RoomState, type ServerMsg } from '../../shared/protocol'
+import type { ReportReason } from '@kit/shared/chat'
+import { PARTY, type ClientMsg, type RoomState, type ServerMsg } from '../../shared/protocol'
 
 export type Link = 'connecting' | 'open' | 'closed' | 'offline'
 
@@ -12,10 +13,11 @@ export interface OnlineRoom {
   you: Seat | null
   error: string | null
   clockSkew: number // server now - local now, for the turn timer
-  lastReaction: { from: Seat; id: ReactionId; at: number } | null
+  lastReaction: { from: Seat; text: string; at: number } | null
   start: () => void
   act: (a: Action) => void
-  react: (id: ReactionId) => void
+  react: (text: string) => void
+  report: (seat: number, name: string, why: ReportReason) => void
   rematch: () => void
   rename: (name: string) => void
   leave: () => void
@@ -63,7 +65,7 @@ export function useOnlineRoom(code: string | null, name: string, clientId: strin
         setYou(m.you)
         setSkew(m.now - Date.now())
       } else if (m.t === 'react') {
-        setReaction({ from: m.from, id: m.id, at: Date.now() })
+        setReaction({ from: m.from, text: m.text, at: Date.now() })
       } else if (m.t === 'error') {
         setError(m.message)
         if (m.code === 'full') s.close()
@@ -91,7 +93,8 @@ export function useOnlineRoom(code: string | null, name: string, clientId: strin
     lastReaction,
     start: () => send({ t: 'start' }),
     act: (a) => view && send({ ...a, ply: view.ply }),
-    react: (id) => send({ t: 'react', id }),
+    react: (text) => send({ t: 'react', text }),
+    report: (seat, name, why) => send({ t: 'report', seat, name, why }),
     rematch: () => send({ t: 'rematch' }),
     rename: (n) => send({ t: 'rename', name: n }),
     leave: () => send({ t: 'leave' }),

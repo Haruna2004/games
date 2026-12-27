@@ -12,6 +12,7 @@ import {
 import { MAX_MSG_BYTES, byteSize, check, createLimiter, type Limiter } from '../limits'
 import { MAX_CONNECTIONS, parseClientMsg } from './messages'
 import { helloName, renameTo, validPair, type AssignedNames } from '../anon'
+import { RoomChat } from '../chat'
 import { GroupReporter } from '../group'
 import { dueActions, nextAlarm, type ClockState } from './schedule'
 
@@ -37,6 +38,7 @@ export class StitchRoom extends Server<Env> {
 
   data!: Stored
   limiters = new Map<string, Limiter>() // best effort: lost on hibernation
+  chat = new RoomChat(this.ctx.storage, this.env)
   group = new GroupReporter('stitchfour')
 
   freshData(): Stored {
@@ -103,8 +105,12 @@ export class StitchRoom extends Server<Env> {
         if (seat) await this.move(conn, seat, msg.col, msg.ply)
         return
       case 'react':
-        if (seat) this.broadcastMsg({ t: 'react', from: seat, id: msg.id })
-        return
+        if (!seat || !this.data.owners[seat]) return
+        this.broadcastMsg({ t: 'react', from: seat, text: msg.text })
+        return this.chat.said(seat, this.data.owners[seat], msg.text)
+      case 'report':
+        if (!seat || !this.data.owners[seat]) return
+        return this.chat.report('stitchfour', this.data.owners[seat], msg.seat, msg.seat === 1 || msg.seat === 2 ? this.data.owners[msg.seat] : null, msg.name, msg.why)
       case 'rename':
         if (seat) {
           const name = renameTo(this.data.names, msg.name) // matched rooms ignore renames

@@ -1,6 +1,6 @@
 // Message validation for table rooms. The game's own rules check the action itself.
-import { REACTIONS, type ClientMsg } from '../../kit/shared/table'
-import { isInt, isStr, parseObject } from '../limits'
+import type { ClientMsg } from '../../kit/shared/table'
+import { isInt, isStr, parseObject, parseReact, parseReport } from '../limits'
 
 export const MAX_CONNECTIONS = 10 // 4 players plus a few reconnecting sockets
 const MAX_PLY = 100_000
@@ -16,7 +16,9 @@ export function parseClientMsg<A>(text: string, parseAction: (o: unknown) => A |
       return a && isInt(o.ply, 0, MAX_PLY) ? { t: 'act', a, ply: o.ply } : null
     }
     case 'react':
-      return isInt(o.id, 0, REACTIONS.length - 1) ? { t: 'react', id: o.id } : null
+      return parseReact(o)
+    case 'report':
+      return parseReport(o)
     case 'rename':
       return isStr(o.name, 0) ? { t: 'rename', name: o.name } : null
     case 'start':

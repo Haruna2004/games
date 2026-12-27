@@ -21,8 +21,10 @@ import { MatchSearch, MatchedWaiting } from '../ui/MatchSearch'
 import { Offline, OnlineSheet, RoomCode } from '../ui/OnlineSheet'
 import { Sheet } from '../ui/Sheet'
 import type { TableDef } from './def'
-import { ConfirmSheet, DifficultySheet, ModeSheet, ReactionsSheet, RenameSheet, type ConfirmInfo } from './Dialogs'
+import { ConfirmSheet, DifficultySheet, ModeSheet, RenameSheet, type ConfirmInfo } from './Dialogs'
 import { Menu } from './Menu'
+import { useChat } from '../net/useChat'
+import { ChatSheet } from '../ui/ChatSheet'
 import { NameLabel, ReactionBubble } from './NameLabel'
 import { openSession } from './session'
 import { TurnStatus } from './TurnStatus'
@@ -452,24 +454,8 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
     }, [room?.status])
 
     // --- reactions
-    const lastSent = useRef(0)
-    const [cooling, setCooling] = useState(false)
-    const sendReaction = (id: number) => {
-      const now = Date.now()
-      if (now - lastSent.current < 1500) return
-      lastSent.current = now
-      online.react(id)
-      track('reaction')
-      close()
-      setCooling(true)
-      setTimeout(() => setCooling(false), 1500)
-    }
-    useEffect(() => {
-      const r = online.lastReaction
-      if (!r) return
-      say(r.from, REACTIONS[r.id] ?? '')
-      playSound('react')
-    }, [online.lastReaction])
+    const chat = useChat(online, room?.code ?? null, you, nameOf, say)
+    const people = chat.people((room?.seats ?? []).flatMap((s, seat) => (s && seat !== you ? [{ seat, name: s.name }] : [])))
 
     // --- status line
     let statusText = ''
@@ -683,7 +669,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
         <main className="stage">
           <div className="controls">
             {isOnline ? (
-              <button type="button" className="icon-btn" onClick={() => setSheet({ id: 'reactions' })} disabled={!room || opponents.length === 0} aria-label="Send a reaction">
+              <button type="button" className="icon-btn" onClick={() => setSheet({ id: 'reactions' })} disabled={!room || !people.length} aria-label="Send a reaction">
                 <ChatIcon />
               </button>
             ) : def.undo ? (
@@ -843,7 +829,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
               }}
             />
           )}
-          {sheet?.id === 'reactions' && <ReactionsSheet key="reactions" reactions={REACTIONS} onSend={sendReaction} cooling={cooling} onClose={close} />}
+          {sheet?.id === 'reactions' && <ChatSheet key="reactions" defaults={REACTIONS} cooling={chat.cooling} people={people} onSend={(t) => chat.send(t) && close()} onReport={chat.report} onClose={close} />}
         </AnimatePresence>
 
         <motion.div

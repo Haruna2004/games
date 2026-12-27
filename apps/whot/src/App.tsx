@@ -14,12 +14,14 @@ import { useMatchmaking } from '@kit/net/lobby'
 import { useGroup } from '@kit/net/useGroup'
 import { readRoomFromUrl, roomLink, useOnlineRoom } from './net/online'
 import { Rules, RulesSheet, SHAPE_NAME, ShapeSheet } from './ui/Dialogs'
-import { ConfirmSheet, DifficultySheet, ModeSheet, ReactionsSheet, RenameSheet, type ConfirmInfo } from '@kit/table/Dialogs'
+import { ConfirmSheet, DifficultySheet, ModeSheet, RenameSheet, type ConfirmInfo } from '@kit/table/Dialogs'
 import { LEVEL_INFO } from './lib/levels'
 import { ChatIcon, ChevronIcon, HelpIcon, ShareIcon, SpoolIcon, UpdateIcon } from '@kit/ui/icons'
 import { getPieceSprite } from '@kit/render/buttons'
 import { Menu } from '@kit/table/Menu'
 import { MiniFan } from './ui/MiniFan'
+import { useChat } from '@kit/net/useChat'
+import { ChatSheet } from '@kit/ui/ChatSheet'
 import { NameLabel, ReactionBubble } from '@kit/table/NameLabel'
 import { MatchSearch, MatchedWaiting } from '@kit/ui/MatchSearch'
 import { GroupPanel } from '@kit/ui/GroupPanel'
@@ -529,24 +531,8 @@ export default function App() {
   }, [room?.status])
 
   // --- reactions
-  const lastSent = useRef(0)
-  const [cooling, setCooling] = useState(false)
-  const sendReaction = (id: number) => {
-    const now = Date.now()
-    if (now - lastSent.current < 1500) return
-    lastSent.current = now
-    online.react(id)
-    track('reaction')
-    close()
-    setCooling(true)
-    setTimeout(() => setCooling(false), 1500)
-  }
-  useEffect(() => {
-    const r = online.lastReaction
-    if (!r) return
-    say(r.from, REACTIONS[r.id] ?? '')
-    playSound('react')
-  }, [online.lastReaction])
+  const chat = useChat(online, room?.code ?? null, you, nameOf, say)
+  const people = chat.people((room?.seats ?? []).flatMap((s, seat) => (s && seat !== you ? [{ seat, name: s.name }] : [])))
 
   // --- status line
   let statusText = ''
@@ -752,7 +738,7 @@ export default function App() {
               type="button"
               className="icon-btn"
               onClick={() => setSheet({ id: 'reactions' })}
-              disabled={!room || opponents.length === 0}
+              disabled={!room || !people.length}
               aria-label="Send a reaction"
             >
               <ChatIcon />
@@ -938,7 +924,7 @@ export default function App() {
             }}
           />
         )}
-        {sheet?.id === 'reactions' && <ReactionsSheet key="reactions" reactions={REACTIONS} onSend={sendReaction} cooling={cooling} onClose={close} />}
+        {sheet?.id === 'reactions' && <ChatSheet key="reactions" defaults={REACTIONS} cooling={chat.cooling} people={people} onSend={(t) => chat.send(t) && close()} onReport={chat.report} onClose={close} />}
       </AnimatePresence>
 
       <motion.div

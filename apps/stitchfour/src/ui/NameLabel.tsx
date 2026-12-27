@@ -1,5 +1,6 @@
 // Sewn-on fabric clothing label for each player. The active one gets a loose wavy thread
 // beneath it; online that thread is also the turn timer (it shortens as time runs out).
+import { isEmoji } from '@kit/shared/chat'
 import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { Player } from '../../shared/game'
@@ -130,7 +131,7 @@ function LooseThread({ lively, deadline, total }: { lively: boolean; deadline: n
 /** Little speech patch that pops above a label. */
 export function ReactionBubble({ text }: { text: string }) {
   const reduce = useReducedMotion() ?? false
-  const emoji = !/[a-z]/i.test(text)
+  const emoji = isEmoji(text)
   return (
     <motion.div
       className={`bubble${emoji ? ' is-emoji' : ''}`}

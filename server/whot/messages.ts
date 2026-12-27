@@ -1,7 +1,7 @@
 // Message validation for Whot rooms.
 import { DECK, SHAPES, type Shape } from '../../apps/whot/shared/game'
-import { REACTIONS, type ClientMsg } from '../../apps/whot/shared/protocol'
-import { isInt, isStr, parseObject } from '../limits'
+import type { ClientMsg } from '../../apps/whot/shared/protocol'
+import { isInt, isStr, parseObject, parseReact, parseReport } from '../limits'
 
 export const MAX_CONNECTIONS = 10 // 4 players plus a few reconnecting sockets
 const MAX_PLY = 1000
@@ -23,7 +23,9 @@ export function parseClientMsg(text: string): ClientMsg | null {
     case 'start':
       return { t: 'start' }
     case 'react':
-      return isInt(o.id, 0, REACTIONS.length - 1) ? { t: 'react', id: o.id } : null
+      return parseReact(o)
+    case 'report':
+      return parseReport(o)
     case 'rename':
       return isStr(o.name, 0) ? { t: 'rename', name: o.name } : null
     case 'rematch':

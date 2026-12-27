@@ -1,4 +1,4 @@
-// Small sheets every table game uses: mode, computer players, rename, confirm, reactions.
+// Small sheets every table game uses: mode, computer players, rename, confirm.
 import { useState, type FormEvent, type ReactNode } from 'react'
 import type { Level, Mode } from '../lib/settings'
 import { NAME_MAX, cleanName } from '../shared/rooms'
@@ -157,29 +157,6 @@ export function ConfirmSheet({ info, onClose }: { info: ConfirmInfo; onClose: ()
         <button type="button" className={`btn is-primary${info.danger ? ' is-danger' : ''}`} onClick={info.onOk}>
           {info.ok}
         </button>
-      </div>
-    </Sheet>
-  )
-}
-
-export function ReactionsSheet({ reactions, onSend, onClose, cooling }: { reactions: readonly string[]; onSend: (id: number) => void; onClose: () => void; cooling: boolean }) {
-  const phrases = reactions.map((r, i) => ({ r, i })).filter(({ r }) => /[a-z]/i.test(r))
-  const emojis = reactions.map((r, i) => ({ r, i })).filter(({ r }) => !/[a-z]/i.test(r))
-  return (
-    <Sheet title="Send a reaction" onClose={onClose}>
-      <div className="react-grid">
-        {phrases.map(({ r, i }) => (
-          <button key={i} type="button" className="react-chip" disabled={cooling} onClick={() => onSend(i)}>
-            {r}
-          </button>
-        ))}
-      </div>
-      <div className="react-emojis">
-        {emojis.map(({ r, i }) => (
-          <button key={i} type="button" className="react-emoji" disabled={cooling} onClick={() => onSend(i)} aria-label={`Send ${r}`}>
-            {r}
-          </button>
-        ))}
       </div>
     </Sheet>
   )

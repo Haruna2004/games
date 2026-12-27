@@ -10,7 +10,8 @@ describe('parseClientMsg', () => {
     expect(p({ t: 'play', card: 3, ply: 4, x: 1 })).toEqual({ t: 'play', card: 3, ply: 4 })
     expect(p({ t: 'draw', ply: 2 })).toEqual({ t: 'draw', ply: 2 })
     expect(p({ t: 'start' })).toEqual({ t: 'start' })
-    expect(p({ t: 'react', id: 9 })).toEqual({ t: 'react', id: 9 })
+    expect(p({ t: 'react', text: ' Hi  there ' })).toEqual({ t: 'react', text: 'Hi there' })
+    expect(p({ t: 'report', seat: 1, name: 'Bo', why: 'words', x: 1 })).toEqual({ t: 'report', seat: 1, name: 'Bo', why: 'words' })
     expect(p({ t: 'rename', name: 'Bo' })).toEqual({ t: 'rename', name: 'Bo' })
     expect(p({ t: 'rematch' })).toEqual({ t: 'rematch' })
     expect(p({ t: 'leave' })).toEqual({ t: 'leave' })
@@ -25,10 +26,10 @@ describe('parseClientMsg', () => {
       expect(p({ t: 'play', ply: 0, ...bad })).toBeNull()
     expect(p({ t: 'draw' })).toBeNull()
   })
-  it('validates react id', () => {
-    expect(p({ t: 'react', id: 10 })).toBeNull()
-    expect(p({ t: 'react', id: -1 })).toBeNull()
-    expect(p({ t: 'react', id: 'a' })).toBeNull()
+  it('validates quick messages and reports', () => {
+    expect(p({ t: 'react', id: 1 })).toBeNull()
+    expect(p({ t: 'react', text: '\u200B' })).toBeNull()
+    expect(p({ t: 'report', seat: 1, name: 'Bo', why: 'toString' })).toBeNull()
   })
   it('validates strings', () => {
     const long = 'x'.repeat(MAX_STRING + 1)

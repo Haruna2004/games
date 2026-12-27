@@ -556,10 +556,54 @@ body.is-locked {
   font-size: 15px;
   transition: transform 0.12s ease;
 }
+.react-chip.is-on {
+  box-shadow: inset 0 0 0 2.5px var(--primary), var(--lift);
+}
 .react-emojis {
+  display: grid;
+  grid-template-columns: repeat(5, 56px);
+  justify-content: space-between;
+  gap: 10px 8px;
+}
+.react-foot {
   display: flex;
   justify-content: space-between;
+}
+.react-foot button {
+  min-height: 44px;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--ink-2);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.quick-edit {
+  display: grid;
+  gap: 16px;
+}
+.quick-phrases {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+.quick-phrases .text-input {
+  min-width: 0;
+  padding-inline: 12px;
+  font-size: 16px; /* smaller makes iPhones zoom in */
+}
+.quick-emojis {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+.quick-emojis .text-input {
+  min-width: 0;
+  padding: 0;
+  text-align: center;
+  font-size: 24px;
 }
 .react-emoji {
   width: 56px;

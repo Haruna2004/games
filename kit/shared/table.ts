@@ -1,5 +1,6 @@
 // What every seat-based table game shares: the shape of its rules, and the messages its rooms speak.
 // A game is a set of pure functions; the screen (kit/table) and the room (server/table) do the rest.
+import type { ReportReason } from './chat'
 import type { REASONS } from './events'
 
 export type Seat = number // 0-based
@@ -80,14 +81,15 @@ export type ClientMsg<A> =
   | { t: 'hello'; clientId: string; name: string }
   | { t: 'start' } // host starts the first game
   | { t: 'act'; a: A; ply: number } // ply = what the client saw
-  | { t: 'react'; id: number }
+  | { t: 'react'; text: string }
+  | { t: 'report'; seat: number; name: string; why: ReportReason }
   | { t: 'rename'; name: string }
   | { t: 'rematch' }
   | { t: 'leave' }
 
 export type ServerMsg<V> =
   | { t: 'state'; room: RoomState; view: V | null; you: Seat | null; now: number }
-  | { t: 'react'; from: Seat; id: number }
+  | { t: 'react'; from: Seat; text: string }
   | { t: 'error'; code: 'full' | 'bad-msg'; message: string }
 
 export const REACTIONS = ['Hurry up', 'Nice one', 'Oops', 'Good game', 'Wahala!', '❤️', '😂', '😮', '🔥', '🙄'] as const

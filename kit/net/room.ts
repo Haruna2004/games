@@ -1,6 +1,7 @@
 // The live connection to a table room (server/table/room.ts), for any game.
 import { PartySocket } from 'partysocket'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ReportReason } from '../shared/chat'
 import type { ClientMsg, RoomState, Seat, ServerMsg, TableView } from '../shared/table'
 
 export interface TableRoom<A, V> {
@@ -10,10 +11,11 @@ export interface TableRoom<A, V> {
   you: Seat | null
   error: string | null
   clockSkew: number // server now - local now, for the turn timer
-  lastReaction: { from: Seat; id: number; at: number } | null
+  lastReaction: { from: Seat; text: string; at: number } | null
   start: () => void
   act: (a: A) => void
-  react: (id: number) => void
+  react: (text: string) => void
+  report: (seat: number, name: string, why: ReportReason) => void
   rematch: () => void
   rename: (name: string) => void
   leave: () => void
@@ -54,7 +56,7 @@ export function useTableRoom<A, V extends TableView>(party: string, code: string
       if (m.t === 'state') {
         setGot(m)
         setSkew(m.now - Date.now())
-      } else if (m.t === 'react') setReaction({ from: m.from, id: m.id, at: Date.now() })
+      } else if (m.t === 'react') setReaction({ from: m.from, text: m.text, at: Date.now() })
       else {
         setError(m.message)
         if (m.code === 'full') s.close()
@@ -80,7 +82,8 @@ export function useTableRoom<A, V extends TableView>(party: string, code: string
     you: got?.you ?? null,
     start: () => send({ t: 'start' }),
     act: (a) => view && send({ t: 'act', a, ply: view.ply }),
-    react: (id) => send({ t: 'react', id }),
+    react: (text) => send({ t: 'react', text }),
+    report: (seat, name, why) => send({ t: 'report', seat, name, why }),
     rematch: () => send({ t: 'rematch' }),
     rename: (n) => send({ t: 'rename', name: n }),
     leave: () => send({ t: 'leave' }),

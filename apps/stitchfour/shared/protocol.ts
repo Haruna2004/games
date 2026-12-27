@@ -1,5 +1,6 @@
 // Messages between the browser and the online room (server/stitchfour/room.ts).
 export * from '../../../kit/shared/rooms'
+import type { ReportReason } from '../../../kit/shared/chat'
 import type { Player } from './game'
 
 export const PARTY = 'stitch-room' // kebab-case of the StitchRoom binding
@@ -17,7 +18,6 @@ export const REACTIONS = [
   '🔥',
   '🙄',
 ] as const
-export type ReactionId = number // index into REACTIONS
 
 export type EndReason = 'four' | 'draw' | 'timeout' | 'forfeit'
 
@@ -55,12 +55,13 @@ export function addResult(score: Score, winner: Player | 0): Score {
 export type ClientMsg =
   | { t: 'hello'; clientId: string; name: string }
   | { t: 'move'; col: number; ply: number } // ply = moves.length the client saw, guards double taps
-  | { t: 'react'; id: ReactionId }
+  | { t: 'react'; text: string }
+  | { t: 'report'; seat: number; name: string; why: ReportReason }
   | { t: 'rename'; name: string }
   | { t: 'rematch' }
   | { t: 'leave' }
 
 export type ServerMsg =
   | { t: 'state'; room: RoomState; you: Player | null; now: number }
-  | { t: 'react'; from: Player; id: ReactionId }
+  | { t: 'react'; from: Player; text: string }
   | { t: 'error'; code: 'full' | 'bad-move' | 'bad-msg'; message: string }

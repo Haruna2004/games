@@ -47,6 +47,11 @@ Five a minute per person, 500 a day in total. Read them with `bun run feedback`,
 New notes also go to a Telegram bot, up to 50 a day. The secrets are `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`; change one with `bunx wrangler secret put <name>`.
 To try it locally, make the table once: `bunx wrangler d1 migrations apply games-feedback --local --persist-to apps/.wrangler/state`.
 
+## Quick messages
+
+Online table games have quick phrases and emojis (`kit/ui/ChatSheet.tsx`). Players can write their own: saved on their device, used in every game. There's no word filter; `kit/shared/chat.ts` only keeps them short and visible.
+Anyone can report a player. The room itself adds the last messages that player sent there (`server/chat.ts`), saves the report in D1 and tells Telegram, up to 30 a day. `bun run feedback` lists them too. The reporter stops seeing that player's messages.
+
 ## Usage counts
 
 Pages send anonymous events (`kit/lib/analytics.ts`), and `server/events.ts` adds them up per day in D1. No ids, names or room codes are sent or kept: each device notes for itself whether it has been counted. Nothing counts until someone taps, scrolls or presses a key, which leaves out most bots; automated browsers are skipped.

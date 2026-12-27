@@ -1,5 +1,6 @@
 // The player: one name, look and sound for every game. Lives in this browser only.
 // No framework here, so the hub and Fabricman can use it too.
+import type { Quick } from '../shared/chat'
 import { randomName } from '../shared/names'
 
 export type ThemePref = 'light' | 'dark' | 'system'
@@ -10,6 +11,7 @@ export interface Profile {
   theme: ThemePref
   sound: boolean
   haptics: boolean
+  quick: Quick | null // their own phrases and emojis; null = each game's
 }
 
 const KEY = 'games:profile' // index.html files read the theme from here before first paint
@@ -21,6 +23,7 @@ function load(): Profile {
     theme: 'system',
     sound: true,
     haptics: true,
+    quick: null,
   }
   try {
     return { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || '{}') }
