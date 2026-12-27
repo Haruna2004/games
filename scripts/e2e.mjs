@@ -25,7 +25,7 @@ async function player(name, { phone = true, dark = false, sw = 'block' } = {}) {
   const page = await ctx.newPage()
   page.setDefaultTimeout(10_000)
   page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`))
-  page.on('console', (m) => m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|WebSocket/.test(m.text()) && !(m.text().includes('ERR_FAILED') && m.location().url.endsWith('words-1.bin')) && !m.location().url.endsWith('/api/feedback') && problems.push(`${name}: ${m.text()} ${m.location().url}`))
+  page.on('console', (m) => m.type() === 'error' && !/ERR_INTERNET_DISCONNECTED|WebSocket/.test(m.text()) && !(m.text().includes('ERR_FAILED') && m.location().url.endsWith('words-1.bin')) && !m.location().url.endsWith('/api/feedback') && !m.location().url.includes('/api/admin/') && problems.push(`${name}: ${m.text()} ${m.location().url}`))
   return page
 }
 const shot = async (page, name) => {
@@ -524,6 +524,25 @@ const tests = {
     assert(/og:description" content="[^"]*K7Q2MX/.test(html), 'invite preview')
     assert.equal((await fetch(`${BASE}/nope`)).status, 404)
     assert.equal((await fetch(`${BASE}/parties/whot-room/bad`)).status, 404)
+  },
+
+  // ADMIN_PASSCODE=… also signs in for real
+  async 'stats page: closed without the passcode'() {
+    const p = await player(null)
+    await p.goto(`${BASE}/admin/stats`)
+    await p.locator('#passcode').waitFor()
+    assert.equal((await fetch(`${BASE}/api/admin/stats?days=7`)).status, 401)
+    if (!process.env.ADMIN_PASSCODE) return
+    await p.locator('#passcode').fill(process.env.ADMIN_PASSCODE)
+    await btn(p, 'Open').click()
+    await p.getByRole('radio', { name: 'All', exact: true }).click()
+    await p.getByRole('radio', { name: /Games played/ }).click()
+    await p.getByRole('cell', { name: 'Whot' }).waitFor()
+    await shot(p, 'stats')
+    await btn(p, 'Sign out').click()
+    await p.locator('#passcode').waitFor()
+    await p.reload()
+    await p.locator('#passcode').waitFor()
   },
 
   async 'everything opens offline after one visit'() {

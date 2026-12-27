@@ -6,6 +6,7 @@ import { TABLE_PARTIES } from '../kit/shared/table'
 import { isMatchGame } from '../kit/shared/games'
 import { GROUP_PARTY } from '../kit/shared/group'
 import { LOBBY_PARTY, normalizeCode } from '../kit/shared/rooms'
+import { handleAdmin } from './admin'
 import { handleEvent } from './events'
 import { handleFeedback } from './feedback'
 import { moved } from './moved'
@@ -34,7 +35,7 @@ function validRoom(path: string): boolean {
 const REDIRECT_OLD: boolean = true
 
 // Static files come from Workers assets. The Worker runs first only for the pages
-// (link preview tags), /parties/* (rooms) and /api/* (usage counts, feedback).
+// (link preview tags), /parties/* (rooms) and /api/* (usage counts, feedback, the stats page).
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url)
@@ -42,6 +43,7 @@ export default {
     if (elsewhere) return elsewhere
     if (url.pathname === '/api/event') return handleEvent(request, env)
     if (url.pathname === '/api/feedback') return handleFeedback(request, env, ctx)
+    if (url.pathname.startsWith('/api/admin/')) return handleAdmin(request, env)
     if (url.pathname.startsWith('/api/')) return notFound()
     if (url.pathname.startsWith(FABRIC_PATH)) {
       const code = url.pathname.slice(FABRIC_PATH.length)

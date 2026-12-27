@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Stats · Fabric Games</title>
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#e8e5da" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      // Apply saved theme before first paint to avoid a flash.
+      try {
+        var t = JSON.parse(localStorage.getItem('games:profile') || '{}').theme
+        if (t === 'system' || !t) t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = t
+      } catch (e) {}
+    </script>
+  </head>
+  <body class="admin">
+    <main id="app"></main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

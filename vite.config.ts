@@ -28,6 +28,7 @@ export default defineConfig({
             snakes: at('./apps/snakes/index.html'),
             tictactoe: at('./apps/tictactoe/index.html'),
             fabricman: at('./apps/fabricman/index.html'),
+            admin: at('./apps/admin/stats/index.html'),
             notfound: at('./apps/404.html'),
           },
         },
@@ -61,7 +62,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,webp,woff2,mp3}'],
-        globIgnores: ['404.html'],
+        globIgnores: ['404.html', 'admin/**', 'assets/admin-*'],
         navigateFallback: null, // every page is precached under its own address
         ignoreURLParametersMatching: [/./], // ?room=CODE is still the same page
         // the dictionary is big and only one game needs it: kept from the first time it's opened

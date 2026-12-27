@@ -3,6 +3,8 @@ interface Env {
   DB: D1Database // players' notes, daily counts
   FEEDBACK_LIMIT: RateLimit
   EVENT_LIMIT: RateLimit
+  ADMIN_LIMIT: RateLimit
+  ADMIN_PASSCODE?: string // secret: opens /admin/stats
   TELEGRAM_BOT_TOKEN?: string // secrets: where notes and reports go
   TELEGRAM_CHAT_ID?: string
   Group: DurableObjectNamespace<import('./group').Group>

@@ -1,6 +1,7 @@
 // The three-day report: totals for the last three full days (UTC), next to the three before.
 import { periodOf, periodStart } from '../kit/shared/events'
 import { GAMES, type GameId } from '../kit/shared/games'
+import { MODES, PLATFORMS, country, num, time } from '../kit/shared/statLabels'
 import { escapeHtml, tell, type TelegramEnv } from './telegram'
 
 export interface StatRow {
@@ -19,11 +20,6 @@ export function reportSql(period: number): string {
   return `SELECT name, game, detail, SUM(CASE WHEN day >= '${from}' THEN n ELSE 0 END) AS now, SUM(CASE WHEN day < '${from}' THEN n ELSE 0 END) AS before FROM stats WHERE day >= '${prev}' AND day < '${to}' GROUP BY name, game, detail UNION ALL SELECT 'note', '', '', COALESCE(SUM(at >= '${from}'), 0), COALESCE(SUM(at < '${from}'), 0) FROM feedback WHERE at >= '${prev}' AND at < '${to}'`
 }
 
-const num = (n: number) => n.toLocaleString('en-GB')
-const time = (s: number) => (s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`)
-const MODES: Record<string, string> = { solo: 'solo', bot: 'against the computer', local: 'on one phone', online: 'online' }
-const PLATFORMS: Record<string, string> = { ios: 'iPhone', android: 'Android', desktop: 'Computer', other: 'Other' }
-const country = (code: string) => (code === '??' ? 'Unknown' : (new Intl.DisplayNames('en', { type: 'region', fallback: 'code' }).of(code) ?? code))
 const gameName = (g: string) => escapeHtml(GAMES[g as GameId]?.name ?? g)
 
 interface Total {
