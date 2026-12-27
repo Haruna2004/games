@@ -16,7 +16,7 @@ import { GAMES } from '../shared/games'
 import { randomCode } from '../shared/rooms'
 import { REACTIONS, TABLE_PARTIES, nextSeat, type Seat, type TableState, type TableView } from '../shared/table'
 import { GroupPanel } from '../ui/GroupPanel'
-import { ChatIcon, ChevronIcon, HelpIcon, ShareIcon, SpoolIcon, UndoIcon, UpdateIcon } from '../ui/icons'
+import { ChevronIcon, HelpIcon, ShareIcon, SpoolIcon, UndoIcon, UpdateIcon } from '../ui/icons'
 import { MatchSearch, MatchedWaiting } from '../ui/MatchSearch'
 import { Offline, OnlineSheet, RoomCode } from '../ui/OnlineSheet'
 import { Sheet } from '../ui/Sheet'
@@ -24,6 +24,7 @@ import type { TableDef } from './def'
 import { ConfirmSheet, DifficultySheet, ModeSheet, RenameSheet, type ConfirmInfo } from './Dialogs'
 import { Menu } from './Menu'
 import { useChat } from '../net/useChat'
+import { ChatButton, RoomTag } from '../ui/ChatButton'
 import { ChatSheet } from '../ui/ChatSheet'
 import { NameLabel, ReactionBubble } from './NameLabel'
 import { openSession } from './session'
@@ -527,7 +528,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
           ? label(viewer, 'left', room?.seats[you]?.name ?? '…', myTag, {})
           : label(viewer, 'left', settings.name, myTag, { onClick: () => setSheet({ id: 'rename', who: 'me' }), hint: 'Change name' })
 
-    const chip = mode === 'bot' ? 'vs Computer' : mode === 'local' ? 'Pass & play' : isMatched ? 'Online · Matched' : `Room ${code}`
+    const chip = mode === 'bot' ? 'vs Computer' : mode === 'local' ? 'Pass & play' : ''
 
     // --- the result
     let card: ReactNode = null
@@ -669,9 +670,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
         <main className="stage">
           <div className="controls">
             {isOnline ? (
-              <button type="button" className="icon-btn" onClick={() => setSheet({ id: 'reactions' })} disabled={!room || !people.length} aria-label="Send a reaction">
-                <ChatIcon />
-              </button>
+              <RoomTag code={isMatched ? null : code} onClick={() => setSheet({ id: 'mode' })} />
             ) : def.undo ? (
               <button type="button" className="icon-btn" onClick={undo} disabled={!canUndo} aria-label="Take back a move" data-silent>
                 <UndoIcon />
@@ -717,16 +716,19 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
             {myLabel}
             <div className="chip-row">
               {update === 'none' ? (
-                <button type="button" className="mode-chip" onClick={() => setSheet({ id: 'mode' })}>
-                  <span className="chip-text">{chip}</span>
-                  <ChevronIcon />
-                </button>
+                !isOnline && (
+                  <button type="button" className="mode-chip" onClick={() => setSheet({ id: 'mode' })}>
+                    <span className="chip-text">{chip}</span>
+                    <ChevronIcon />
+                  </button>
+                )
               ) : (
                 <button type="button" className="update-patch" onClick={tapUpdate} aria-label="Update ready. Tap to update the app">
                   <UpdateIcon />
                   Update ready
                 </button>
               )}
+              {isOnline && <ChatButton disabled={!room || !people.length} onClick={() => setSheet({ id: 'reactions' })} />}
             </div>
           </div>
           <AnimatePresence>{card && <div className="tt-result">{card}</div>}</AnimatePresence>

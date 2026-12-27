@@ -18,10 +18,11 @@ import { useGroup } from '@kit/net/useGroup'
 import { readRoomFromUrl, roomLink, useOnlineRoom } from './net/online'
 import { Board } from './ui/Board'
 import { ConfirmSheet, DifficultySheet, ModeSheet, RenameSheet, type ConfirmInfo } from './ui/Dialogs'
-import { ChatIcon, ChevronIcon, ShareIcon, SpoolIcon, UndoIcon, UpdateIcon } from '@kit/ui/icons'
+import { ChevronIcon, ShareIcon, SpoolIcon, UndoIcon, UpdateIcon } from '@kit/ui/icons'
 import { getPieceSprite } from './render/pieces'
 import { Menu } from './ui/Menu'
 import { useChat } from '@kit/net/useChat'
+import { ChatButton, RoomTag } from '@kit/ui/ChatButton'
 import { ChatSheet } from '@kit/ui/ChatSheet'
 import { NameLabel, ReactionBubble } from './ui/NameLabel'
 import { MatchSearch, MatchedWaiting } from '@kit/ui/MatchSearch'
@@ -580,7 +581,7 @@ export default function App() {
         }
       : null
 
-  const chip = mode === 'bot' ? `vs Computer · ${LEVEL_INFO[level].label}` : mode === 'local' ? 'Pass & play' : isMatched ? 'Online · Matched' : `Online · ${code}`
+  const chip = mode === 'bot' ? `vs Computer · ${LEVEL_INFO[level].label}` : mode === 'local' ? 'Pass & play' : ''
 
   // --- result card
   let card: {
@@ -701,15 +702,7 @@ export default function App() {
       <main className="stage">
         <div className="controls">
           {isOnline ? (
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => setSheet({ id: 'reactions' })}
-              disabled={!room || !people.length}
-              aria-label="Send a reaction"
-            >
-              <ChatIcon />
-            </button>
+            <RoomTag code={isMatched ? null : code} onClick={() => setSheet({ id: 'mode' })} />
           ) : (
             <button type="button" className="icon-btn" onClick={doUndo} disabled={!undoPlies} aria-label="Undo" data-silent>
               <UndoIcon />
@@ -837,10 +830,14 @@ export default function App() {
                   />
                 </div>
                 <div className="chip-row">
-                  <button type="button" className="mode-chip" onClick={() => setSheet({ id: 'mode' })}>
-                    {chip}
-                    <ChevronIcon />
-                  </button>
+                  {isOnline ? (
+                    <ChatButton disabled={!room || !people.length} onClick={() => setSheet({ id: 'reactions' })} />
+                  ) : (
+                    <button type="button" className="mode-chip" onClick={() => setSheet({ id: 'mode' })}>
+                      {chip}
+                      <ChevronIcon />
+                    </button>
+                  )}
                   <AnimatePresence>
                     {update !== 'none' && (
                       <motion.button

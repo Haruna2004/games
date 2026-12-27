@@ -16,11 +16,12 @@ import { readRoomFromUrl, roomLink, useOnlineRoom } from './net/online'
 import { Rules, RulesSheet, SHAPE_NAME, ShapeSheet } from './ui/Dialogs'
 import { ConfirmSheet, DifficultySheet, ModeSheet, RenameSheet, type ConfirmInfo } from '@kit/table/Dialogs'
 import { LEVEL_INFO } from './lib/levels'
-import { ChatIcon, ChevronIcon, HelpIcon, ShareIcon, SpoolIcon, UpdateIcon } from '@kit/ui/icons'
+import { ChevronIcon, HelpIcon, ShareIcon, SpoolIcon, UpdateIcon } from '@kit/ui/icons'
 import { getPieceSprite } from '@kit/render/buttons'
 import { Menu } from '@kit/table/Menu'
 import { MiniFan } from './ui/MiniFan'
 import { useChat } from '@kit/net/useChat'
+import { ChatButton, RoomTag } from '@kit/ui/ChatButton'
 import { ChatSheet } from '@kit/ui/ChatSheet'
 import { NameLabel, ReactionBubble } from '@kit/table/NameLabel'
 import { MatchSearch, MatchedWaiting } from '@kit/ui/MatchSearch'
@@ -598,7 +599,7 @@ export default function App() {
         ? { name: room?.seats[you]?.name ?? '…', onClick: undefined }
         : { name: settings.name, onClick: () => setSheet({ id: 'rename', who: 'me' }) }
   const wins = isOnline && !isMatched ? room?.wins : undefined
-  const chip = mode === 'bot' ? 'vs Computer' : mode === 'local' ? 'Pass & play' : isMatched ? 'Online · Matched' : `Room ${code}`
+  const chip = mode === 'bot' ? 'vs Computer' : mode === 'local' ? 'Pass & play' : ''
 
   // --- under the piles: the result, a "pass the phone" cover, or a wait for the next round
   let handOverlay: ReactNode = null
@@ -734,15 +735,7 @@ export default function App() {
       <main className="stage">
         <div className="controls">
           {isOnline ? (
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => setSheet({ id: 'reactions' })}
-              disabled={!room || !people.length}
-              aria-label="Send a reaction"
-            >
-              <ChatIcon />
-            </button>
+            <RoomTag code={isMatched ? null : code} onClick={() => setSheet({ id: 'mode' })} />
           ) : (
             <button type="button" className="icon-btn" onClick={() => setSheet({ id: 'rules' })} aria-label="How to play">
               <HelpIcon />
@@ -805,16 +798,19 @@ export default function App() {
               Sort
             </button>}
             {update === 'none' ? (
-              <button type="button" className="mode-chip" onClick={() => setSheet({ id: 'mode' })}>
-                <span className="chip-text">{chip}</span>
-                <ChevronIcon />
-              </button>
+              !isOnline && (
+                <button type="button" className="mode-chip" onClick={() => setSheet({ id: 'mode' })}>
+                  <span className="chip-text">{chip}</span>
+                  <ChevronIcon />
+                </button>
+              )
             ) : (
               <button type="button" className="update-patch" onClick={tapUpdate} aria-label="Update ready. Tap to update the app">
                 <UpdateIcon />
                 Update ready
               </button>
             )}
+            {isOnline && <ChatButton disabled={!room || !people.length} onClick={() => setSheet({ id: 'reactions' })} />}
           </div>
         </div>
       </main>

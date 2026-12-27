@@ -474,7 +474,7 @@ const tests = {
     await together('whot', a, b)
     const open = async (p) => {
       await p.waitForTimeout(1600) // sending has a short pause
-      await btn(p, 'Send a reaction').click()
+      await btn(p, 'Chat').click()
     }
     await open(a)
     await shot(a, 'chat')
