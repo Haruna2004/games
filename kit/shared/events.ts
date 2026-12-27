@@ -34,7 +34,7 @@ export const periodStart = (period: number) => FIRST_DAY + period * PERIOD_DAYS 
 export const periodOf = (ms: number) => Math.floor((Math.floor(ms / 86_400_000) - FIRST_DAY) / PERIOD_DAYS)
 
 export interface EventMap {
-  visit: { platform: (typeof PLATFORMS)[number] } // first page after half an hour away
+  visit: { platform: (typeof PLATFORMS)[number] } // first tap or scroll after half an hour away
   person: { who: (typeof WHO)[number] } // once per device per report period
   time: { durationSec: number } // a page was on screen this long
   invite_open: None // came in through a friend's link

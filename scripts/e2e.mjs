@@ -527,6 +527,48 @@ const tests = {
     assert.equal((await fetch(`${BASE}/parties/whot-room/bad`)).status, 404)
   },
 
+  // in a browser that doesn't say it's automated; the counts are caught here, never sent
+  async 'only someone who taps or scrolls is counted'() {
+    const real = await chromium.launch({ args: ['--disable-blink-features=AutomationControlled'] })
+    try {
+      const visitor = async () => {
+        const ctx = await real.newContext({ viewport: { width: 1280, height: 860 }, serviceWorkers: 'block' })
+        const got = []
+        await ctx.addInitScript(() => (navigator.sendBeacon = () => false)) // can't be caught: these wait for the next page instead
+        await ctx.route('**/api/event', (r) => {
+          got.push(...JSON.parse(r.request().postData()).events.map((e) => (e.game ? `${e.e}:${e.game}` : e.e)))
+          return r.fulfill({ status: 204 })
+        })
+        return [await ctx.newPage(), got]
+      }
+      const [[bot, none], [p, got]] = [await visitor(), await visitor()]
+      await Promise.all([
+        (async () => {
+          await bot.goto(`${BASE}/?room=K7Q2MX`)
+          await bot.evaluate(() => {
+            scrollTo(0, 300)
+            document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+          })
+          await bot.waitForTimeout(6500)
+          await bot.goto(`${BASE}/chess/`)
+          await bot.waitForTimeout(6500)
+        })(),
+        (async () => {
+          await p.goto(BASE)
+          await p.mouse.wheel(0, 200)
+          await p.waitForTimeout(3500)
+          await p.goto(`${BASE}/chess/`) // no touch needed here: we know this tab is a person's
+          await p.waitForTimeout(6500)
+        })(),
+      ])
+      assert.deepEqual(none, [])
+      assert.deepEqual([...new Set(got)].filter((e) => !e.startsWith('game_')).sort(), ['app_open:chess', 'person', 'time', 'visit'])
+      assert.equal(got.filter((e) => e === 'visit').length, 1)
+    } finally {
+      await real.close()
+    }
+  },
+
   // ADMIN_PASSCODE=… also signs in for real
   async 'stats page: closed without the passcode'() {
     const p = await player(null)

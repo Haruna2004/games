@@ -168,7 +168,7 @@ const playing = (s: Summary) => panel('Playing together', shares('How games are 
   rows([['Groups started', s.groups], ['Looked for a stranger', s.seek], ['Found one', s.found], ['Rematches', s.rematches]]))
 const audience = (s: Summary) => panel('Audience', shares('Devices, by visits', s.platforms, (k) => PLATFORMS[k] ?? k), shares('Countries, by people', s.countries, country),
   rows([['Added to home screen', s.installs], ['Notes from players', s.notes]]))
-const footnote = () => h('p', { class: 'foot' }, `Counting since ${date(data!.start)}. Days start at 1am in Lagos. New and returning people are counted once per browser every 3 days, so someone who keeps coming back adds to “Came back” again.`)
+const footnote = () => h('p', { class: 'foot' }, `Counting since ${date(data!.start)}. Days start at 1am in Lagos. Only people who tap or scroll are counted. New and returning people are counted once per browser every 3 days, so someone who keeps coming back adds to “Came back” again.`)
 
 // ---------- start ----------
 

@@ -49,7 +49,7 @@ To try it locally, make the table once: `bunx wrangler d1 migrations apply games
 
 ## Usage counts
 
-Pages send anonymous events (`kit/lib/analytics.ts`), and `server/events.ts` adds them up per day in D1. No ids, names or room codes are sent or kept: each device notes for itself whether it has been counted. Automated browsers are skipped.
+Pages send anonymous events (`kit/lib/analytics.ts`), and `server/events.ts` adds them up per day in D1. No ids, names or room codes are sent or kept: each device notes for itself whether it has been counted. Nothing counts until someone taps, scrolls or presses a key, which leaves out most bots; automated browsers are skipped.
 Every three full days (UTC) a report goes to Telegram at 07:00 UTC, with growth against the three days before (`server/report.ts`). See it any time with `bun run stats`, or `bun run stats 1` for the last finished one.
 
 `/admin/stats` shows the same counts on a page, for anyone with the passcode (`server/admin.ts`, `apps/admin/`). The passcode is the secret `ADMIN_PASSCODE`; changing it with `bunx wrangler secret put ADMIN_PASSCODE` signs every device out. After 30 wrong tries in a day nobody new can sign in until the next one (UTC). Locally, put `ADMIN_PASSCODE=…` in `.dev.vars` before building.

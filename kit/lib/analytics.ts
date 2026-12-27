@@ -53,6 +53,7 @@ export function track<E extends EventName>(e: E, ...args: Args<E>) {
     if (!enabled) return
     const props = args[0] ?? {}
     if (!send) return console.debug('[analytics]', e, props)
+    if (!person) return void (held.length < BATCH && held.push(() => track(e, ...args)))
     write([...read(), { ...props, game, t: Date.now(), e }])
     if (read().length >= BATCH) void flush()
     else if (timer === undefined) timer = setTimeout(() => void flush(), DEBOUNCE_MS)
@@ -114,18 +115,54 @@ function countVisit() {
   }
 }
 
+/** Still here until now, so coming back soon isn't a new visit. */
+function stillHere() {
+  try {
+    const seen = JSON.parse(localStorage.getItem(SEEN) ?? 'null')
+    if (seen) localStorage.setItem(SEEN, JSON.stringify({ ...seen, at: Date.now() }))
+  } catch {
+    // storage blocked
+  }
+}
+
+// Bots and link previews open pages but never touch them. Nothing counts until someone taps, scrolls or
+// presses a key; after that, the other pages they open in this tab count right away.
+const TOUCHED = 'games:touched'
+let person = false
+try {
+  person = sessionStorage.getItem(TOUCHED) === '1'
+} catch {
+  // storage blocked: each page waits for its own touch
+}
+const held: (() => void)[] = []
+let checkedAt = 0
+
+function onTouch(e: Event) {
+  if (!e.isTrusted) return
+  const now = Date.now()
+  if (person && now - checkedAt < 60_000) return
+  checkedAt = now
+  person = true
+  try {
+    sessionStorage.setItem(TOUCHED, '1')
+  } catch {
+    // storage blocked
+  }
+  countVisit()
+  for (const go of held.splice(0)) go()
+}
+
 let shownAt: number | null = null
 function onShown() {
   shownAt = Date.now()
-  countVisit()
 }
 function onHidden() {
-  if (shownAt !== null) {
+  if (shownAt !== null && person) {
     const durationSec = (Date.now() - shownAt) / 1000
-    shownAt = null
     if (durationSec >= 3) track('time', { durationSec })
-    countVisit() // still here until now
+    stillHere()
   }
+  shownAt = null
   void flush(true)
 }
 
@@ -135,6 +172,7 @@ export function initAnalytics(id: string) {
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
   // a friend's link, not our own pages moving a group along
   if (nav?.type === 'navigate' && new URL(nav.name).searchParams.has('room') && !document.referrer.startsWith(location.origin)) track('invite_open')
+  for (const type of ['pointerdown', 'wheel', 'keydown']) window.addEventListener(type, onTouch, { capture: true, passive: true }) // a finger scrolling starts with pointerdown
   if (document.visibilityState === 'visible') onShown()
   document.addEventListener('visibilitychange', () => (document.visibilityState === 'hidden' ? onHidden() : onShown()))
   window.addEventListener('pagehide', onHidden) // iOS Safari
