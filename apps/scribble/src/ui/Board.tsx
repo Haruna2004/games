@@ -22,6 +22,12 @@ interface Spot {
 const ALPHABET = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
 let nextId = 1
 
+/** The square the next letter goes to, and which way the word runs. */
+interface Cursor {
+  i: number
+  step: 1 | typeof N // across or down
+}
+
 /** Keeps the order you put your letters in, as used ones go and new ones come. */
 function sync(old: Tile[], rack: string[]): Tile[] {
   const left = rack.slice()
@@ -43,6 +49,7 @@ function Game(p: Props) {
   const [tiles, setTiles] = useState<Tile[]>(() => sync([], view.rack))
   const [laid, setLaid] = useState<Record<number, Spot>>({})
   const [picked, setPicked] = useState<number | null>(null)
+  const [cursor, setCursor] = useState<Cursor | null>(null)
   const [naming, setNaming] = useState<{ id: number; i: number } | null>(null)
   const [swapping, setSwapping] = useState<number[] | null>(null)
   const [ready, setReady] = useState(hasWords())
@@ -65,6 +72,7 @@ function Game(p: Props) {
     setTiles(next)
     setLaid((l) => Object.fromEntries(Object.entries(l).filter(([id, s]) => !view.board[s.i] && next.some((t) => t.id === Number(id)))))
     setPicked(null)
+    setCursor((c) => (c && view.board[c.i] ? null : c))
     setSwapping(null)
   }, [view.ply, rackKey])
 
@@ -83,6 +91,34 @@ function Game(p: Props) {
     if (t.l === BLANK && !laid[id]) setNaming({ id, i })
     else setLaid((l) => ({ ...l, [id]: { i, l: l[id]?.l ?? t.l } }))
   }
+  const free = (i: number) => !view.board[i] && !atSpot.has(i)
+  const taken = (i: number) => i >= 0 && i < N * N && !free(i)
+
+  /** Tapping a square starts a word there; tapping it again turns the word. */
+  const point = (i: number) => {
+    playSound('tap')
+    setCursor((c) => {
+      if (c?.i === i) return { i, step: c.step === 1 ? N : 1 }
+      const col = i % N
+      const beside = (col > 0 && taken(i - 1)) || (col < N - 1 && taken(i + 1))
+      const above = taken(i - N) || taken(i + N)
+      return { i, step: above && !beside ? N : beside ? 1 : (c?.step ?? 1) }
+    })
+  }
+  const after = ({ i, step }: Cursor): Cursor | null => {
+    for (let k = i + step; k < N * N && (step === N || k % N > 0); k += step) if (free(k)) return { i: k, step }
+    return null
+  }
+  /** A letter tapped in the rack: straight to the marked square, or held until a square is tapped. */
+  const tapLetter = (id: number) => {
+    if (!cursor || !free(cursor.i)) return setPicked((v) => (v === id ? null : id))
+    put(id, cursor.i)
+    setCursor(after(cursor))
+  }
+  const takeBack = (id: number) => {
+    if (cursor || Object.keys(laid).length > 1) setCursor((c) => ({ i: laid[id].i, step: c?.step ?? 1 }))
+    lift(id)
+  }
   const lift = (id: number) => setLaid((l) => Object.fromEntries(Object.entries(l).filter(([k]) => Number(k) !== id)))
   const submit = () => {
     if (!play) return toast('Place some letters first')
@@ -97,13 +133,18 @@ function Game(p: Props) {
   const rackBox = useRef<HTMLDivElement>(null)
   const down = useRef<{ id: number; x: number; y: number } | null>(null)
   const [drag, setDrag] = useState<{ id: number; x: number; y: number; over: number } | null>(null)
-  // a finger hides what it holds, so the letter floats just above it
-  const LIFT = 26
-  const squareAt = (x: number, y: number) => {
+  // a finger hides what it holds, so the letter goes well above it
+  const LIFT = 46
+  /** The nearest square letter `id` can go to, within reach. It holds on to `prev`, so a shaky finger doesn't flicker. */
+  const snap = (id: number, x: number, y: number, prev: number) => {
     const r = boardBox.current!.getBoundingClientRect()
-    const c = Math.floor(((x - r.left) / r.width) * N)
-    const w = Math.floor(((y - r.top) / r.height) * N)
-    return c < 0 || w < 0 || c >= N || w >= N ? -1 : w * N + c
+    const cx = ((x - r.left) / r.width) * N - 0.5
+    const cy = ((y - r.top) / r.height) * N - 0.5
+    const far = (i: number) => Math.hypot((i % N) - cx, Math.floor(i / N) - cy)
+    if (prev >= 0 && far(prev) < 0.65) return prev
+    let best = -1
+    for (let i = 0; i < N * N; i++) if ((free(i) || laid[id]?.i === i) && far(i) < (best < 0 ? 1.3 : far(best))) best = i
+    return best
   }
   const onDown = (id: number) => (e: PointerEvent) => {
     if (e.button || p.cover) return
@@ -115,20 +156,23 @@ function Game(p: Props) {
     const d = down.current
     if (!d || (!drag && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 6)) return
     const y = e.clientY - (e.pointerType === 'mouse' ? 0 : LIFT)
-    const over = squareAt(e.clientX, y)
-    setDrag({ id: d.id, x: e.clientX, y, over: over >= 0 && !view.board[over] && (atSpot.get(over)?.id ?? d.id) === d.id ? over : -1 })
+    // well inside the rack means the rack
+    const home = e.clientY > rackBox.current!.getBoundingClientRect().top + 30
+    setDrag((was) => ({ id: d.id, x: e.clientX, y, over: home ? -1 : snap(d.id, e.clientX, y, was?.over ?? -1) }))
   }
   const onUp = (e: PointerEvent) => {
     const d = down.current
     down.current = null
     if (!d) return
     if (!drag) {
-      if (laid[d.id]) lift(d.id)
-      else setPicked((v) => (v === d.id ? null : d.id))
-      return playSound('tap')
+      playSound('tap')
+      return laid[d.id] ? takeBack(d.id) : tapLetter(d.id)
     }
     setDrag(null)
-    if (drag.over >= 0) return put(d.id, drag.over)
+    if (drag.over >= 0) {
+      setCursor(null)
+      return put(d.id, drag.over)
+    }
     lift(d.id)
     // dropped on the rack: slot it in where you let go
     const r = rackBox.current!.getBoundingClientRect()
@@ -144,7 +188,7 @@ function Game(p: Props) {
   const grab = { onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: () => ((down.current = null), setDrag(null)) }
 
   const last = view.events.find((e) => e.k === 'place')
-  const cloth = { p, last: last?.k === 'place' ? last.at : [], atSpot, laid, drag, picked, put, onDown, grab, boardBox, bad: bad.length > 0 }
+  const cloth = { p, last: last?.k === 'place' ? last.at : [], atSpot, laid, drag, letter: drag ? (laid[drag.id]?.l ?? tiles.find((t) => t.id === drag.id)?.l ?? '') : '', picked, cursor, put, point, onDown, grab, boardBox, bad: bad.length > 0 }
   const dragged = drag && tiles.find((t) => t.id === drag.id)
   const busy = placed.length > 0
 
@@ -167,7 +211,7 @@ function Game(p: Props) {
                   aria-label={t.l === BLANK ? 'Blank' : t.l}
                   aria-pressed={picked === t.id}
                   onPointerDown={onDown(t.id)}
-                  onClick={(e) => e.detail === 0 && setPicked(picked === t.id ? null : t.id)}
+                  onClick={(e) => e.detail === 0 && tapLetter(t.id)}
                   {...grab}
                 >
                   <Patch l={t.l} />
@@ -175,7 +219,7 @@ function Game(p: Props) {
               ))}
             </div>
             <div className="word-btns">
-              <button type="button" className="btn dock-btn" disabled={!!p.cover} onClick={() => (busy ? setLaid({}) : setTiles((ts) => shuffle(ts, Math.random)))}>
+              <button type="button" className="btn dock-btn" disabled={!!p.cover} onClick={() => (busy ? (setLaid({}), setCursor(null)) : setTiles((ts) => shuffle(ts, Math.random)))}>
                 {busy ? 'Recall' : 'Shuffle'}
               </button>
               <button type="button" className="btn dock-btn" disabled={!canAct} onClick={() => (setLaid({}), setSwapping([]))}>
@@ -193,13 +237,13 @@ function Game(p: Props) {
       >
         {(size) => <Cloth {...cloth} size={size} />}
       </TableLayout>
-      {drag && dragged && (
+      {drag && dragged && drag.over < 0 && (
         <span className="ghost" style={{ transform: `translate(${drag.x}px, ${drag.y}px) translate(-50%, -50%)` }}>
           <Patch l={laid[drag.id]?.l ?? dragged.l} blank={dragged.l === BLANK} />
         </span>
       )}
       {naming && (
-        <Sheet title="Which letter?" onClose={() => setNaming(null)}>
+        <Sheet title="Which letter?" onClose={() => (setNaming(null), setCursor((c) => c && { ...c, i: naming.i }))}>
           <div className="letters">
             {ALPHABET.map((l) => (
               <button
@@ -255,7 +299,10 @@ interface ClothProps {
   atSpot: Map<number, Tile>
   laid: Record<number, Spot>
   drag: { id: number; over: number } | null
+  letter: string // the one being dragged
   picked: number | null
+  cursor: Cursor | null
+  point: (i: number) => void
   bad: boolean
   put: (id: number, i: number) => void
   onDown: (id: number) => (e: PointerEvent) => void
@@ -263,7 +310,7 @@ interface ClothProps {
   boardBox: React.RefObject<HTMLDivElement | null>
 }
 
-function Cloth({ p, size, last, atSpot, laid, drag, picked, bad, put, onDown, grab, boardBox }: ClothProps) {
+function Cloth({ p, size, last, atSpot, laid, drag, letter, picked, cursor, bad, put, point, onDown, grab, boardBox }: ClothProps) {
   const l = useMemo(() => fitCloth(size.w, size.h), [size])
   const canvas = useCanvas(l.outer, l.outer, p.theme, (ctx) => drawWordBoard(ctx, l, p.theme))
   return (
@@ -281,11 +328,25 @@ function Cloth({ p, size, last, atSpot, laid, drag, picked, bad, put, onDown, gr
             )
           if (mine)
             return (
-              <button key={i} type="button" className={`cell is-mine${bad ? ' is-bad' : ''}${drag?.id === mine.id ? ' is-out' : ''}${drag?.over === i ? ' is-over' : ''}`} aria-label={`${laid[mine.id].l}, take back`} data-silent data-i={i} onPointerDown={onDown(mine.id)} {...grab}>
+              <button key={i} type="button" className={`cell is-mine${bad ? ' is-bad' : ''}${drag?.id === mine.id ? ' is-out' : ''}`} aria-label={`${laid[mine.id].l}, take back`} data-silent data-i={i} onPointerDown={onDown(mine.id)} {...grab}>
                 <Patch l={laid[mine.id].l} blank={mine.l === BLANK} />
               </button>
             )
-          return <button key={i} type="button" className={`cell${drag?.over === i ? ' is-over' : ''}`} tabIndex={picked === null ? -1 : 0} data-silent data-i={i} aria-label={where} onClick={() => picked !== null && put(picked, i)} />
+          const here = cursor?.i === i
+          return (
+            <button
+              key={i}
+              type="button"
+              className={`cell${drag?.over === i ? ' is-over' : ''}${here ? ` is-cursor${cursor.step === N ? ' is-down' : ''}` : ''}`}
+              tabIndex={picked === null && !here ? -1 : 0}
+              data-silent
+              data-i={i}
+              aria-label={here ? `${where}, next letter goes here, ${cursor.step === N ? 'down' : 'across'}` : where}
+              onClick={() => (picked !== null ? put(picked, i) : point(i))}
+            >
+              {drag?.over === i && <Patch l={letter} />}
+            </button>
+          )
         })}
       </div>
     </div>

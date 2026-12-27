@@ -15,8 +15,39 @@
 button.cell {
   cursor: default;
 }
+/* where a dragged letter will land: shown there, a little larger than life */
 .cell.is-over {
-  background: color-mix(in srgb, var(--thread-card) 42%, transparent);
+  z-index: 3;
+  padding: 0;
+  transform: scale(1.5);
+}
+.cell.is-over .patch-tile {
+  box-shadow: 0 0 0 0.07em var(--thread-red), 0 0.12em 0.3em rgba(40, 26, 12, 0.45);
+}
+/* where the next tapped letter goes, and which way */
+.cell.is-cursor {
+  z-index: 2;
+}
+.cell.is-cursor::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border: 2.5px solid var(--thread-red);
+  border-radius: 0.18em;
+  background: var(--panel);
+}
+.cell.is-cursor::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 0.5em;
+  height: 0.5em;
+  background: var(--thread-red);
+  clip-path: polygon(0 36%, 48% 36%, 48% 8%, 100% 50%, 48% 92%, 48% 64%, 0 64%);
+}
+.cell.is-cursor.is-down::after {
+  transform: rotate(90deg);
 }
 .is-out {
   opacity: 0.25;

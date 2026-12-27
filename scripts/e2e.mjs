@@ -199,6 +199,48 @@ const tests = {
     await shot(other, 'scribble-refused')
   },
 
+  async 'scribble: tap a square and type, or drag loosely with a finger'() {
+    const [a, b] = await Promise.all([player('Tia'), player('Uche', { dark: true })])
+    await together('scribble', a, b)
+    const at = (i) => a.locator(`[data-i="${i}"]`)
+    const mine = () => a.locator('.is-mine').evaluateAll((els) => els.map((e) => Number(e.dataset.i)))
+    await a.locator('.rack-tile').nth(6).waitFor()
+    const plain = await a.locator('.rack-tile').evaluateAll((els) => els.flatMap((e, i) => (e.ariaLabel === 'Blank' ? [] : [i])))
+    const tapLetter = (n) => a.locator('.rack-tile').nth(plain[n]).click()
+    // across: letters follow on
+    await at(110).click()
+    await a.locator('[data-i="110"].is-cursor').waitFor()
+    await shot(a, 'scribble-cursor')
+    await tapLetter(0)
+    await tapLetter(1)
+    assert.deepEqual(await mine(), [110, 111])
+    await a.locator('[data-i="112"].is-cursor').waitFor()
+    // take one back: the mark returns there
+    await a.locator('.is-mine[data-i="111"]').click()
+    await a.locator('[data-i="111"].is-cursor').waitFor()
+    await btn(a, 'Recall').click()
+    assert.equal(await a.locator('.is-cursor').count(), 0)
+    // down: tap the square twice
+    await at(97).click()
+    await at(97).click()
+    await a.locator('[data-i="97"].is-down').waitFor()
+    await tapLetter(0)
+    await tapLetter(1)
+    assert.deepEqual(await mine(), [97, 112])
+    // a finger lets go nearly a square off, over a taken one: it goes to the nearest free square
+    const cdp = await a.context().newCDPSession(a)
+    const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+    const from = await a.locator('.rack-tile').nth(plain[2]).boundingBox()
+    const to = await a.locator('.is-mine[data-i="112"]').boundingBox()
+    const [x, y] = [to.x + to.width * 0.85, to.y + to.height / 2 + 46]
+    await touch('touchStart', from.x + 20, from.y + 20)
+    for (let k = 1; k <= 6; k++) await touch('touchMove', from.x + 20 + ((x - from.x - 20) * k) / 6, from.y + 20 + ((y - from.y - 20) * k) / 6)
+    await a.locator('[data-i="113"].is-over').waitFor()
+    await shot(a, 'scribble-drag')
+    await touch('touchEnd')
+    assert.deepEqual(await mine(), [97, 112, 113])
+  },
+
   async 'checkers online: a forced jump, draw offer, resign'() {
     const [a, b] = await Promise.all([player('Wale'), player('Xia', { phone: false, dark: true })])
     await together('checkers', a, b)

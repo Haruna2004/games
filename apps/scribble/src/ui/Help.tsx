@@ -2,7 +2,7 @@ export function Help() {
   return (
     <ul className="rules">
       <li>Make words on the cloth, crossword style. Most points wins.</li>
-      <li>Drag letters over, or tap a letter and then a square. Tap a placed letter to take it back.</li>
+      <li>Tap a square, then tap your letters in order. Tap the square again to go down instead of across. You can drag letters too. Tap a placed letter to take it back.</li>
       <li>The first word covers the centre. After that, join onto what's there.</li>
       <li>2L and 3L multiply a letter, 2W and 3W the whole word. They count once, when you first cover them.</li>
       <li>Use all seven letters at once for 50 extra points.</li>
