@@ -52,6 +52,7 @@ const SPEC: Record<EventName, Partial<Record<Field, Rule>>> = {
   ios_hint_shown: none,
   update_applied: { when: { values: UPDATE_WHENS, required: true } },
   reaction: none,
+  voice_note: none,
   match_seek: none,
   match_found: { durationSec: wait },
   match_cancel: { durationSec: wait },

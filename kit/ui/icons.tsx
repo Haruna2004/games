@@ -140,3 +140,28 @@ export function UpdateIcon({ size = 16, className }: P) {
     </svg>
   )
 }
+
+export function MicIcon({ size = 22, className }: P) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+      <rect x="8.8" y="3" width="6.4" height="11" rx="3.2" fill="currentColor" fillOpacity=".12" />
+      <path d="M5.4 11.4a6.6 6.6 0 0 0 13.2 0M12 18v3" />
+    </svg>
+  )
+}
+
+export function PlayIcon({ size = 16, className }: P) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 16 16" aria-hidden>
+      <path d="M4.5 3v10l8-5z" fill="currentColor" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+export function StopIcon({ size = 16, className }: P) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 16 16" aria-hidden>
+      <rect x="3.5" y="3.5" width="9" height="9" rx="2" fill="currentColor" />
+    </svg>
+  )
+}

@@ -52,6 +52,8 @@ To try it locally, make the table once: `bunx wrangler d1 migrations apply games
 Online table games have quick phrases and emojis (`kit/ui/ChatSheet.tsx`). Players can write their own: saved on their device, used in every game. There's no word filter; `kit/shared/chat.ts` only keeps them short and visible.
 Anyone can report a player. The room itself adds the last messages that player sent there (`server/chat.ts`), saves the report in D1 and tells Telegram, up to 30 a day. `bun run feedback` lists them too. The reporter stops seeing that player's messages.
 
+Voice notes are up to 10 seconds, sent straight through the room and never stored (`kit/shared/voice.ts`, 6 KB a second in a plain format every browser can play). Friends' notes play by themselves; a matched stranger's waits for a tap. Anyone can be muted, by name, for as long as the tab is open.
+
 ## Usage counts
 
 Pages send anonymous events (`kit/lib/analytics.ts`), and `server/events.ts` adds them up per day in D1. No ids, names or room codes are sent or kept: each device notes for itself whether it has been counted. Nothing counts until someone taps, scrolls or presses a key, which leaves out most bots; automated browsers are skipped.

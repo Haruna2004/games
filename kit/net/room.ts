@@ -2,6 +2,7 @@
 import { PartySocket } from 'partysocket'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReportReason } from '../shared/chat'
+import { voiceSeat } from '../shared/voice'
 import type { ClientMsg, RoomState, Seat, ServerMsg, TableView } from '../shared/table'
 
 export interface TableRoom<A, V> {
@@ -12,10 +13,12 @@ export interface TableRoom<A, V> {
   error: string | null
   clockSkew: number // server now - local now, for the turn timer
   lastReaction: { from: Seat; text: string; at: number } | null
+  lastVoice: { from: number; clip: Uint8Array; at: number } | null
   start: () => void
   act: (a: A) => void
   react: (text: string) => void
   report: (seat: number, name: string, why: ReportReason) => void
+  sendVoice: (clip: Uint8Array<ArrayBuffer>) => void
   rematch: () => void
   rename: (name: string) => void
   leave: () => void
@@ -28,6 +31,7 @@ export function useTableRoom<A, V extends TableView>(party: string, code: string
   const [clockSkew, setSkew] = useState(0)
   const [error, setError] = useState<string | null>(null)
   const [lastReaction, setReaction] = useState<TableRoom<A, V>['lastReaction']>(null)
+  const [lastVoice, setVoice] = useState<{ from: number; clip: Uint8Array; at: number } | null>(null)
   const sock = useRef<PartySocket | null>(null)
   const nameRef = useRef(name)
   useEffect(() => {
@@ -40,6 +44,7 @@ export function useTableRoom<A, V extends TableView>(party: string, code: string
     setError(null)
     setLink(navigator.onLine ? 'connecting' : 'offline')
     const s = new PartySocket({ host: location.host, party, room: code })
+    s.binaryType = 'arraybuffer'
     sock.current = s
     s.addEventListener('open', () => {
       setLink('open')
@@ -47,6 +52,12 @@ export function useTableRoom<A, V extends TableView>(party: string, code: string
     })
     s.addEventListener('close', () => setLink(navigator.onLine ? 'connecting' : 'offline'))
     s.addEventListener('message', (e: MessageEvent) => {
+      if (typeof e.data !== 'string') {
+        const clip = new Uint8Array(e.data as ArrayBuffer)
+        const from = voiceSeat(clip)
+        if (from !== null) setVoice({ from, clip, at: Date.now() })
+        return
+      }
       let m: ServerMsg<V>
       try {
         m = JSON.parse(e.data)
@@ -77,13 +88,14 @@ export function useTableRoom<A, V extends TableView>(party: string, code: string
   const view = got?.view ?? null
 
   return {
-    link, error, clockSkew, lastReaction, view,
+    link, error, clockSkew, lastReaction, lastVoice, view,
     room: got?.room ?? null,
     you: got?.you ?? null,
     start: () => send({ t: 'start' }),
     act: (a) => view && send({ t: 'act', a, ply: view.ply }),
     react: (text) => send({ t: 'react', text }),
     report: (seat, name, why) => send({ t: 'report', seat, name, why }),
+    sendVoice: (clip) => sock.current?.send(clip),
     rematch: () => send({ t: 'rematch' }),
     rename: (n) => send({ t: 'rename', name: n }),
     leave: () => send({ t: 'leave' }),

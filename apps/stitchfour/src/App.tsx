@@ -489,8 +489,8 @@ export default function App() {
 
   // --- reactions
   const [bubble, setBubble] = useState<{ from: number; text: string; at: number } | null>(null)
-  const chat = useChat(online, room?.code ?? null, you, (s) => room?.seats[s as Player]?.name ?? '', (from, text) => setBubble({ from, text, at: Date.now() }))
-  const people = chat.people(([1, 2] as const).flatMap((seat) => (room?.seats[seat] && seat !== you ? [{ seat, name: room.seats[seat].name }] : [])))
+  const here = ([1, 2] as const).flatMap((seat) => (room?.seats[seat] && seat !== you ? [{ seat, name: room.seats[seat].name }] : []))
+  const chat = useChat(online, room?.code ?? null, isMatched, you, here, (from, text) => setBubble({ from, text, at: Date.now() }))
   useEffect(() => {
     if (!bubble) return
     const t = setTimeout(() => setBubble(null), 2500)
@@ -542,30 +542,30 @@ export default function App() {
   const activeFor = (p: Player) =>
     outcome ? outcome.winner === p : isOnline ? room?.status === 'playing' && state.turn === p : state.turn === p
   const bubbleFor = (p: Player) =>
-    isOnline && bubble && bubble.from === p ? <ReactionBubble key={bubble.at} text={bubble.text} /> : null
+    isOnline ? (chat.noteOf(p) ?? (bubble?.from === p ? <ReactionBubble key={bubble.at} text={bubble.text} /> : null)) : null
 
+  const colour = (p: Player) => (p === 1 ? 'Red' : 'Gold')
   const left =
     mode === 'local'
-      ? { tag: 'Player 1', name: names[1], player: 1 as Player, onClick: () => setSheet({ id: 'rename', who: 1 }), aria: `Rename ${names[1]}` }
+      ? { name: names[1], player: 1 as Player, onClick: () => setSheet({ id: 'rename', who: 1 }), aria: `Rename ${names[1]}` }
       : isMatched
-        ? { tag: 'You', name: myName, player: you, onClick: undefined, aria: `You, ${myName}. A random name for this match` }
-        : { tag: 'You', name: settings.name, player: isOnline ? you : (1 as Player), onClick: () => setSheet({ id: 'rename', who: 'me' }), aria: `You, ${settings.name}. Change your name` }
+        ? { name: myName, player: you, onClick: undefined, aria: `You, ${myName}. A random name for this match` }
+        : { name: settings.name, player: isOnline ? you : (1 as Player), onClick: () => setSheet({ id: 'rename', who: 'me' }), aria: `You, ${settings.name}. Change your name` }
   const right =
     mode === 'local'
-      ? { tag: 'Player 2', name: names[2], player: 2 as Player, onClick: () => setSheet({ id: 'rename', who: 2 }), aria: `Rename ${names[2]}` }
+      ? { tag: colour(2), name: names[2], player: 2 as Player, onClick: () => setSheet({ id: 'rename', who: 2 }), aria: `Rename ${names[2]}` }
       : mode === 'bot'
         ? {
-            tag: 'Computer',
-            name: LEVEL_INFO[level].label,
+            tag: colour(2),
+            name: 'Computer',
             player: 2 as Player,
             onClick: () => setSheet({ id: 'difficulty' }),
             aria: `Computer, ${LEVEL_INFO[level].label}. Change difficulty`,
           }
         : {
-            tag: isMatched ? 'Opponent' : 'Friend',
+            tag: oppSeat && !oppSeat.connected ? 'Away' : colour(opp),
             name: oppSeat?.name ?? (isMatched ? 'Joining…' : 'Waiting…'),
             player: opp,
-            offline: !!oppSeat && !oppSeat.connected,
             onClick: undefined,
             aria: oppSeat ? `${oppSeat.name}${oppSeat.connected ? '' : ', disconnected'}` : isMatched ? 'Waiting for your opponent' : 'Waiting for friend',
           }
@@ -714,6 +714,22 @@ export default function App() {
           </button>
         </div>
 
+        <div className="opp">
+          <NameLabel
+            side="left"
+            tag={right.tag}
+            name={right.name}
+            player={right.player}
+            active={activeFor(right.player)}
+            lively={thinking}
+            deadline={!over && state.turn === right.player ? deadline : null}
+            total={TURN_MS}
+            onClick={right.onClick}
+            ariaLabel={right.aria}
+            bubble={bubbleFor(right.player)}
+          />
+        </div>
+
         <div className="board-wrap">
           <Board state={state} theme={theme} interactive={interactive} onColumn={onColumn} onLand={onLand} />
           <AnimatePresence>
@@ -778,13 +794,11 @@ export default function App() {
                 exit={reduce ? { opacity: 0 } : { opacity: 0, y: 14 }}
                 transition={{ duration: 0.2 }}
               >
-                <div className="labels">
                   <NameLabel
                     side="left"
-                    tag={left.tag}
+                    tag={colour(left.player)}
                     name={left.name}
                     player={left.player}
-                    theme={theme}
                     active={activeFor(left.player)}
                     deadline={!over && state.turn === left.player ? deadline : null}
                     total={TURN_MS}
@@ -793,7 +807,7 @@ export default function App() {
                     bubble={bubbleFor(left.player)}
                   />
                   {score ? (
-                    <span className="labels-vs is-score" role="status" aria-label={score.aria}>
+                    <span className="score" role="status" aria-label={score.aria}>
                       <AnimatePresence mode="popLayout" initial={false}>
                         <motion.span
                           key={score.text}
@@ -808,30 +822,10 @@ export default function App() {
                       </AnimatePresence>
                       {score.draws > 0 && <span className="score-draws">{score.draws === 1 ? '1 draw' : `${score.draws} draws`}</span>}
                     </span>
-                  ) : (
-                    <span className="labels-vs" aria-hidden>
-                      vs
-                    </span>
-                  )}
-                  <NameLabel
-                    side="right"
-                    tag={right.tag}
-                    name={right.name}
-                    player={right.player}
-                    theme={theme}
-                    active={activeFor(right.player)}
-                    lively={thinking}
-                    deadline={!over && state.turn === right.player ? deadline : null}
-                    total={TURN_MS}
-                    offline={'offline' in right ? right.offline : false}
-                    onClick={right.onClick}
-                    ariaLabel={right.aria}
-                    bubble={bubbleFor(right.player)}
-                  />
-                </div>
+                  ) : null}
                 <div className="chip-row">
                   {isOnline ? (
-                    <ChatButton disabled={!room || !people.length} onClick={() => setSheet({ id: 'reactions' })} />
+                    <ChatButton disabled={!room || !chat.people.length} onClick={() => setSheet({ id: 'reactions' })} />
                   ) : (
                     <button type="button" className="mode-chip" onClick={() => setSheet({ id: 'mode' })}>
                       {chip}
@@ -950,7 +944,7 @@ export default function App() {
             }}
           />
         )}
-        {sheet?.id === 'reactions' && <ChatSheet key="reactions" defaults={REACTIONS} cooling={chat.cooling} people={people} onSend={(t) => chat.send(t) && close()} onReport={chat.report} onClose={close} />}
+        {sheet?.id === 'reactions' && <ChatSheet key="reactions" defaults={REACTIONS} cooling={chat.cooling} people={chat.people} onSend={(t) => chat.send(t) && close()} onVoice={(c) => (chat.sendVoice(c), close())} isMuted={chat.isMuted} onMute={chat.setMute} onReport={chat.report} onClose={close} />}
       </AnimatePresence>
 
       <motion.div

@@ -88,9 +88,21 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
     const now = Date.now()
     let limiter = this.limiters.get(conn.id)
     if (!limiter) this.limiters.set(conn.id, (limiter = createLimiter(now)))
+    if (typeof raw !== 'string') {
+      // the only binary message is a voice note
+      const verdict = check(limiter, 'voice', now)
+      if (verdict === 'abuse') return conn.close(1008, 'Too many messages')
+      const seat = conn.state?.seat ?? null
+      const owner = seat === null ? null : this.data.owners[seat]
+      if (verdict === 'drop' || seat === null || !owner) return
+      this.data.lastActive = now
+      const clip = await this.chat.voice(seat, owner, raw)
+      if (clip) this.broadcast(clip, [conn.id])
+      return
+    }
     const oversize = byteSize(raw) > MAX_MSG_BYTES
     // Parsing is cheap (<= 1 KB) and gives the type for per-type cooldowns.
-    const msg = oversize ? null : parseClientMsg(typeof raw === 'string' ? raw : new TextDecoder().decode(raw), this.rules.parse)
+    const msg = oversize ? null : parseClientMsg(raw, this.rules.parse)
     const verdict = check(limiter, msg?.t ?? '', now)
     if (verdict === 'abuse') return conn.close(1008, 'Too many messages')
     // the player's screen is waiting on a move, so always answer it, even when it's ignored

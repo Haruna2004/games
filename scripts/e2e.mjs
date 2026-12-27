@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'
 const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright')
 const BASE = process.env.BASE ?? 'http://localhost:4173'
 const SHOTS = process.env.SHOTS
-const browser = await chromium.launch()
+const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] }) // a pretend microphone that beeps
 const problems = []
 const GAMES = ['whot', 'stitchfour', 'ludo', 'chess', 'scribble', 'checkers', 'snakes', 'tictactoe', 'fabricman']
 
@@ -511,7 +511,8 @@ const tests = {
     }
 
     await open(b)
-    await btn(b, 'Report a player').click()
+    await btn(b, 'Mute or report').click()
+    await btn(b, 'Report Ngo').click()
     await b.getByRole('heading', { name: 'Report Ngo' }).waitFor()
     await b.waitForTimeout(400)
     await shot(b, 'chat-report')
@@ -522,6 +523,54 @@ const tests = {
     await btn(a, 'Abeg play!').click()
     await b.waitForTimeout(700)
     assert.equal(await b.locator('.bubble').count(), 0)
+  },
+
+  async 'voice notes: a friend hears it, muting stops it'() {
+    const [a, b] = await Promise.all([player('Abi'), player('Bola', { dark: true })])
+    // what reaches the speaker
+    await b.addInitScript(() => {
+      window.heard = []
+      const put = AudioBuffer.prototype.copyToChannel
+      AudioBuffer.prototype.copyToChannel = function (d, ...rest) {
+        window.heard.push({ secs: d.length / this.sampleRate, peak: d.reduce((m, v) => Math.max(m, Math.abs(v)), 0) })
+        return put.call(this, d, ...rest)
+      }
+    })
+    await together('checkers', a, b)
+    const say = async (ms, name) => {
+      await a.waitForTimeout(3600) // a short rest between notes
+      await btn(a, 'Chat').click()
+      await btn(a, 'Record a voice note').click()
+      await a.getByText('0:00').waitFor()
+      await a.waitForTimeout(ms)
+      if (name) await shot(a, name)
+      await btn(a, 'Send').click()
+      await a.locator('.voice-bubble').waitFor()
+    }
+    await say(1600, 'voice-recording')
+    await btn(b, 'Stop the voice note').waitFor() // plays by itself
+    await shot(b, 'voice-bubble')
+    const [first] = await b.evaluate(() => window.heard)
+    assert.ok(first.secs > 1 && first.secs < 3.5 && first.peak > 0.5, JSON.stringify(first))
+    await b.getByRole('button', { name: /^Play the voice note/ }).waitFor()
+
+    await btn(b, 'Chat').click()
+    await btn(b, 'Mute or report').click()
+    await btn(b, 'Mute Abi').click()
+    await btn(b, 'Unmute Abi').waitFor()
+    await shot(b, 'voice-mute')
+    await btn(b, 'Close').click()
+    await b.locator('.voice-bubble').waitFor({ state: 'detached' })
+    await say(900)
+    await b.waitForTimeout(600)
+    assert.equal(await b.locator('.voice-bubble').count(), 0)
+    await b.reload() // still muted
+    await btn(b, 'Chat').click()
+    await btn(b, 'Mute or report').click()
+    await btn(b, 'Unmute Abi').click()
+    await btn(b, 'Close').click()
+    await say(900)
+    await b.locator('.voice-bubble').waitFor()
   },
 
   async 'a link straight into a game joins the same group'() {

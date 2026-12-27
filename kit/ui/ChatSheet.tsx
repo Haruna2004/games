@@ -1,21 +1,29 @@
-// The chat button's sheet: send a quick message, make the set your own, or report someone.
+// The chat button's sheet: quick messages, voice notes, making the set your own, and muting or reporting someone.
 import { useState, type FormEvent } from 'react'
 import type { Person } from '../net/useChat'
 import { getProfile, updateProfile } from '../lib/profile'
 import { EMOJI_SLOTS, PHRASE_MAX, PHRASE_SLOTS, REPORT_REASONS, cleanQuick, firstEmoji, quickOf, type Quick, type ReportReason } from '../shared/chat'
+import { canRecord } from '../lib/voice'
+import { MicIcon } from './icons'
 import { Sheet } from './Sheet'
+import { VoiceRecorder } from './VoiceRecorder'
 
 interface Props {
   defaults: readonly string[] // this game's own phrases and emojis
   cooling: boolean
   people: Person[]
   onSend: (text: string) => void
+  onVoice: (clip: Uint8Array<ArrayBuffer>) => void
+  isMuted: (p: Person) => boolean
+  onMute: (p: Person, on: boolean) => void
   onReport: (p: Person, why: ReportReason) => void
   onClose: () => void
 }
 
-export function ChatSheet({ defaults, cooling, people, onSend, onReport, onClose }: Props) {
-  const [page, setPage] = useState<'send' | 'edit' | 'report' | 'thanks'>('send')
+export function ChatSheet({ defaults, cooling, people, onSend, onVoice, isMuted, onMute, onReport, onClose }: Props) {
+  const [page, setPage] = useState<'send' | 'voice' | 'edit' | 'people' | 'thanks'>('send')
+  const [reporting, setReporting] = useState<Person | null>(null)
+  const [problem, setProblem] = useState('')
   const [quick, setQuick] = useState<Quick>(() => getProfile().quick ?? quickOf(defaults))
 
   if (page === 'edit')
@@ -32,11 +40,36 @@ export function ChatSheet({ defaults, cooling, people, onSend, onReport, onClose
         onClose={onClose}
       />
     )
-  if (page === 'report') return <ReportPlayer people={people} onReport={(p, why) => (onReport(p, why), setPage('thanks'))} onClose={onClose} />
+  if (page === 'voice')
+    return (
+      <Sheet title="Voice note" onClose={onClose} compact>
+        <VoiceRecorder onSend={onVoice} onCancel={(why = '') => (setProblem(why), setPage('send'))} />
+      </Sheet>
+    )
+  if (reporting && page === 'people') return <ReportPlayer who={reporting} onReport={(why) => (onReport(reporting, why), setPage('thanks'))} onClose={onClose} />
+  if (page === 'people')
+    return (
+      <Sheet title="Mute or report" onClose={onClose}>
+        <div>
+          {people.map((p) => (
+            <div key={`${p.seat}:${p.name}`} className="people-row">
+              <strong>{p.name}</strong>
+              <button type="button" className="btn" onClick={() => onMute(p, !isMuted(p))} aria-label={`${isMuted(p) ? 'Unmute' : 'Mute'} ${p.name}`}>
+                {isMuted(p) ? 'Unmute' : 'Mute'}
+              </button>
+              <button type="button" className="btn" onClick={() => setReporting(p)} aria-label={`Report ${p.name}`}>
+                Report
+              </button>
+            </div>
+          ))}
+        </div>
+        <p className="field-note">Muting hides their messages and voice notes from you. They aren't told.</p>
+      </Sheet>
+    )
   if (page === 'thanks')
     return (
       <Sheet title="Report sent" onClose={onClose} compact>
-        <p className="sheet-text">Thank you. We'll look at it. You won't see their messages for the rest of this game room.</p>
+        <p className="sheet-text">Thank you. We'll look at it. They're muted for you too.</p>
         <button type="button" className="btn is-primary is-wide" onClick={onClose}>
           Done
         </button>
@@ -58,13 +91,23 @@ export function ChatSheet({ defaults, cooling, people, onSend, onReport, onClose
           </button>
         ))}
       </div>
+      {canRecord() && (
+        <button type="button" className="btn voice-start" disabled={cooling} onClick={() => setPage('voice')} data-silent>
+          <MicIcon /> Record a voice note
+        </button>
+      )}
+      {problem && (
+        <p className="field-note" role="alert">
+          {problem}
+        </p>
+      )}
       <div className="react-foot">
         <button type="button" onClick={() => setPage('edit')}>
           Change these
         </button>
         {people.length > 0 && (
-          <button type="button" onClick={() => setPage('report')}>
-            Report a player
+          <button type="button" onClick={() => setPage('people')}>
+            Mute or report
           </button>
         )}
       </div>
@@ -120,24 +163,19 @@ function EditQuick({ quick, onSave, onClose }: { quick: Quick; onSave: (q: Quick
   )
 }
 
-function ReportPlayer({ people, onReport, onClose }: { people: Person[]; onReport: (p: Person, why: ReportReason) => void; onClose: () => void }) {
-  const [who, setWho] = useState(0)
+function ReportPlayer({ who, onReport, onClose }: { who: Person; onReport: (why: ReportReason) => void; onClose: () => void }) {
   const [why, setWhy] = useState<ReportReason>('words')
-  const pick = <T,>(label: string, options: [T, string][], value: T, onPick: (v: T) => void) => (
-    <div className="react-grid" role="radiogroup" aria-label={label}>
-      {options.map(([v, text]) => (
-        <button key={String(v)} type="button" role="radio" aria-checked={v === value} className={`react-chip${v === value ? ' is-on' : ''}`} onClick={() => onPick(v)}>
-          {text}
-        </button>
-      ))}
-    </div>
-  )
   return (
-    <Sheet title={people.length === 1 ? `Report ${people[0].name}` : 'Report a player'} onClose={onClose}>
-      {people.length > 1 && pick('Who', people.map((p, i): [number, string] => [i, p.name]), who, setWho)}
-      {pick('Why', Object.entries(REPORT_REASONS) as [ReportReason, string][], why, setWhy)}
-      <p className="field-note">We get their name and the last messages they sent here. They aren't told.</p>
-      <button type="button" className="btn is-primary is-wide" onClick={() => onReport(people[who], why)}>
+    <Sheet title={`Report ${who.name}`} onClose={onClose}>
+      <div className="react-grid" role="radiogroup" aria-label="Why">
+        {(Object.entries(REPORT_REASONS) as [ReportReason, string][]).map(([v, text]) => (
+          <button key={v} type="button" role="radio" aria-checked={v === why} className={`react-chip${v === why ? ' is-on' : ''}`} onClick={() => setWhy(v)}>
+            {text}
+          </button>
+        ))}
+      </div>
+      <p className="field-note">We get their name and the last messages they sent here, but not the sound of voice notes. They aren't told.</p>
+      <button type="button" className="btn is-primary is-wide" onClick={() => onReport(why)}>
         Send report
       </button>
     </Sheet>

@@ -20,20 +20,21 @@ const FILES: Record<SoundName, string[]> = {
 let ctx: AudioContext | null = null
 const buffers = new Map<string, AudioBuffer | null>()
 
-function context() {
+/** The one audio context. Phones only let it make noise after a tap. */
+export function audio() {
   if (!ctx) {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!AC) return null
     ctx = new AC()
   }
-  if (ctx.state === 'suspended') void ctx.resume()
+  if (ctx.state !== 'running') void ctx.resume() // iPhones also call it 'interrupted'
   return ctx
 }
 
 async function load(url: string) {
   if (buffers.has(url)) return buffers.get(url) ?? null
   buffers.set(url, null)
-  const c = context()
+  const c = audio()
   if (!c) return null
   try {
     const res = await fetch(url)
@@ -48,14 +49,14 @@ async function load(url: string) {
 
 /** Call from the first user gesture: unlocks audio on iOS and warms the cache. */
 export function unlockAudio() {
-  if (!context()) return
+  if (!audio()) return
   for (const list of Object.values(FILES)) list.forEach((u) => void load(u))
 }
 
 /** opts.rate shifts pitch (e.g. by drop height); opts.volume 0..1. */
 export function playSound(name: SoundName, opts: { rate?: number; volume?: number } = {}) {
   if (!getProfile().sound) return
-  const c = context()
+  const c = audio()
   if (!c) return
   const list = FILES[name]
   const url = list[Math.floor(Math.random() * list.length)]

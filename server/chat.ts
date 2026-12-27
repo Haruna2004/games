@@ -1,6 +1,7 @@
 // Quick messages in a room: remembers the last few, so a report can say what was really sent.
 import { REPORT_REASONS, type ReportReason } from '../kit/shared/chat'
 import { GAMES, type OnlineGameId } from '../kit/shared/games'
+import { stampVoice, voiceSeconds } from '../kit/shared/voice'
 import { escapeHtml, tell, type TelegramEnv } from './telegram'
 
 const KEEP = 30
@@ -43,6 +44,13 @@ export class RoomChat {
     log.push({ seat, who: by.clientId, name: by.name, text })
     this.log = log.slice(-KEEP)
     await this.storage.put('said', this.log)
+  }
+
+  /** A clip to pass on to the others, or null. It isn't kept, only that there was one. */
+  async voice(seat: number, by: Person, raw: ArrayBuffer | ArrayBufferView) {
+    const clip = stampVoice(raw, seat)
+    if (clip) await this.said(seat, by, `(voice note, ${voiceSeconds(clip.length)}s)`)
+    return clip
   }
 
   /** `name` is who the reporter saw in that seat: they may have left since, or someone else sat down. */

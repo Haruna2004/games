@@ -1,35 +1,28 @@
 // Sewn-on fabric clothing label for each player. The active one gets a loose wavy thread
 // beneath it; online that thread is also the turn timer (it shortens as time runs out).
 import { isEmoji } from '@kit/shared/chat'
-import { useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { Player } from '../../shared/game'
-import type { Theme } from '@kit/lib/theme'
-import { getPieceSprite } from '../render/pieces'
 
 interface Props {
   tag: string
   name: string
   player: Player
-  theme: Theme
   active: boolean
   /** Livelier thread (the computer is thinking). */
   lively?: boolean
   /** Local epoch ms when this player's turn runs out (online). */
   deadline?: number | null
   total?: number
-  offline?: boolean
   side: 'left' | 'right'
   onClick?: () => void
   ariaLabel: string
   bubble?: ReactNode
 }
 
-const SIZE = 22
-
-export function NameLabel({ tag, name, player, theme, active, lively = false, deadline = null, total = 1, offline, side, onClick, ariaLabel, bubble }: Props) {
+export function NameLabel({ tag, name, player, active, lively = false, deadline = null, total = 1, side, onClick, ariaLabel, bubble }: Props) {
   const reduce = useReducedMotion() ?? false
-  const src = useMemo(() => getPieceSprite(player, theme, SIZE, Math.min(3, window.devicePixelRatio || 1)), [player, theme])
   return (
     <div className={`label-slot is-${side}`}>
       <motion.button
@@ -43,10 +36,6 @@ export function NameLabel({ tag, name, player, theme, active, lively = false, de
         transition={{ type: 'spring', stiffness: 420, damping: 26 }}
         whileTap={reduce || !onClick ? undefined : { scale: 0.97 }}
       >
-        <span className="label-piece">
-          <img src={src} width={SIZE} height={SIZE} alt="" />
-          {offline && <span className="label-offline" title="Disconnected" />}
-        </span>
         <span className="label-text">
           <span className="label-tag">{tag}</span>
           <span className="label-name">{name}</span>

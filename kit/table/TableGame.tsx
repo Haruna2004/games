@@ -455,8 +455,8 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
     }, [room?.status])
 
     // --- reactions
-    const chat = useChat(online, room?.code ?? null, you, nameOf, say)
-    const people = chat.people((room?.seats ?? []).flatMap((s, seat) => (s && seat !== you ? [{ seat, name: s.name }] : [])))
+    const here = (room?.seats ?? []).flatMap((s, seat) => (s && seat !== you ? [{ seat, name: s.name }] : []))
+    const chat = useChat(online, room?.code ?? null, isMatched, you, here, say)
 
     // --- status line
     let statusText = ''
@@ -500,7 +500,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
         total={rules.turnMs}
         onClick={more.onClick}
         ariaLabel={`${name}, ${tag}${more.onClick ? `. ${more.hint}` : ''}`}
-        bubble={bubbles[s] ? <ReactionBubble key={bubbles[s].at} text={bubbles[s].text} /> : null}
+        bubble={chat.noteOf(s) ?? (bubbles[s] ? <ReactionBubble key={bubbles[s].at} text={bubbles[s].text} /> : null)}
       />
     )
     const opponents = seats
@@ -728,7 +728,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
                   Update ready
                 </button>
               )}
-              {isOnline && <ChatButton disabled={!room || !people.length} onClick={() => setSheet({ id: 'reactions' })} />}
+              {isOnline && <ChatButton disabled={!room || !chat.people.length} onClick={() => setSheet({ id: 'reactions' })} />}
             </div>
           </div>
           <AnimatePresence>{card && <div className="tt-result">{card}</div>}</AnimatePresence>
@@ -831,7 +831,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
               }}
             />
           )}
-          {sheet?.id === 'reactions' && <ChatSheet key="reactions" defaults={REACTIONS} cooling={chat.cooling} people={people} onSend={(t) => chat.send(t) && close()} onReport={chat.report} onClose={close} />}
+          {sheet?.id === 'reactions' && <ChatSheet key="reactions" defaults={REACTIONS} cooling={chat.cooling} people={chat.people} onSend={(t) => chat.send(t) && close()} onVoice={(c) => (chat.sendVoice(c), close())} isMuted={chat.isMuted} onMute={chat.setMute} onReport={chat.report} onClose={close} />}
         </AnimatePresence>
 
         <motion.div

@@ -2,6 +2,7 @@ import { PartySocket } from 'partysocket'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Action, Seat, View } from '../../shared/game'
 import type { ReportReason } from '@kit/shared/chat'
+import { voiceSeat } from '@kit/shared/voice'
 import { PARTY, type ClientMsg, type RoomState, type ServerMsg } from '../../shared/protocol'
 
 export type Link = 'connecting' | 'open' | 'closed' | 'offline'
@@ -14,10 +15,12 @@ export interface OnlineRoom {
   error: string | null
   clockSkew: number // server now - local now, for the turn timer
   lastReaction: { from: Seat; text: string; at: number } | null
+  lastVoice: { from: number; clip: Uint8Array; at: number } | null
   start: () => void
   act: (a: Action) => void
   react: (text: string) => void
   report: (seat: number, name: string, why: ReportReason) => void
+  sendVoice: (clip: Uint8Array<ArrayBuffer>) => void
   rematch: () => void
   rename: (name: string) => void
   leave: () => void
@@ -32,6 +35,7 @@ export function useOnlineRoom(code: string | null, name: string, clientId: strin
   const [error, setError] = useState<string | null>(null)
   const [clockSkew, setSkew] = useState(0)
   const [lastReaction, setReaction] = useState<OnlineRoom['lastReaction']>(null)
+  const [lastVoice, setVoice] = useState<{ from: number; clip: Uint8Array; at: number } | null>(null)
   const sock = useRef<PartySocket | null>(null)
   const nameRef = useRef(name)
   nameRef.current = name
@@ -44,6 +48,7 @@ export function useOnlineRoom(code: string | null, name: string, clientId: strin
     setError(null)
     setLink(navigator.onLine ? 'connecting' : 'offline')
     const s = new PartySocket({ host: location.host, party: PARTY, room: code })
+    s.binaryType = 'arraybuffer'
     sock.current = s
     const send = (m: ClientMsg) => s.send(JSON.stringify(m))
 
@@ -53,6 +58,12 @@ export function useOnlineRoom(code: string | null, name: string, clientId: strin
     })
     s.addEventListener('close', () => setLink(navigator.onLine ? 'connecting' : 'offline'))
     s.addEventListener('message', (e: MessageEvent) => {
+      if (typeof e.data !== 'string') {
+        const clip = new Uint8Array(e.data as ArrayBuffer)
+        const from = voiceSeat(clip)
+        if (from !== null) setVoice({ from, clip, at: Date.now() })
+        return
+      }
       let m: ServerMsg
       try {
         m = JSON.parse(e.data)
@@ -91,10 +102,12 @@ export function useOnlineRoom(code: string | null, name: string, clientId: strin
     error,
     clockSkew,
     lastReaction,
+    lastVoice,
     start: () => send({ t: 'start' }),
     act: (a) => view && send({ ...a, ply: view.ply }),
     react: (text) => send({ t: 'react', text }),
     report: (seat, name, why) => send({ t: 'report', seat, name, why }),
+    sendVoice: (clip) => sock.current?.send(clip),
     rematch: () => send({ t: 'rematch' }),
     rename: (n) => send({ t: 'rename', name: n }),
     leave: () => send({ t: 'leave' }),

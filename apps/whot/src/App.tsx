@@ -532,8 +532,8 @@ export default function App() {
   }, [room?.status])
 
   // --- reactions
-  const chat = useChat(online, room?.code ?? null, you, nameOf, say)
-  const people = chat.people((room?.seats ?? []).flatMap((s, seat) => (s && seat !== you ? [{ seat, name: s.name }] : [])))
+  const here = (room?.seats ?? []).flatMap((s, seat) => (s && seat !== you ? [{ seat, name: s.name }] : []))
+  const chat = useChat(online, room?.code ?? null, isMatched, you, here, say)
 
   // --- status line
   let statusText = ''
@@ -561,7 +561,7 @@ export default function App() {
 
   // --- labels: everyone else sits round the table, clockwise from you
   const viewer = view?.seat ?? you
-  const bubbleOf = (s: Seat) => (bubbles[s] ? <ReactionBubble key={bubbles[s].at} text={bubbles[s].text} /> : null)
+  const bubbleOf = (s: Seat) => chat.noteOf(s) ?? (bubbles[s] ? <ReactionBubble key={bubbles[s].at} text={bubbles[s].text} /> : null)
   const cardsTag = (n: number) => (n === 1 ? 'Last card' : `${n} cards`)
   const opponents = [1, 2, 3]
     .map((i) => (viewer + i) % MAX_SEATS)
@@ -810,7 +810,7 @@ export default function App() {
                 Update ready
               </button>
             )}
-            {isOnline && <ChatButton disabled={!room || !people.length} onClick={() => setSheet({ id: 'reactions' })} />}
+            {isOnline && <ChatButton disabled={!room || !chat.people.length} onClick={() => setSheet({ id: 'reactions' })} />}
           </div>
         </div>
       </main>
@@ -920,7 +920,7 @@ export default function App() {
             }}
           />
         )}
-        {sheet?.id === 'reactions' && <ChatSheet key="reactions" defaults={REACTIONS} cooling={chat.cooling} people={people} onSend={(t) => chat.send(t) && close()} onReport={chat.report} onClose={close} />}
+        {sheet?.id === 'reactions' && <ChatSheet key="reactions" defaults={REACTIONS} cooling={chat.cooling} people={chat.people} onSend={(t) => chat.send(t) && close()} onVoice={(c) => (chat.sendVoice(c), close())} isMuted={chat.isMuted} onMute={chat.setMute} onReport={chat.report} onClose={close} />}
       </AnimatePresence>
 
       <motion.div

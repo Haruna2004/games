@@ -35,7 +35,6 @@ const def: TableDef<State, Action, View> = {
     return rules.view(rules.apply({ ...s, seen: [] }, v.turn, a), seat)
   },
   tone: (v, s) => (sideOf(v, s) === 1 ? 0 : 1),
-  swatch: (v, s, theme) => manSprite(sideOf(v, s), theme, 24),
   tag: (v, s) => (sideOf(v, s) === 1 ? 'Red' : 'Gold'),
   react(v, { quiet, say }) {
     if (quiet || v.path.length < 2) return

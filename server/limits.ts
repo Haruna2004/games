@@ -11,7 +11,7 @@ export const BUCKET_BURST = 10
 export const BUCKET_REFILL_PER_S = 4
 export const ABUSE_WINDOW_MS = 10_000
 export const ABUSE_MAX_MSGS = 60
-export const TYPE_COOLDOWN_MS: Partial<Record<string, number>> = { react: 1200, report: 5000, rename: 2000, pick: 1500 }
+export const TYPE_COOLDOWN_MS: Partial<Record<string, number>> = { react: 1200, report: 5000, voice: 3000, rename: 2000, pick: 1500 }
 
 export interface Limiter {
   tokens: number

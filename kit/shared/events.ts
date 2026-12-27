@@ -59,6 +59,7 @@ export interface EventMap {
   ios_hint_shown: None
   update_applied: { when: (typeof UPDATE_WHENS)[number] }
   reaction: None
+  voice_note: None
   match_seek: None
   match_found: { durationSec: number } // seconds waited
   match_cancel: { durationSec: number }
