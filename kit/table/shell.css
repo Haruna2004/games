@@ -61,11 +61,11 @@
 .icon-btn:disabled svg {
   opacity: 0.8;
 }
-.icon-btn.is-spool svg {
+.icon-btn.is-menu svg {
   transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
-.icon-btn.is-spool:active svg {
-  transform: rotate(-14deg);
+.icon-btn.is-menu:active svg {
+  transform: rotate(-45deg);
 }
 
 /* --- turn status: coloured text (the active label's thread shows whose turn it is) --- */

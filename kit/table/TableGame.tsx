@@ -16,7 +16,7 @@ import { GAMES } from '../shared/games'
 import { randomCode } from '../shared/rooms'
 import { REACTIONS, TABLE_PARTIES, nextSeat, type Seat, type TableState, type TableView } from '../shared/table'
 import { GroupPanel } from '../ui/GroupPanel'
-import { ChevronIcon, HelpIcon, ShareIcon, SpoolIcon, UndoIcon, UpdateIcon } from '../ui/icons'
+import { ChevronIcon, HelpIcon, MenuIcon, ShareIcon, UndoIcon, UpdateIcon } from '../ui/icons'
 import { MatchSearch, MatchedWaiting } from '../ui/MatchSearch'
 import { Offline, OnlineSheet, RoomCode } from '../ui/OnlineSheet'
 import { Sheet } from '../ui/Sheet'
@@ -681,8 +681,8 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
               </button>
             )}
             <TurnStatus tone={statusSeat === null ? null : def.tone(shown, statusSeat)} text={statusText} />
-            <button type="button" className="icon-btn is-spool" onClick={() => setSheet({ id: 'menu' })} aria-label="Menu">
-              <SpoolIcon />
+            <button type="button" className="icon-btn is-menu" onClick={() => setSheet({ id: 'menu' })} aria-label="Menu">
+              <MenuIcon />
             </button>
           </div>
 

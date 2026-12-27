@@ -1,52 +1,18 @@
 // Hand-drawn inline icons. Stitches = dashed strokes, knots = dots.
-import { useId } from 'react'
-
 type P = { size?: number; className?: string }
 
-/** Wooden thread spool with a loose tail. Opens the menu. */
-export function SpoolIcon({ size = 28, className }: P) {
-  const id = useId()
+/** The gold sewing button. Opens the menu, the same as on the hub (apps/index.html). */
+export function MenuIcon({ size = 28, className }: P) {
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 28 28" aria-hidden>
-      <defs>
-        <linearGradient id={`${id}t`} x1="0" x2="1">
-          <stop offset="0" stopColor="#000" stopOpacity=".28" />
-          <stop offset=".38" stopColor="#fff" stopOpacity=".16" />
-          <stop offset=".62" stopColor="#fff" stopOpacity=".04" />
-          <stop offset="1" stopColor="#000" stopOpacity=".3" />
-        </linearGradient>
-        <linearGradient id={`${id}w`} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="var(--wood-light)" />
-          <stop offset="1" stopColor="var(--wood)" />
-        </linearGradient>
-      </defs>
-      {/* wound thread */}
-      <rect x="8.2" y="6.6" width="11.6" height="14.8" fill="var(--thread-red)" />
-      <path
-        d="M8.2 8.4 19.8 7.7M8.2 10.4 19.8 9.7M8.2 12.4 19.8 11.7M8.2 14.4 19.8 13.7M8.2 16.4 19.8 15.7M8.2 18.4 19.8 17.7M8.2 20.4 19.8 19.7"
-        stroke="#fff6ec"
-        strokeOpacity=".32"
-        strokeWidth=".7"
-      />
-      <path
-        d="M8.2 9.4 19.8 8.7M8.2 11.4 19.8 10.7M8.2 13.4 19.8 12.7M8.2 15.4 19.8 14.7M8.2 17.4 19.8 16.7M8.2 19.4 19.8 18.7"
-        stroke="#3a120f"
-        strokeOpacity=".22"
-        strokeWidth=".6"
-      />
-      <rect x="8.2" y="6.6" width="11.6" height="14.8" fill={`url(#${id}t)`} />
-      {/* flanges */}
-      <rect x="5.6" y="3.4" width="16.8" height="3.8" rx="1.7" fill={`url(#${id}w)`} stroke="var(--wood-dark)" strokeWidth=".8" />
-      <rect x="5.6" y="20.8" width="16.8" height="3.8" rx="1.7" fill={`url(#${id}w)`} stroke="var(--wood-dark)" strokeWidth=".8" />
-      <ellipse cx="14" cy="5.3" rx="2.2" ry=".8" fill="var(--wood-dark)" opacity=".55" />
-      {/* loose tail */}
-      <path
-        d="M19.6 11.2c3.2.4 4.6 2.6 3.6 5-.8 2-3 2.4-2.6 4.6.3 1.6 1.8 2.3 3.6 2.6"
-        fill="none"
-        stroke="var(--thread-red)"
-        strokeWidth="1.25"
-        strokeLinecap="round"
-      />
+      <circle cx="14" cy="14" r="10.5" fill="var(--thread-gold)" />
+      <circle cx="14" cy="14" r="8" fill="none" stroke="#fff6ec" strokeOpacity=".6" strokeWidth="1.2" strokeDasharray="2 1.6" />
+      <g fill="#4a3210" fillOpacity=".7">
+        <circle cx="11.6" cy="11.6" r="1.3" />
+        <circle cx="16.4" cy="11.6" r="1.3" />
+        <circle cx="11.6" cy="16.4" r="1.3" />
+        <circle cx="16.4" cy="16.4" r="1.3" />
+      </g>
     </svg>
   )
 }

@@ -16,7 +16,7 @@ import { readRoomFromUrl, roomLink, useOnlineRoom } from './net/online'
 import { Rules, RulesSheet, SHAPE_NAME, ShapeSheet } from './ui/Dialogs'
 import { ConfirmSheet, DifficultySheet, ModeSheet, RenameSheet, type ConfirmInfo } from '@kit/table/Dialogs'
 import { LEVEL_INFO } from './lib/levels'
-import { ChevronIcon, HelpIcon, ShareIcon, SpoolIcon, UpdateIcon } from '@kit/ui/icons'
+import { ChevronIcon, HelpIcon, MenuIcon, ShareIcon, UpdateIcon } from '@kit/ui/icons'
 import { getPieceSprite } from '@kit/render/buttons'
 import { Menu } from '@kit/table/Menu'
 import { MiniFan } from './ui/MiniFan'
@@ -742,8 +742,8 @@ export default function App() {
             </button>
           )}
           <TurnStatus tone={statusSeat} text={statusText} />
-          <button type="button" className="icon-btn is-spool" onClick={() => setSheet({ id: 'menu' })} aria-label="Menu">
-            <SpoolIcon />
+          <button type="button" className="icon-btn is-menu" onClick={() => setSheet({ id: 'menu' })} aria-label="Menu">
+            <MenuIcon />
           </button>
         </div>
 

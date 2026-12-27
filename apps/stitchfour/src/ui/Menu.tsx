@@ -1,4 +1,4 @@
-// Main menu (from the spool button).
+// Main menu (from the gold button).
 import { useEffect, useState, type ReactNode } from 'react'
 import type { Level } from '../bot/search'
 import { track } from '@kit/lib/analytics'

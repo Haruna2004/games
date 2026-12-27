@@ -18,7 +18,7 @@ import { useGroup } from '@kit/net/useGroup'
 import { readRoomFromUrl, roomLink, useOnlineRoom } from './net/online'
 import { Board } from './ui/Board'
 import { ConfirmSheet, DifficultySheet, ModeSheet, RenameSheet, type ConfirmInfo } from './ui/Dialogs'
-import { ChevronIcon, ShareIcon, SpoolIcon, UndoIcon, UpdateIcon } from '@kit/ui/icons'
+import { ChevronIcon, MenuIcon, ShareIcon, UndoIcon, UpdateIcon } from '@kit/ui/icons'
 import { getPieceSprite } from './render/pieces'
 import { Menu } from './ui/Menu'
 import { useChat } from '@kit/net/useChat'
@@ -709,8 +709,8 @@ export default function App() {
             </button>
           )}
           <TurnStatus player={statusPlayer} text={statusText} />
-          <button type="button" className="icon-btn is-spool" onClick={() => setSheet({ id: 'menu' })} aria-label="Menu">
-            <SpoolIcon />
+          <button type="button" className="icon-btn is-menu" onClick={() => setSheet({ id: 'menu' })} aria-label="Menu">
+            <MenuIcon />
           </button>
         </div>
 
