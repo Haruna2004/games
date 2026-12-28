@@ -10,6 +10,8 @@ import { rules as ayo, type Action as AyoAction, type State as AyoState, type Vi
 import { rules as knowme, type Action as KnowmeAction, type State as KnowmeState, type View as KnowmeView } from '../../apps/knowme/shared/game'
 import { rules as memory, type Action as MemoryAction, type State as MemoryState, type View as MemoryView } from '../../apps/memory/shared/game'
 import { rules as jigsaw, type Action as JigsawAction, type State as JigsawState, type View as JigsawView } from '../../apps/jigsaw/shared/game'
+import { rules as chalk, type Action as ChalkAction, type State as ChalkState, type View as ChalkView } from '../../apps/chalk/shared/game'
+import { rules as needle, type Action as NeedleAction, type State as NeedleState, type View as NeedleView } from '../../apps/needle/shared/game'
 import { TableRoom } from './room'
 
 export class LudoRoom extends TableRoom<LudoState, LudoAction, LudoView> {
@@ -73,4 +75,14 @@ export class MemoryRoom extends TableRoom<MemoryState, MemoryAction, MemoryView>
 export class JigsawRoom extends TableRoom<JigsawState, JigsawAction, JigsawView> {
   rules = jigsaw
   game = 'jigsaw' as const
+}
+
+export class ChalkRoom extends TableRoom<ChalkState, ChalkAction, ChalkView> {
+  rules = chalk
+  game = 'chalk' as const
+}
+
+export class NeedleRoom extends TableRoom<NeedleState, NeedleAction, NeedleView> {
+  rules = needle
+  game = 'needle' as const
 }

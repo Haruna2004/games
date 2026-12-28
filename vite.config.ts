@@ -74,6 +74,8 @@ export default defineConfig({
             ayo: at('./apps/ayo/index.html'),
             knowme: at('./apps/knowme/index.html'),
             memory: at('./apps/memory/index.html'),
+            needle: at('./apps/needle/index.html'),
+            chalk: at('./apps/chalk/index.html'),
             untangle: at('./apps/untangle/index.html'),
             colour: at('./apps/colour/index.html'),
             solitaire: at('./apps/solitaire/index.html'),

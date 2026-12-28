@@ -22,6 +22,8 @@ export interface BoardProps<A, V> {
   me: Seat | null
   online: boolean
   canAct: boolean
+  /** Online: when the clock runs out, on this device's own clock. */
+  deadline: number | null
   /** In live games on one phone, say who is acting. */
   act: (a: A, seat?: Seat) => void
   /** Starts over: a new deal, the next level. */

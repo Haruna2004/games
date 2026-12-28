@@ -433,6 +433,47 @@ await save('untangle', async () => {
   return c.toDataURL()
 })
 
+await save('chalk', async () => {
+  const { CHALKS, chalkGrain, drawLine } = await import('/chalk/src/render/art.ts')
+  const c = Object.assign(document.createElement('canvas'), { width: 1000, height: 760 })
+  const x = c.getContext('2d')
+  const line = (color, w, ...p) => drawLine(x, { c: color, w, p })
+  const arc = (cx, cy, r, a, b, n = 24) => Array.from({ length: n + 1 }, (_, i) => [cx + r * Math.cos(a + ((b - a) * i) / n), cy + r * Math.sin(a + ((b - a) * i) / n)]).flat()
+  // a house, a tree, the sun
+  line(0, 1, 150, 420, 330, 250, 330, 250, 510, 420)
+  line(0, 1, 200, 400, 200, 400, 200, 650, 200, 650, 460, 650, 460, 650, 460, 400)
+  line(3, 1, 295, 650, 295, 650, 295, 520, 295, 520, 365, 520, 365, 520, 365, 650)
+  line(5, 1, 235, 450, 235, 450, 235, 500, 235, 500, 280, 500, 280, 500, 280, 450, 280, 450, 235, 450)
+  line(7, 2, 720, 650, 722, 560, 718, 480)
+  line(6, 1, ...arc(720, 380, 118, 0, 6.6, 40))
+  line(6, 1, ...arc(690, 370, 60, 0.4, 5, 20))
+  line(1, 1, ...arc(870, 140, 58, 0, 6.5, 30))
+  for (let i = 0; i < 8; i++) line(1, 1, 870 + 84 * Math.cos(i * 0.785), 140 + 84 * Math.sin(i * 0.785), 870 + 118 * Math.cos(i * 0.785), 140 + 118 * Math.sin(i * 0.785))
+  line(6, 1, 60, 670, 200, 656, 400, 676, 600, 658, 800, 676, 950, 660)
+  line(0, 1, ...arc(420, 130, 34, 2.6, 6.2), ...arc(480, 110, 44, 3.4, 6.4), ...arc(545, 135, 32, 4.2, 7.2), 480, 168, 390, 160)
+  const img = new Image()
+  img.src = chalkGrain().slice(4, -1)
+  await img.decode()
+  x.globalCompositeOperation = 'destination-in'
+  x.fillStyle = x.createPattern(img, 'repeat')
+  x.fillRect(0, 0, 1000, 760)
+  return c.toDataURL()
+})
+
+await save('needle', async () => {
+  const { drawNeedle, drawPattern, drawSewn } = await import('/needle/src/render/art.ts')
+  const { HOLES } = await import('/needle/shared/patterns.ts')
+  const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
+  const c = Object.assign(document.createElement('canvas'), { width: 1000, height: 760 })
+  const x = c.getContext('2d')
+  const pal = { ...PALETTE.light, ink: [255, 240, 222], seats: PALETTE.light.seats.map(() => [250, 236, 214]) }
+  x.translate(60, -10)
+  drawPattern(x, 'heart', 800, pal, 'light', false)
+  drawSewn(x, 'heart', HOLES.heart.slice(0, 17).map(() => null), 800, pal, 0.05)
+  drawNeedle(x, 'heart', HOLES.heart[19], HOLES.heart[17], false, 1000 * 0.8, pal)
+  return c.toDataURL()
+})
+
 // each new game's icon and share image, from the same art
 for (const [game, name, line, cloth] of [
   ['chess', 'Chess', 'The old game, embroidered.', '#6f4a37'],
@@ -450,6 +491,8 @@ for (const [game, name, line, cloth] of [
   ['solitaire', 'Solitaire', 'The classic card game for one.', '#3f6a48'],
   ['colour', 'Colour by Stitch', 'A picture, stitch by stitch.', '#a0587a'],
   ['untangle', 'Untangle', 'Move the buttons until no threads cross.', '#5b6470'],
+  ['chalk', 'Chalk', 'One draws, the rest race to guess.', '#4f6258'],
+  ['needle', 'Stitch Together', 'Two hands, one needle.', '#b0573f'],
 ]) {
   if (!wanted(game)) continue
   await sharp(await sharp(`${pub}${game}/icon.svg`, { density: 144 }).png().toBuffer()).resize(192, 192).png({ palette: true }).toFile(`${pub}${game}/icon-192.png`)
@@ -457,7 +500,7 @@ for (const [game, name, line, cloth] of [
   await share.goto('http://localhost:5199/')
   await share.evaluate(([game, name, line, cloth]) => {
     document.body.innerHTML = `<div style="position:fixed;inset:0;display:grid;grid-template-columns:1fr 560px;align-items:center;gap:36px;padding:48px" class="linen">
-      <div><h1 style="font:700 ${name.length > 12 ? 76 : name.length > 8 ? 88 : 128}px/1 Lora;margin:0">${name}</h1><p style="font:500 32px/1.3 'Inter Variable';color:var(--ink-2);margin:26px 0 0">${line}<br>${{ knowme: 'For two people.', daily: 'The same one for everyone.', solitaire: 'Pick up where you left off.', colour: 'Come back to it any time.', untangle: 'Every level is harder.' }[game] ?? 'Play alone or with friends.'}</p></div>
+      <div><h1 style="font:700 ${name.length > 12 ? 76 : name.length > 8 ? 88 : 128}px/1 Lora;margin:0">${name}</h1><p style="font:500 32px/1.3 'Inter Variable';color:var(--ink-2);margin:26px 0 0">${line}<br>${{ knowme: 'For two people.', daily: 'The same one for everyone.', solitaire: 'Pick up where you left off.', colour: 'Come back to it any time.', untangle: 'Every level is harder.', chalk: 'For three to eight friends.', needle: 'For two people.' }[game] ?? 'Play alone or with friends.'}</p></div>
       <div style="height:500px;border-radius:26px;position:relative;display:grid;place-items:center;background:${cloth} url(/textures/linen-light.webp) 0 0/192px;background-blend-mode:multiply;box-shadow:var(--shadow)"><i style="position:absolute;inset:12px;border:3px dashed rgba(255,246,230,.6);border-radius:17px"></i><img src="/hub/${game}.webp" style="width:470px;max-height:420px;object-fit:contain"></div></div>`
   }, [game, name, line, cloth])
   await share.waitForTimeout(600)
@@ -478,7 +521,7 @@ await page.addStyleTag({
   .page { max-width: none !important; width: 1200px; height: 630px; padding: 44px 48px !important; grid-template-columns: 440px 1fr !important; align-items: center !important; gap: 40px !important }
   .top { grid-column: 1 !important; padding: 0 } .top h1 { font-size: 92px !important; line-height: 1 } .icon-btn, .friends, .is-soon { display: none !important }
   .top h1::after { content: 'Play alone or with friends.'; display: block; margin-top: 26px; font: 500 30px/1.3 var(--font-body); letter-spacing: 0; color: var(--ink-2) }
-  .patch { min-height: 150px !important } .patch:first-child { min-height: 200px !important } .patch:nth-last-child(-n + 2) { display: none !important } .patch-note { display: none }`,
+  .patch { min-height: 150px !important } .patch:first-child { min-height: 200px !important } .patch:nth-child(n + 9) { display: none !important } .patch-note { display: none }`,
 })
 await page.waitForTimeout(400)
 await sharp(await page.screenshot()).png({ palette: true, quality: 70, effort: 10 }).toFile(`${pub}og-image.png`)

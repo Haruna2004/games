@@ -14,7 +14,7 @@
     "not_found_handling": "none",
     "binding": "ASSETS",
     // pages go through the Worker so invite links get their own preview
-    "run_worker_first": ["/", "/sw.js", "/whot/", "/stitchfour/", "/fabricman/", "/ludo/", "/chess/", "/scribble/", "/patchwords/*", "/checkers/", "/snakes/", "/tictactoe/", "/dots/", "/ayo/", "/knowme/", "/memory/", "/daily/", "/jigsaw/", "/solitaire/", "/colour/", "/untangle/", "/admin/*", "/parties/*", "/api/*"]
+    "run_worker_first": ["/", "/sw.js", "/whot/", "/stitchfour/", "/fabricman/", "/ludo/", "/chess/", "/scribble/", "/patchwords/*", "/checkers/", "/snakes/", "/tictactoe/", "/dots/", "/ayo/", "/knowme/", "/memory/", "/daily/", "/jigsaw/", "/solitaire/", "/colour/", "/untangle/", "/chalk/", "/needle/", "/admin/*", "/parties/*", "/api/*"]
   },
   "durable_objects": {
     "bindings": [
@@ -33,6 +33,8 @@
       { "name": "KnowmeRoom", "class_name": "KnowmeRoom" },
       { "name": "MemoryRoom", "class_name": "MemoryRoom" },
       { "name": "JigsawRoom", "class_name": "JigsawRoom" },
+      { "name": "ChalkRoom", "class_name": "ChalkRoom" },
+      { "name": "NeedleRoom", "class_name": "NeedleRoom" },
       { "name": "FabricRoom", "class_name": "FabricRoom" },
       { "name": "Handoff", "class_name": "Handoff" }
     ]
@@ -45,7 +47,8 @@
     { "tag": "v5", "renamed_classes": [{ "from": "PatchwordsRoom", "to": "ScribbleRoom" }] },
     { "tag": "v6", "new_sqlite_classes": ["Handoff"] },
     { "tag": "v7", "new_sqlite_classes": ["DotsRoom", "AyoRoom", "KnowmeRoom", "MemoryRoom"] },
-    { "tag": "v8", "new_sqlite_classes": ["JigsawRoom"] }
+    { "tag": "v8", "new_sqlite_classes": ["JigsawRoom"] },
+    { "tag": "v9", "new_sqlite_classes": ["ChalkRoom", "NeedleRoom"] }
   ],
   // players' notes (`bun run feedback`) and daily counts (`bun run stats`)
   "d1_databases": [{ "binding": "DB", "database_name": "games-feedback", "database_id": "7bd8796c-beb7-4bc1-a31a-d45d3cf78f30", "migrations_dir": "server/migrations" }],

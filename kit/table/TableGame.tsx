@@ -522,9 +522,9 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
         tone={def.tone(shown, s)}
         swatch={def.swatch?.(shown, s, theme)}
         muted={more.muted}
-        active={!!view && (over ? result!.winner === s : view.turn === s)}
+        active={!!view && (over ? result!.winner === s : !def.together && view.turn === s)}
         lively={mode === 'bot' && s !== 0}
-        deadline={!over && view?.turn === s ? deadline : null}
+        deadline={!over && !rules.live && view?.turn === s ? deadline : null}
         total={rules.turnMs}
         onClick={more.onClick}
         ariaLabel={`${name}, ${tag}${more.onClick ? `. ${more.hint}` : ''}`}
@@ -732,6 +732,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
             me={mode === 'local' ? null : viewer}
             online={isOnline}
             canAct={canAct}
+            deadline={deadline}
             act={act}
             restart={() => guard(() => newRound(), undefined, true)}
             nameOf={nameOf}

@@ -177,6 +177,8 @@ body.hub {
   --cloth-ayo: #7d5a34;
   --cloth-knowme: #3f6f63;
   --cloth-memory: #585a8c;
+  --cloth-needle: #b0573f;
+  --cloth-chalk: #4f6258;
   --cloth-untangle: #5b6470;
   --cloth-colour: #a0587a;
   --cloth-solitaire: #3f6a48;
@@ -198,6 +200,8 @@ body.hub {
   --cloth-ayo: #664828;
   --cloth-knowme: #335a51;
   --cloth-memory: #474972;
+  --cloth-needle: #8f4733;
+  --cloth-chalk: #3f5047;
   --cloth-untangle: #49515c;
   --cloth-colour: #844864;
   --cloth-solitaire: #33563b;
@@ -279,6 +283,12 @@ body.hub {
 }
 .patch[data-game='untangle'] {
   --cloth: var(--cloth-untangle);
+}
+.patch[data-game='chalk'] {
+  --cloth: var(--cloth-chalk);
+}
+.patch[data-game='needle'] {
+  --cloth: var(--cloth-needle);
 }
 .patch[data-game='fabricman'] {
   --cloth: var(--cloth-fabricman);

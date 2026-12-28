@@ -16,7 +16,7 @@ browser.newContext = async (o) => {
   opened.getStore()?.push(ctx)
   return ctx
 }
-const GAMES = ['whot', 'stitchfour', 'ludo', 'chess', 'scribble', 'checkers', 'snakes', 'tictactoe', 'fabricman', 'dots', 'ayo', 'knowme', 'memory', 'daily', 'jigsaw', 'solitaire', 'colour', 'untangle']
+const GAMES = ['whot', 'stitchfour', 'ludo', 'chess', 'scribble', 'checkers', 'snakes', 'tictactoe', 'fabricman', 'dots', 'ayo', 'knowme', 'memory', 'daily', 'jigsaw', 'solitaire', 'colour', 'untangle', 'chalk', 'needle']
 
 async function player(name, { phone = true, dark = false, sw = 'block' } = {}) {
   const ctx = await browser.newContext({
@@ -553,6 +553,115 @@ const tests = {
     await a.locator('.status', { hasText: 'Level 2' }).waitFor()
   },
 
+  async 'chalk: three friends draw, guess and score'() {
+    const all = await Promise.all([player('Ola'), player('Uche', { dark: true }), player('Zee', { phone: false })])
+    await together('chalk', ...all)
+    const drawer = await Promise.any(all.map((p) => p.getByText('Pick one to draw').waitFor().then(() => p)))
+    const [one, two] = all.filter((p) => p !== drawer)
+    await one.getByText('is picking a word').waitFor()
+    await shot(drawer, 'chalk-pick')
+    await drawer.locator('.chalk-pick .btn').first().click()
+    const word = (await drawer.locator('.status', { hasText: 'Draw: ' }).last().textContent()).match(/Draw: (.*)/)[1]
+    const cloth = await drawer.locator('.chalk').boundingBox()
+    const line = async (...pts) => {
+      await drawer.mouse.move(cloth.x + pts[0][0] * cloth.width, cloth.y + pts[0][1] * cloth.height)
+      await drawer.mouse.down()
+      for (const [x, y] of pts.slice(1)) await drawer.mouse.move(cloth.x + x * cloth.width, cloth.y + y * cloth.height, { steps: 8 })
+      await drawer.mouse.up()
+    }
+    const inked = (p) => p.locator('.chalk > canvas').evaluate((c) => c.getContext('2d').getImageData(0, 0, 1000, 1000).data.reduce((n, v, i) => n + (i % 4 === 3 && v > 128 ? 1 : 0), 0))
+    await line([0.2, 0.5], [0.5, 0.25], [0.8, 0.5])
+    await drawer.getByRole('radio', { name: 'Red' }).click()
+    await line([0.28, 0.45], [0.28, 0.8], [0.72, 0.8], [0.72, 0.45])
+    await drawer.getByRole('radio', { name: 'Yellow' }).click()
+    await line([0.1, 0.1], [0.3, 0.12])
+    await one.waitForTimeout(400)
+    const three = await inked(drawer)
+    assert(three > 15_000, `only ${three} dots of chalk`)
+    // everyone's cloth looks the same
+    for (const p of [one, two]) assert(Math.abs((await inked(p)) - three) < three * 0.06, 'a friend sees something else')
+    await btn(drawer, 'Undo').click()
+    await one.waitForTimeout(300)
+    assert((await inked(one)) < three - 2000, 'undo did not reach the others')
+    const guess = async (p, w) => {
+      for (const c of w.replace(/ /g, '').toUpperCase()) await p.locator(`.key[data-k=${c}]`).click()
+      await btn(p, 'Guess').click()
+    }
+    await guess(one, word.replace(/[a-z]/g, 'q'))
+    await two.locator('.bubble', { hasText: 'qqq' }).waitFor()
+    assert(!(await one.content()).includes(`>${word}<`))
+    await Promise.all([shot(drawer, 'chalk-draw'), shot(one, 'chalk-guess'), shot(two, 'chalk-guess-desktop')])
+    await guess(two, word)
+    await two.locator('.chalk-got', { hasText: '+10' }).waitFor()
+    await shot(two, 'chalk-got')
+    await guess(one, word)
+    await Promise.all(all.map((p) => p.locator('.chalk-shown', { hasText: word }).waitFor()))
+    await shot(one, 'chalk-shown')
+    // the next one draws, on a clean cloth
+    const second = await Promise.any([one, two].map((p) => p.getByText('Pick one to draw').waitFor().then(() => p)))
+    assert.equal(await inked(second), 0)
+    // the others go: whoever is left has won
+    for (const p of [drawer, second]) {
+      await btn(p, 'Menu').click()
+      await btn(p, 'All games', false).click()
+      await btn(p, 'Leave game').click()
+    }
+    const left = [one, two].find((p) => p !== second)
+    await left.getByRole('heading', { name: 'You win!' }).waitFor()
+    await shot(left, 'chalk-result')
+  },
+
+  async 'stitch together: one phone, then two'() {
+    const [a, b, c] = await Promise.all([player('Ola'), player('Uche', { dark: true }), player('Zee')])
+    // the stairs only ever go one way at a time, so one mouse can do it
+    const nudge = async (p, axis, units) => {
+      const r = await p.locator(`.pad[data-axis=${axis}]`).boundingBox()
+      const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]
+      const d = units / 2.4
+      await p.mouse.move(x, y)
+      await p.mouse.down()
+      await p.mouse.move(x + (axis === 'x' ? d : 0), y + (axis === 'y' ? d : 0), { steps: 6 })
+      await p.mouse.up()
+      await p.waitForTimeout(110)
+    }
+    const stairs = [['y', -180], ['x', 180], ['y', -180], ['x', 180], ['y', -180], ['x', 180], ['y', -160], ['x', 180]]
+    const climb = async (who) => {
+      for (const [axis, by] of stairs) for (let i = 0; i < 2; i++) await nudge(who[axis], axis, by / 2)
+    }
+    await Promise.all([
+      (async () => {
+        await c.goto(`${BASE}/needle/`)
+        await c.locator('.choice', { hasText: 'One phone' }).click()
+        await c.locator('[data-pattern=stairs]').click()
+        await nudge(c, 'x', 130) // a slip
+        await nudge(c, 'x', -130)
+        await climb({ x: c, y: c })
+        await c.getByRole('heading', { name: 'Sewn together!' }).waitFor()
+        await c.getByText('Stairs. 1 slip.').waitFor()
+        await shot(c, 'needle-done')
+        await btn(c, 'Another one').click()
+        await c.locator('[data-pattern=stairs] small', { hasText: '1 slip' }).waitFor()
+        await shot(c, 'needle-choose')
+        await c.locator('[data-pattern=heart]').click()
+        await nudge(c, 'x', -90)
+        await shot(c, 'needle-local')
+      })(),
+      (async () => {
+        await together('needle', a, b)
+        await a.locator('[data-pattern=stairs]').click()
+        await b.locator('.pad').waitFor()
+        const x = (await a.locator('.pad').getAttribute('data-axis')) === 'x' ? a : b
+        const y = x === a ? b : a
+        await nudge(y, 'y', -90)
+        await Promise.all([a, b].map((p) => p.locator('.status', { hasText: '1 of 16' }).waitFor()))
+        await Promise.all([shot(a, 'needle-online'), shot(b, 'needle-online-dark')])
+        await nudge(y, 'y', -90)
+        for (const [axis, by] of stairs.slice(1)) for (let i = 0; i < 2; i++) await nudge(axis === 'x' ? x : y, axis, by / 2)
+        await Promise.all([a, b].map((p) => p.getByRole('heading', { name: 'Perfect!' }).waitFor()))
+      })(),
+    ])
+  },
+
   async 'memory match: online hides the faces, alone keeps your best'() {
     const [a, b, c] = await Promise.all([player('Ife'), player('Kola', { dark: true }), player('Nneka')])
     const heard = []
@@ -1071,7 +1180,7 @@ const tests = {
       assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), 'dark', g)
       await p.waitForTimeout(900)
       await shot(p, `${g}-dark`)
-      if (g !== 'fabricman' && g !== 'knowme') await p.getByText('Kemi').first().waitFor() // knowme opens as pass & play
+      if (!['fabricman', 'knowme', 'needle'].includes(g)) await p.getByText('Kemi').first().waitFor() // the last two open on one phone
     }
     await p.goto(`${BASE}/fabricman/`)
     await p.getByRole('link', { name: 'All games' }).click()

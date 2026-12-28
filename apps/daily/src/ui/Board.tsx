@@ -6,10 +6,10 @@ import { TableLayout, type Size } from '@kit/table/TableLayout'
 import { LENGTH, TRIES, letters, marks, today, type Action, type View } from '../../shared/game'
 import { known } from '../dictionary'
 import { emptySprite, tileSprite } from '../render/art'
+import { Keys } from '@kit/ui/Keys'
 import './Board.css'
 
 type Props = BoardProps<Action, View>
-const ROWS = ['QWERTYUIOP', 'ASDFGHJKL', '+ZXCVBNM-']
 const WORDS = { right: 'right place', near: 'in the word', miss: 'not in the word' }
 
 export function Board(p: Props) {
@@ -30,24 +30,11 @@ export function Board(p: Props) {
     act({ t: 'guess', word: typed })
     setTyped('')
   }
-  const latest = useRef(press)
-  latest.current = press
   useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('[role=dialog]') || (e.target as HTMLElement).tagName === 'INPUT') return
-      const k = e.key === 'Enter' ? '+' : e.key === 'Backspace' ? '-' : /^[a-z]$/i.test(e.key) ? e.key.toUpperCase() : null
-      if (!k) return
-      e.preventDefault()
-      latest.current(k)
-    }
     // left open overnight: a new day, a new word
     const back = () => document.visibilityState === 'visible' && view.day !== today() && restart()
-    window.addEventListener('keydown', key)
     document.addEventListener('visibilitychange', back)
-    return () => {
-      window.removeEventListener('keydown', key)
-      document.removeEventListener('visibilitychange', back)
-    }
+    return () => document.removeEventListener('visibilitychange', back)
   }, [view.day])
   const tried = useMemo(() => letters(view), [view.guesses, view.word])
   return (
@@ -55,30 +42,13 @@ export function Board(p: Props) {
       opponents={p.opponents}
       over={p.over || p.cover}
       dock={
-        <div className="keys" aria-label="Keyboard">
-          {ROWS.map((row) => (
-            <div key={row} className="keys-row">
-              {[...row].map((k) => (
-                <button key={k} type="button" className={`key${k === '+' || k === '-' ? ' is-wide' : ''}${tried[k] ? ` is-${tried[k]}` : ''}`} data-k={k} data-silent disabled={!on} aria-label={k === '+' ? 'Enter' : k === '-' ? 'Delete' : `${k}${tried[k] ? `, ${WORDS[tried[k]]}` : ''}`} onClick={(e) => (e.currentTarget.blur(), press(k), playSound('tap', { volume: 0.4 }))}>
-                  {k === '+' ? 'Enter' : k === '-' ? <Back /> : k}
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
+        <Keys disabled={!on} onKey={press} state={(k) => (tried[k] ? { cls: tried[k], says: WORDS[tried[k]] } : null)} />
       }
     >
       {(size) => <Grid {...p} size={size} typed={typed} shake={shake} />}
     </TableLayout>
   )
 }
-
-const Back = () => (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    <path d="M9 6h10a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5H9l-5.5-6z" strokeDasharray="3.2 2.2" />
-    <path d="m12 9.8 4.4 4.4m0-4.400L12 14.2" />
-  </svg>
-)
 
 function Grid({ view, theme, size, typed, shake }: Props & { size: Size; typed: string; shake: number }) {
   const font = useFont()

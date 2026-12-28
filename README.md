@@ -1,6 +1,6 @@
 # Fabric Games
 
-Cozy games on cloth, at [fabricgames.live](https://fabricgames.live). Whot, Stitch Four, Ludo, Chess, Scribble, Checkers, Snakes and Ladders, Tic-tac-toe, Fabricman, Dots and Boxes, Ayo, Do You Know Me and Memory Match, Daily Word, Jigsaw, Solitaire, Colour by Stitch, Untangle.
+Cozy games on cloth, at [fabricgames.live](https://fabricgames.live). Whot, Stitch Four, Ludo, Chess, Scribble, Checkers, Snakes and Ladders, Tic-tac-toe, Fabricman, Dots and Boxes, Ayo, Do You Know Me and Memory Match, Daily Word, Jigsaw, Solitaire, Colour by Stitch, Untangle, Chalk, Stitch Together.
 
 One site, one Worker, one profile. Friends share one code and move from game to game together.
 `fabricgames.harunafaruk.com` redirects there. To change the main address: `routes` in `wrangler.jsonc`, `server/moved.ts`, then the links in `apps/*/index.html`.
