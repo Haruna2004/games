@@ -9,6 +9,7 @@ import { rules as dots, type Action as DotsAction, type State as DotsState, type
 import { rules as ayo, type Action as AyoAction, type State as AyoState, type View as AyoView } from '../../apps/ayo/shared/game'
 import { rules as knowme, type Action as KnowmeAction, type State as KnowmeState, type View as KnowmeView } from '../../apps/knowme/shared/game'
 import { rules as memory, type Action as MemoryAction, type State as MemoryState, type View as MemoryView } from '../../apps/memory/shared/game'
+import { rules as jigsaw, type Action as JigsawAction, type State as JigsawState, type View as JigsawView } from '../../apps/jigsaw/shared/game'
 import { TableRoom } from './room'
 
 export class LudoRoom extends TableRoom<LudoState, LudoAction, LudoView> {
@@ -67,4 +68,9 @@ export class KnowmeRoom extends TableRoom<KnowmeState, KnowmeAction, KnowmeView>
 export class MemoryRoom extends TableRoom<MemoryState, MemoryAction, MemoryView> {
   rules = memory
   game = 'memory' as const
+}
+
+export class JigsawRoom extends TableRoom<JigsawState, JigsawAction, JigsawView> {
+  rules = jigsaw
+  game = 'jigsaw' as const
 }

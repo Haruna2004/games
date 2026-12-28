@@ -21,6 +21,7 @@ interface Env {
   AyoRoom: DurableObjectNamespace<import('./table/rooms').AyoRoom>
   KnowmeRoom: DurableObjectNamespace<import('./table/rooms').KnowmeRoom>
   MemoryRoom: DurableObjectNamespace<import('./table/rooms').MemoryRoom>
+  JigsawRoom: DurableObjectNamespace<import('./table/rooms').JigsawRoom>
   FabricRoom: DurableObjectNamespace<import('./fabricman/room').FabricRoom>
   WhotRoom: DurableObjectNamespace<import('./whot/room').WhotRoom>
 }

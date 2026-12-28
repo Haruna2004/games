@@ -2,8 +2,8 @@ import { Server, type Connection } from 'partyserver'
 import type { OnlineGameId } from '../../kit/shared/games'
 import { normalizeCode } from '../../kit/shared/rooms'
 import { REDEAL_MS, nextSeat, type RoomState, type Rules, type Seat, type ServerMsg, type TableState, type TableView } from '../../kit/shared/table'
-import { MAX_MSG_BYTES, byteSize, check, createLimiter, type Limiter } from '../limits'
-import { MAX_CONNECTIONS, parseClientMsg } from './messages'
+import { CALM, LIVE, MAX_MSG_BYTES, byteSize, check, createLimiter, type Limiter } from '../limits'
+import { maxConnections, parseClientMsg } from './messages'
 import { helloName, renameTo, validPair, type AssignedNames } from '../anon'
 import { RoomChat } from '../chat'
 import { GroupReporter } from '../group'
@@ -20,6 +20,7 @@ interface Stored<S> {
   owners: (Owner | null)[]
   status: RoomState['status']
   turnDeadline: number | null
+  clockKey?: string // live games: which part of the game the deadline is for
   ready: boolean[]
   dealAt: number | null // over: when the next round starts without the undecided
   strikes: number[] // turns missed in a row
@@ -30,7 +31,9 @@ interface Stored<S> {
   lastActive: number // epoch ms of the last connect or valid message
 }
 
-type ConnState = { seat: Seat | null }
+type ConnState = { seat: Seat | null; seen?: number }
+
+const SAVE_MS = 3000 // live games: small moves are written down this often
 
 // One Durable Object per room code, for any game that comes as `Rules`. It is the source of truth:
 // it rolls the dice, checks every move, shows each player only their own view, and runs the turn clock.
@@ -43,9 +46,14 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
   limiters = new Map<string, Limiter>() // best effort: lost on hibernation
   chat = new RoomChat(this.ctx.storage, this.env)
   private reporter: GroupReporter | null = null
+  private saving: ReturnType<typeof setTimeout> | null = null
 
   get group() {
     return (this.reporter ??= new GroupReporter(this.game))
+  }
+
+  get min() {
+    return this.rules.min ?? 2
   }
 
   perSeat<T>(v: T): T[] {
@@ -79,7 +87,7 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
 
   onConnect(conn: Connection<ConnState>) {
     if (!normalizeCode(this.name)) return conn.close(1008, 'Invalid room code')
-    if (this.liveCount() > MAX_CONNECTIONS) return conn.close(1008, 'Room busy')
+    if (this.liveCount() > maxConnections(this.rules.seats)) return conn.close(1008, 'Room busy')
     this.data.lastActive = Date.now()
     conn.setState({ seat: null })
   }
@@ -103,7 +111,9 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
     const oversize = byteSize(raw) > MAX_MSG_BYTES
     // Parsing is cheap (<= 1 KB) and gives the type for per-type cooldowns.
     const msg = oversize ? null : parseClientMsg(raw, this.rules.parse)
-    const verdict = check(limiter, msg?.t ?? '', now)
+    const { live } = this.rules
+    const verdict = check(limiter, msg?.t ?? '', now, live ? LIVE : CALM)
+    if (live && msg?.t === 'act' && conn.state) conn.setState({ ...conn.state, seen: msg.ply })
     if (verdict === 'abuse') return conn.close(1008, 'Too many messages')
     // the player's screen is waiting on a move, so always answer it, even when it's ignored
     if (verdict === 'drop') return msg?.t === 'act' ? this.sendState(conn) : undefined
@@ -210,6 +220,7 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
     owner.goneSince = null
     owner.name = helloName(d.names, seat, requested)
     conn.setState({ seat })
+    if (d.status === 'playing' && this.rules.join && !d.game!.active[seat]) this.advance(this.rules.join(d.game!, seat))
     if (d.status === 'waiting' && d.names && this.connected().length === 2) return this.deal()
     await this.commit()
   }
@@ -223,17 +234,25 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
 
   async act(conn: Connection<ConnState>, seat: Seat, ply: number, action: A) {
     const { game } = this.data
-    if (this.data.status !== 'playing' || !game || game.ply !== ply || !this.rules.legal(game, seat, action)) return this.sendState(conn) // resync, don't trust
+    const { live } = this.rules
+    if (this.data.status !== 'playing' || !game || (!live && game.ply !== ply) || !this.rules.legal(game, seat, action)) return this.sendState(conn) // resync, don't trust
     this.data.strikes[seat] = 0
-    this.advance(this.rules.apply(game, seat, action))
-    await this.commit()
+    const next = this.rules.apply(game, seat, action)
+    this.advance(next)
+    if (!live || !this.rules.quiet?.(game, next, action)) return this.commit()
+    this.broadcast(JSON.stringify({ t: 'did', seat, a: action } satisfies ServerMsg<V, A>), [conn.id])
+    this.saving ??= setTimeout(() => {
+      this.saving = null
+      void this.ctx.storage.put('data', this.data)
+    }, SAVE_MS)
   }
 
   /** Too slow: the rules say what happens. Miss a few in a row and they're out. */
   timeout() {
     const { game, strikes } = this.data
     if (!game) return
-    if (++strikes[game.turn] >= this.rules.strikes) this.drop(game.turn, 'timeout')
+    if (this.rules.live) this.advance(this.rules.timeout(game))
+    else if (++strikes[game.turn] >= this.rules.strikes) this.drop(game.turn, 'timeout')
     else this.advance(this.rules.timeout(game))
   }
 
@@ -257,14 +276,14 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
     if (d.status !== 'over') return
     const here = this.connected()
     const ready = here.filter((s) => d.ready[s])
-    if (ready.length < 2) d.dealAt = null
+    if (ready.length < this.min) d.dealAt = null
     else if (ready.length === here.length) this.startRound(here)
     else d.dealAt ??= Date.now() + REDEAL_MS
   }
 
   async deal() {
     const here = this.connected()
-    if (here.length >= 2) this.startRound(here)
+    if (here.length >= this.min) this.startRound(here)
     await this.commit()
   }
 
@@ -277,13 +296,19 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
     d.strikes = this.perSeat(0)
     d.status = 'playing'
     d.dealAt = null
+    d.clockKey = undefined
     this.advance(this.rules.newGame(active, starter))
   }
 
   advance(next: S) {
     const d = this.data
+    if (this.rules.live) {
+      const clock = this.rules.clock?.(next) ?? null
+      if (clock?.key !== d.clockKey) d.turnDeadline = clock && Date.now() + clock.ms
+      d.clockKey = clock?.key
+    }
     // offering a draw isn't a move, so it doesn't buy more time
-    if (!d.game || next.ply !== d.game.ply || !d.turnDeadline) d.turnDeadline = Date.now() + this.rules.turnMs
+    else if (!d.game || next.ply !== d.game.ply || !d.turnDeadline) d.turnDeadline = Date.now() + this.rules.turnMs
     if (next.result) d.turnDeadline = null
     d.game = next
     if (!next.result) return
@@ -367,7 +392,7 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
     const seat = conn.state?.seat ?? null
     if (seat === null) return // not seated yet: nothing to see
     const { game } = this.data
-    this.send(conn, { t: 'state', room: this.publicRoom(), view: game && this.rules.view(game, seat), you: seat, now: Date.now() })
+    this.send(conn, { t: 'state', room: this.publicRoom(), view: game && this.rules.view(game, seat), you: seat, now: Date.now(), seen: conn.state?.seen })
   }
 
   send(conn: Connection, msg: ServerMsg<V>) {

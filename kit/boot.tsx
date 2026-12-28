@@ -8,10 +8,10 @@ import { detectDisplay, detectPlatform, initAnalytics, track } from './lib/analy
 import { setupBeacon } from './lib/beacon'
 import { setupPWA } from './lib/pwa'
 import type { Mode } from './lib/settings'
-import type { OnlineGameId } from './shared/games'
+import type { GameId } from './shared/games'
 import { CrashBoundary, CrashScreen } from './ui/CrashScreen'
 
-export function boot(game: OnlineGameId, App: ComponentType, mode: Mode) {
+export function boot(game: GameId, App: ComponentType, mode: Mode) {
   setupPWA()
   setupBeacon()
   initAnalytics(game)

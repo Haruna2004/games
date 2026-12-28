@@ -3,7 +3,7 @@ import { PartySocket } from 'partysocket'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReportReason } from '../shared/chat'
 import { voiceSeat } from '../shared/voice'
-import type { ClientMsg, RoomState, Seat, ServerMsg, TableView } from '../shared/table'
+import type { ClientMsg, RoomState, Rules, Seat, ServerMsg, TableState, TableView } from '../shared/table'
 
 export interface TableRoom<A, V> {
   link: 'connecting' | 'open' | 'closed' | 'offline'
@@ -25,7 +25,7 @@ export interface TableRoom<A, V> {
 }
 
 /** Connects while `code` is set. */
-export function useTableRoom<A, V extends TableView>(party: string, code: string | null, name: string, clientId: string): TableRoom<A, V> {
+export function useTableRoom<S extends TableState, A, V extends TableView>(party: string, code: string | null, name: string, clientId: string, rules?: Rules<S, A, V>): TableRoom<A, V> {
   const [link, setLink] = useState<TableRoom<A, V>['link']>('closed')
   const [got, setGot] = useState<Extract<ServerMsg<V>, { t: 'state' }> | null>(null)
   const [clockSkew, setSkew] = useState(0)
@@ -33,6 +33,9 @@ export function useTableRoom<A, V extends TableView>(party: string, code: string
   const [lastReaction, setReaction] = useState<TableRoom<A, V>['lastReaction']>(null)
   const [lastVoice, setVoice] = useState<{ from: number; clip: Uint8Array; at: number } | null>(null)
   const sock = useRef<PartySocket | null>(null)
+  // live games: your own actions show at once, and are put back on top of any state that doesn't have them yet
+  const sent = useRef<{ n: number; a: A }[]>([])
+  const seq = useRef(0)
   const nameRef = useRef(name)
   useEffect(() => {
     nameRef.current = name
@@ -48,6 +51,7 @@ export function useTableRoom<A, V extends TableView>(party: string, code: string
     sock.current = s
     s.addEventListener('open', () => {
       setLink('open')
+      sent.current = []
       s.send(JSON.stringify({ t: 'hello', clientId, name: nameRef.current } satisfies ClientMsg<A>))
     })
     s.addEventListener('close', () => setLink(navigator.onLine ? 'connecting' : 'offline'))
@@ -58,16 +62,20 @@ export function useTableRoom<A, V extends TableView>(party: string, code: string
         if (from !== null) setVoice({ from, clip, at: Date.now() })
         return
       }
-      let m: ServerMsg<V>
+      let m: ServerMsg<V, A>
       try {
         m = JSON.parse(e.data)
       } catch {
         return
       }
       if (m.t === 'state') {
+        const { seen = 0, you } = m
+        sent.current = sent.current.filter((x) => x.n > seen)
+        if (m.view && you !== null && rules?.follow) m.view = sent.current.reduce((v, x) => rules.follow!(v, you, x.a), m.view)
         setGot(m)
         setSkew(m.now - Date.now())
       } else if (m.t === 'react') setReaction({ from: m.from, text: m.text, at: Date.now() })
+      else if (m.t === 'did') setGot((g) => (g?.view && rules?.follow ? { ...g, view: rules.follow(g.view, m.seat, m.a) } : g))
       else {
         setError(m.message)
         if (m.code === 'full') s.close()
@@ -92,7 +100,16 @@ export function useTableRoom<A, V extends TableView>(party: string, code: string
     room: got?.room ?? null,
     you: got?.you ?? null,
     start: () => send({ t: 'start' }),
-    act: (a) => view && send({ t: 'act', a, ply: view.ply }),
+    act: (a) => {
+      if (!view) return
+      if (!rules?.live) return send({ t: 'act', a, ply: view.ply })
+      const n = ++seq.current
+      if (rules.follow) {
+        sent.current.push({ n, a })
+        setGot((g) => (g?.view && g.you !== null ? { ...g, view: rules.follow!(g.view, g.you, a) } : g))
+      }
+      send({ t: 'act', a, ply: n })
+    },
     react: (text) => send({ t: 'react', text }),
     report: (seat, name, why) => send({ t: 'report', seat, name, why }),
     sendVoice: (clip) => sock.current?.send(clip),

@@ -1,5 +1,5 @@
 // Draws the hub's patch art with each game's own renderer, plus the icons and share image.
-// Run: bun run art   (needs Playwright's Chromium)
+// Run: bun run art, or bun run art dots ayo for just those   (needs Playwright's Chromium)
 import { createRequire } from 'node:module'
 import { mkdirSync } from 'node:fs'
 import sharp from 'sharp'
@@ -8,6 +8,9 @@ import { createServer } from 'vite'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright')
 const pub = new URL('../public/', import.meta.url).pathname
 mkdirSync(`${pub}hub`, { recursive: true })
+
+const only = process.argv.slice(2)
+const wanted = (name) => !only.length || only.includes(name)
 
 const server = await createServer({ server: { port: 5199 }, logLevel: 'warn' })
 await server.listen()
@@ -18,6 +21,7 @@ await page.addInitScript((dir) => (window.KIT = dir), `/@fs${new URL('../kit', i
 await page.goto('http://localhost:5199/')
 
 const save = async (name, draw) => {
+  if (!wanted(name)) return
   const url = await page.evaluate(draw)
   const tight = await sharp(Buffer.from(url.split(',')[1], 'base64')).trim().toBuffer()
   await sharp(tight).resize(720).webp({ quality: 80, alphaQuality: 90 }).toFile(`${pub}hub/${name}.webp`)
@@ -331,6 +335,63 @@ await save('memory', async () => {
   return c.toDataURL()
 })
 
+await save('daily', async () => {
+  const { drawTile } = await import('/daily/src/render/art.ts')
+  const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
+  await document.fonts.load('700 40px Lora')
+  const { c, put } = window.sheet(1000, 760)
+  const row = (word, marks, y, tilt) => [...word].forEach((l, i) => put(212, 128 + i * 248 * 0.76 + (i % 2 ? 4 : 0), y + (i % 2 ? 9 : 0), tilt + (i - 2) * 0.012, (g, s) => drawTile(g, l, marks[i], s * 0.9, PALETTE.light)))
+  row('CLOTH', ['miss', 'near', 'right', 'miss', 'miss'], 150, -0.03)
+  row('WOVEN', ['right', 'right', 'miss', 'miss', 'miss'], 370, 0.02)
+  row('WOOLY', ['right', 'right', 'right', 'right', 'right'], 595, -0.015)
+  return c.toDataURL()
+})
+
+await save('jigsaw', async () => {
+  const { cutEdges, drawPuzzlePiece, PAD } = await import('/jigsaw/src/render/pieces.ts')
+  const { c, put } = window.sheet(1000, 760)
+  const img = new Image()
+  img.src = '/pictures/hills.webp'
+  await img.decode()
+  const n = 4
+  const cuts = cutEdges(n, 11)
+  const s = 238
+  const box = s * (1 + 2 * PAD)
+  const piece = (p, x, y, t) => put(box, x, y, t, (g) => drawPuzzlePiece(g, img, p, n, cuts, s, 'light'))
+  for (const p of [5, 6, 9, 10]) piece(p, 330 + ((p % n) - 1) * s, 262 + (Math.floor(p / n) - 1) * s, 0)
+  piece(7, 850, 300, 0.24)
+  piece(14, 760, 625, -0.2)
+  return c.toDataURL()
+})
+
+await save('solitaire', async () => {
+  const { drawFace, drawBack, CARD_RATIO } = await import('/solitaire/src/render/cards.ts')
+  const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
+  await document.fonts.load('700 40px Lora')
+  const c = Object.assign(document.createElement('canvas'), { width: 1100, height: 900 })
+  const x = c.getContext('2d')
+  const w = 300
+  const card = (what, left, top, turn) => {
+    const one = Object.assign(document.createElement('canvas'), { width: w, height: Math.round(w * CARD_RATIO) })
+    if (what < 0) drawBack(one.getContext('2d'), w, PALETTE.light)
+    else drawFace(one.getContext('2d'), what, w, PALETTE.light)
+    x.save()
+    x.translate(left, top)
+    x.rotate(turn)
+    x.shadowColor = 'rgba(16,20,10,.45)'
+    x.shadowBlur = 24
+    x.shadowOffsetY = 9
+    x.drawImage(one, -w / 2, (-w * CARD_RATIO) / 2)
+    x.restore()
+  }
+  card(-1, 210, 330, -0.12)
+  card(12, 530, 260, -0.02)
+  card(24, 545, 390, 0.02)
+  card(10, 535, 520, -0.015)
+  card(13, 890, 380, 0.12)
+  return c.toDataURL()
+})
+
 // each new game's icon and share image, from the same art
 for (const [game, name, line, cloth] of [
   ['chess', 'Chess', 'The old game, embroidered.', '#6f4a37'],
@@ -343,13 +404,17 @@ for (const [game, name, line, cloth] of [
   ['ayo', 'Ayo', 'Sow the seeds, take the most.', '#7d5a34'],
   ['knowme', 'Do You Know Me', 'One answers, the other guesses.', '#3f6f63'],
   ['memory', 'Memory Match', 'Find the pairs, embroidered.', '#585a8c'],
+  ['daily', 'Daily Word', 'A new word every day.', '#a86a2c'],
+  ['jigsaw', 'Jigsaw', 'Embroidered pictures, in pieces.', '#4d7a8c'],
+  ['solitaire', 'Solitaire', 'The classic card game for one.', '#3f6a48'],
 ]) {
+  if (!wanted(game)) continue
   await sharp(await sharp(`${pub}${game}/icon.svg`, { density: 144 }).png().toBuffer()).resize(192, 192).png({ palette: true }).toFile(`${pub}${game}/icon-192.png`)
   const share = await browser.newPage({ viewport: { width: 1200, height: 630 }, colorScheme: 'light' })
   await share.goto('http://localhost:5199/')
   await share.evaluate(([game, name, line, cloth]) => {
     document.body.innerHTML = `<div style="position:fixed;inset:0;display:grid;grid-template-columns:1fr 560px;align-items:center;gap:36px;padding:48px" class="linen">
-      <div><h1 style="font:700 ${name.length > 12 ? 76 : name.length > 8 ? 88 : 128}px/1 Lora;margin:0">${name}</h1><p style="font:500 32px/1.3 'Inter Variable';color:var(--ink-2);margin:26px 0 0">${line}<br>${game === 'knowme' ? 'For two people.' : 'Play alone or with friends.'}</p></div>
+      <div><h1 style="font:700 ${name.length > 12 ? 76 : name.length > 8 ? 88 : 128}px/1 Lora;margin:0">${name}</h1><p style="font:500 32px/1.3 'Inter Variable';color:var(--ink-2);margin:26px 0 0">${line}<br>${{ knowme: 'For two people.', daily: 'The same one for everyone.', solitaire: 'Pick up where you left off.' }[game] ?? 'Play alone or with friends.'}</p></div>
       <div style="height:500px;border-radius:26px;position:relative;display:grid;place-items:center;background:${cloth} url(/textures/linen-light.webp) 0 0/192px;background-blend-mode:multiply;box-shadow:var(--shadow)"><i style="position:absolute;inset:12px;border:3px dashed rgba(255,246,230,.6);border-radius:17px"></i><img src="/hub/${game}.webp" style="width:470px;max-height:420px;object-fit:contain"></div></div>`
   }, [game, name, line, cloth])
   await share.waitForTimeout(600)

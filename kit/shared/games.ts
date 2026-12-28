@@ -20,12 +20,15 @@ export const GAMES = {
   ayo: { name: 'Ayo', blurb: 'Sow the seeds, take the most', seats: { min: 2, max: 2 } },
   knowme: { name: 'Do You Know Me', blurb: 'Guess what they said', seats: { min: 2, max: 2 } },
   memory: { name: 'Memory Match', blurb: 'Find the pairs', seats: { min: 2, max: 4 }, solo: true },
+  daily: { name: 'Daily Word', blurb: 'One word, six tries', seats: null },
+  jigsaw: { name: 'Jigsaw', blurb: 'Piece a picture together', seats: { min: 2, max: 8 }, solo: true },
+  solitaire: { name: 'Solitaire', blurb: 'The card game for one', seats: null },
 } as const satisfies Record<string, GameInfo>
 
 export type GameId = keyof typeof GAMES
 export type OnlineGameId = { [K in GameId]: (typeof GAMES)[K]['seats'] extends null ? never : K }[GameId]
 /** Games that can pair strangers. The others are for friends only. */
-const FRIENDS_ONLY = ['fabricman', 'knowme'] as const
+const FRIENDS_ONLY = ['fabricman', 'knowme', 'jigsaw'] as const
 export type MatchGameId = Exclude<OnlineGameId, (typeof FRIENDS_ONLY)[number]>
 
 export const GAME_IDS = Object.keys(GAMES) as GameId[]

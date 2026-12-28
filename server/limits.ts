@@ -28,14 +28,23 @@ export function createLimiter(now: number): Limiter {
 }
 
 // Call once per incoming message. 'drop' = ignore silently, 'abuse' = disconnect.
-export function check(l: Limiter, type: string, now: number): Verdict {
+/** Live games send small moves many times a second. */
+export interface Rate {
+  burst: number
+  perSec: number
+  max: number // in ABUSE_WINDOW_MS
+}
+export const CALM: Rate = { burst: BUCKET_BURST, perSec: BUCKET_REFILL_PER_S, max: ABUSE_MAX_MSGS }
+export const LIVE: Rate = { burst: 60, perSec: 25, max: 400 }
+
+export function check(l: Limiter, type: string, now: number, rate = CALM): Verdict {
   if (now - l.windowStart >= ABUSE_WINDOW_MS) {
     l.windowStart = now
     l.windowCount = 0
   }
-  if (++l.windowCount > ABUSE_MAX_MSGS) return 'abuse'
+  if (++l.windowCount > rate.max) return 'abuse'
 
-  l.tokens = Math.min(BUCKET_BURST, l.tokens + ((now - l.refilledAt) / 1000) * BUCKET_REFILL_PER_S)
+  l.tokens = Math.min(rate.burst, l.tokens + ((now - l.refilledAt) / 1000) * rate.perSec)
   l.refilledAt = now
 
   const cooldown = TYPE_COOLDOWN_MS[type]

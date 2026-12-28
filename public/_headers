@@ -8,6 +8,8 @@
 # These keep their names: a day old is fine, and a week old while a new one is fetched.
 /hub/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/pictures/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /textures/*
   Cache-Control: public, max-age=86400, stale-while-revalidate=604800
 /:game/icon.svg

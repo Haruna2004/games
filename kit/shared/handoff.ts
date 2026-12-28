@@ -1,8 +1,8 @@
-// Taking your things to another device: name, look, phrases, groups and scores, behind a code that works once.
+// Taking your things to another device: name, look, phrases, groups, scores and pictures half done, behind a code that works once.
 import { GAME_IDS } from './games'
 
 export const HANDOFF_MINUTES = 10
-export const HANDOFF_KEYS = ['games:profile', 'games:groups', 'games:last', ...GAME_IDS.map((g) => `${g}:settings`)]
+export const HANDOFF_KEYS = ['games:profile', 'games:groups', 'games:last', ...GAME_IDS.flatMap((g) => [`${g}:settings`, `${g}:kept`])]
 const MAX_VALUE = 8000 // characters, each
 
 /** What one browser keeps, as it keeps it: names to JSON text. */

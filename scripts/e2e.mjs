@@ -16,7 +16,7 @@ browser.newContext = async (o) => {
   opened.getStore()?.push(ctx)
   return ctx
 }
-const GAMES = ['whot', 'stitchfour', 'ludo', 'chess', 'scribble', 'checkers', 'snakes', 'tictactoe', 'fabricman', 'dots', 'ayo', 'knowme', 'memory']
+const GAMES = ['whot', 'stitchfour', 'ludo', 'chess', 'scribble', 'checkers', 'snakes', 'tictactoe', 'fabricman', 'dots', 'ayo', 'knowme', 'memory', 'daily', 'jigsaw', 'solitaire']
 
 async function player(name, { phone = true, dark = false, sw = 'block' } = {}) {
   const ctx = await browser.newContext({
@@ -379,6 +379,101 @@ const tests = {
     await c.locator('.choice', { hasText: 'Online' }).click()
     await c.locator('.choice', { hasText: 'Create a room' }).waitFor()
     assert.equal(await c.getByText('Find a player').count(), 0)
+  },
+
+  async 'daily word: a wrong word, a share, and the same word after a reload'() {
+    const a = await player('Ola')
+    await a.addInitScript(() => (navigator.share = (d) => ((window.shared = d.text), Promise.resolve())))
+    await a.goto(`${BASE}/daily/`)
+    const type = async (w) => {
+      for (const l of w) await a.locator(`[data-k=${l}]`).click()
+      await a.locator('[data-k="+"]').click()
+    }
+    await a.locator('.status', { hasText: /^Word \d+$/ }).waitFor()
+    await a.waitForLoadState('networkidle')
+    await type('XQZJK')
+    await a.getByText('Not in the word list').waitFor()
+    for (let i = 0; i < 5; i++) await a.locator('[data-k="-"]').click()
+    await type('CRANE')
+    await a.locator('.daily-cell[data-mark]').nth(4).waitFor()
+    await a.reload()
+    assert.equal(await a.locator('.daily-cell[data-mark]').count(), 5, 'kept')
+    const word = await a.evaluate(() => JSON.parse(localStorage.getItem('daily:game')).word)
+    await a.keyboard.type(word.toLowerCase())
+    await a.keyboard.press('Enter')
+    await btn(a, 'Share').click()
+    const text = await a.evaluate(() => window.shared)
+    assert(text.startsWith('Daily Word ') && text.includes('/daily/') && !text.includes(word), text)
+    assert.equal(await a.evaluate(() => JSON.parse(localStorage.getItem('daily:kept')).streak), 1)
+    await shot(a, 'daily')
+  },
+
+  async 'solitaire: draw, move, take back, and still there after a reload'() {
+    const a = await player('Ola', { phone: false, dark: true })
+    await a.goto(`${BASE}/solitaire/`)
+    const kept = () => a.evaluate(() => JSON.parse(localStorage.getItem('solitaire:game')))
+    await a.locator('.soli-stock').click()
+    await a.getByText('1 move', { exact: true }).waitFor()
+    await a.getByLabel('Take back a move').click()
+    assert.equal((await kept()).waste.length, 0)
+    for (let i = 0; i < 60 && !(await kept()).homes.some(Boolean); i++) {
+      for (const c of await a.locator('.soli-card[data-from^=p], .soli-card[data-from=w]').all()) await c.press('Enter').catch(() => {})
+      await a.locator('.soli-stock').click()
+    }
+    const before = await kept()
+    assert(before.homes.some(Boolean), 'an ace got home')
+    await a.reload()
+    await a.locator('.soli-card').first().waitFor()
+    assert.deepEqual((await kept()).homes, before.homes)
+    await shot(a, 'solitaire')
+  },
+
+  async 'jigsaw: alone keeps its place, together is one quilt'() {
+    const [a, b, c] = await Promise.all([player('Ola'), player('Uche', { dark: true }), player('Zee')])
+    const start = (p) => p.locator('[data-pic=cat]').click()
+    /** Drags piece `id` to its place. A friend taking a piece shifts the tray, so it may take another go. */
+    const place = async (p, id, hold) => {
+      const sewn = p.locator(`.is-sewn[data-piece="${id}"]`)
+      for (let go = 0; go < 5 && !(await sewn.count()); go++) {
+        const el = p.locator(`[data-piece="${id}"]:not(.is-sewn)`)
+        await el.scrollIntoViewIfNeeded()
+        const [from, cloth] = [await el.boundingBox(), await p.locator('.jig').boundingBox()]
+        await p.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+        await p.mouse.down()
+        await p.mouse.move(from.x + from.width / 2, from.y - 20, { steps: 3 })
+        await p.mouse.move(cloth.x + (((id % 4) + 0.5) * cloth.width) / 4, cloth.y + ((Math.floor(id / 4) + 0.5) * cloth.height) / 4, { steps: 12 })
+        await hold?.()
+        await p.mouse.up()
+        await sewn.waitFor({ timeout: 1500 }).catch(() => {})
+      }
+      await sewn.waitFor()
+    }
+    await Promise.all([
+      (async () => {
+        await c.goto(`${BASE}/jigsaw/`)
+        await start(c)
+        await place(c, 5)
+        await c.reload()
+        await c.locator('.is-sewn[data-piece="5"]').waitFor()
+        await c.locator('.status', { hasText: '1 of 16' }).waitFor()
+        for (let i = 0; i < 16; i++) if (i !== 5) await place(c, i)
+        await c.getByRole('heading', { name: 'All sewn in!' }).waitFor()
+        await shot(c, 'jigsaw-alone')
+        await btn(c, 'New picture').click()
+        await c.locator('.chooser').waitFor()
+      })(),
+      (async () => {
+        await together('jigsaw', a, b)
+        await start(a)
+        await b.locator('.jig').waitFor()
+        await place(a, 0, () => b.locator('.jig-who', { hasText: 'Ola' }).waitFor())
+        await b.locator('.is-sewn[data-piece="0"]').waitFor()
+        // both at once, on different pieces
+        await Promise.all([[1, 2, 3, 4, 5, 6, 7].reduce((w, i) => w.then(() => place(a, i)), Promise.resolve()), [8, 9, 10, 11, 12, 13, 14, 15].reduce((w, i) => w.then(() => place(b, i)), Promise.resolve())])
+        await Promise.all([a, b].map((p) => p.getByRole('heading', { name: 'All sewn in!' }).waitFor()))
+        await Promise.all([shot(a, 'jigsaw-online'), shot(b, 'jigsaw-online-dark')])
+      })(),
+    ])
   },
 
   async 'memory match: online hides the faces, alone keeps your best'() {
@@ -998,7 +1093,7 @@ const tests = {
     await p.context().setOffline(true)
     for (const g of GAMES) {
       await p.goto(`${BASE}/${g}/`)
-      await p.locator(g === 'fabricman' ? 'canvas' : '.mode-chip').first().waitFor()
+      await p.locator(g === 'fabricman' ? 'canvas' : '.mode-chip, .icon-btn.is-menu').first().waitFor()
     }
     await p.goto(BASE)
     await p.locator('.patch img').first().waitFor()

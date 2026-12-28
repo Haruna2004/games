@@ -23,6 +23,8 @@ interface Props {
   /** Seats at the table per mode. Leave out for games that are always two players. */
   players?: { bot: number; local: number }
   mode: Mode
+  /** Just you: no computer to set, no wins to count. */
+  solo?: boolean
   words?: ModeWords
   best?: number // alone
   canNewGame: boolean
@@ -38,7 +40,7 @@ interface Props {
   onClose: () => void
 }
 
-export function Menu({ title, game, levels, players, rules, settings, mode, words = {}, best, canNewGame, matched, onHome, onNewGame, onMode, onLevel, onPlayers, onRename, onClose }: Props) {
+export function Menu({ title, game, levels, players, rules, settings, mode, solo, words = {}, best, canNewGame, matched, onHome, onNewGame, onMode, onLevel, onPlayers, onRename, onClose }: Props) {
   const [name, setName] = useState(settings.name)
   const [installable, setInstallable] = useState(canPromptInstall)
   const commitName = () => {
@@ -80,11 +82,13 @@ export function Menu({ title, game, levels, players, rules, settings, mode, word
         )}
       </div>
 
-      <Section title="Mode">
-        <ModeOptions mode={mode} words={words} onPick={onMode} />
-      </Section>
+      {Object.keys(words.modes ?? {}).length !== 1 && (
+        <Section title="Mode">
+          <ModeOptions mode={mode} words={words} onPick={onMode} />
+        </Section>
+      )}
 
-      {mode === 'bot' && (
+      {mode === 'bot' && !solo && (
         <Section title="Computer">
           {levels && players?.bot !== 1 && <LevelOptions level={settings.level} info={levels} onPick={onLevel} compact />}
           {players && <PlayerCount value={players.bot} onPick={onPlayers} bots alone={words.alone} />}
@@ -130,7 +134,7 @@ export function Menu({ title, game, levels, players, rules, settings, mode, word
         </div>
       </Section>
 
-      <Section title="Stats">
+      {!solo && <Section title="Stats">
         <table className="stats">
           <thead>
             <tr>
@@ -169,7 +173,7 @@ export function Menu({ title, game, levels, players, rules, settings, mode, word
           </span>
           Best <strong>{stats.best}</strong>
         </p>
-      </Section>
+      </Section>}
 
       {!isStandalone() && (installable || showIosHint) && (
         <Section title="Install">

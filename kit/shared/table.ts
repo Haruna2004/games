@@ -37,6 +37,19 @@ export interface Rules<S extends TableState, A, V extends TableView> {
   timeout(s: S, rand?: Rand): S
   dropOut(s: S, seat: Seat, why: 'forfeit' | 'timeout'): S
   view(s: S, seat: Seat | null): V
+
+  /** Fewest people a round can start with. Two, if left out. */
+  min?: number
+  /** No turns: anyone in the game may act at any time. */
+  live?: true
+  /** Live games: how long this part of the game lasts. A new key starts the clock again. */
+  clock?(s: S): { key: string; ms: number } | null
+  /** Someone sits down in the middle of a game. Leave out and they wait for the next one. */
+  join?(s: S, seat: Seat): S
+  /** Live games: true for the small, frequent actions, which travel by themselves instead of as a whole new view. */
+  quiet?(before: S, after: S, a: A): boolean
+  /** The same small action, done to what a player sees. */
+  follow?(v: V, seat: Seat, a: A): V
 }
 
 export const REDEAL_MS = 15_000 // once two players want another game, the rest get this long to join in
@@ -53,7 +66,7 @@ export function nextSeat(active: boolean[], from: Seat): Seat {
 }
 
 /** Kebab-case of each room's binding. */
-export const TABLE_PARTIES = { ludo: 'ludo-room', chess: 'chess-room', scribble: 'scribble-room', checkers: 'checkers-room', snakes: 'snakes-room', tictactoe: 'tictactoe-room', dots: 'dots-room', ayo: 'ayo-room', knowme: 'knowme-room', memory: 'memory-room' } as const
+export const TABLE_PARTIES = { ludo: 'ludo-room', chess: 'chess-room', scribble: 'scribble-room', checkers: 'checkers-room', snakes: 'snakes-room', tictactoe: 'tictactoe-room', dots: 'dots-room', ayo: 'ayo-room', knowme: 'knowme-room', memory: 'memory-room', jigsaw: 'jigsaw-room' } as const
 export type TableGameId = keyof typeof TABLE_PARTIES
 
 // --- messages between the browser and server/table/room.ts ---
@@ -80,15 +93,16 @@ export interface RoomState {
 export type ClientMsg<A> =
   | { t: 'hello'; clientId: string; name: string }
   | { t: 'start' } // host starts the first game
-  | { t: 'act'; a: A; ply: number } // ply = what the client saw
+  | { t: 'act'; a: A; ply: number } // ply = what the client saw; in live games, a number that goes up with each action
   | { t: 'react'; text: string }
   | { t: 'report'; seat: number; name: string; why: ReportReason }
   | { t: 'rename'; name: string }
   | { t: 'rematch' }
   | { t: 'leave' }
 
-export type ServerMsg<V> =
-  | { t: 'state'; room: RoomState; view: V | null; you: Seat | null; now: number }
+export type ServerMsg<V, A = unknown> =
+  | { t: 'state'; room: RoomState; view: V | null; you: Seat | null; now: number; seen?: number } // seen: your last action it includes (live games)
+  | { t: 'did'; seat: Seat; a: A }
   | { t: 'react'; from: Seat; text: string }
   | { t: 'error'; code: 'full' | 'bad-msg'; message: string }
 

@@ -1,9 +1,10 @@
 // What a game hands to TableGame.
 import type { ComponentType, ReactNode } from 'react'
-import type { createSettings, Level } from '../lib/settings'
+import type { createSettings, Level, Mode } from '../lib/settings'
 import type { Theme } from '../lib/theme'
-import type { Rules, Seat, TableGameId, TableState, TableView } from '../shared/table'
+import type { Rules, Seat, TableState, TableView } from '../shared/table'
 import type { Pieces } from '../ui/OnlineSheet'
+import type { GameId } from '../shared/games'
 import type { LevelInfo } from './Dialogs'
 
 export interface TableExtra {
@@ -21,7 +22,10 @@ export interface BoardProps<A, V> {
   me: Seat | null
   online: boolean
   canAct: boolean
-  act: (a: A) => void
+  /** In live games on one phone, say who is acting. */
+  act: (a: A, seat?: Seat) => void
+  /** Starts over: a new deal, the next level. */
+  restart: () => void
   nameOf: (s: Seat) => string
   toast: (msg: string) => void
   opponents: ReactNode
@@ -32,7 +36,7 @@ export interface BoardProps<A, V> {
 }
 
 export interface TableDef<S extends TableState, A, V extends TableView> {
-  id: TableGameId
+  id: GameId
   rules: Rules<S, A, V>
   settings: TableSettings
   Board: ComponentType<BoardProps<A, V>>
@@ -43,16 +47,28 @@ export interface TableDef<S extends TableState, A, V extends TableView> {
   bots?: string[] // names for seats 1 and up
   /** 2 to 4 at the table. Leave out for games that are always two. */
   sizes?: true
-  /** Can be played with nobody else. What the status line says then. */
+  /** Can be played with nobody else. What the status line says then. Without `bots`, it's always alone. */
   alone?: string
-  /** Only makes sense with someone you know: no computer, no strangers. */
+  /** Only some ways to play, in their own words. The first is where it opens. Leave out for all three. */
+  modes?: Partial<Record<Mode, { label: string; blurb: string }>>
+  /** No Find a player. */
   friendsOnly?: true
+  /** Everyone wins or loses together: `finish` words the result. */
+  together?: true
+  /** A new game on this device, if it needs more than the seats: today's word, your level. */
+  deal?: () => S
+  /** Kept on this device between visits. Gives back what was kept if it's still good. */
+  save?: (o: unknown) => S | null
+  /** Nothing to start over: no New game in the menu. */
+  fixed?: true
   /** Players hide things from each other, so the phone needs a cover in pass & play. */
   secret?: true
   /** Moves can be taken back against the computer and in pass & play. */
   undo?: true
   /** In the middle of a turn made of several actions: taking back goes to its start. */
   midTurn?: (s: S) => boolean
+  /** The status line, instead of whose turn it is. */
+  status?: (v: V, me: Seat | null, nameOf: (s: Seat) => string) => string
   words: { invite: string; create: string; forfeit: string; share: string }
 
   bot?: (v: V, level: Level, signal: AbortSignal) => Promise<A>
@@ -72,7 +88,7 @@ export interface TableDef<S extends TableState, A, V extends TableView> {
   react: (v: V, ctx: { me: Seat | null; quiet: boolean; say: (s: Seat, text: string) => void; toast: (msg: string) => void; nameOf: (s: Seat) => string }) => void
   /** Why it ended, for the result card. */
   reason: (v: V, nameOf: (s: Seat) => string) => string
-  /** Alone, for the result card. `best` is what recordAlone kept. */
-  finish?: (v: V) => { title: string; text: string }
+  /** The result card when nobody beats anybody. `button` replaces Play again. */
+  finish?: (v: V, toast: (msg: string) => void) => { title: string; text: string; button?: { label: string; run?: () => void } }
   totals?: (v: V) => { seat: Seat; n: number }[]
 }

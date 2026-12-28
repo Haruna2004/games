@@ -339,6 +339,7 @@ quilt.append(
 )
 
 quilt.dataset.left = String((3 - ((patches.size + 1) % 3)) % 3) // the first patch takes two
+quilt.toggleAttribute('data-odd', patches.size % 2 === 0) // two columns: it takes a whole row
 
 function render() {
   renderFriends()

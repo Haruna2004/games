@@ -2,8 +2,8 @@
 import type { ClientMsg } from '../../kit/shared/table'
 import { isInt, isStr, parseObject, parseReact, parseReport } from '../limits'
 
-export const MAX_CONNECTIONS = 10 // 4 players plus a few reconnecting sockets
-const MAX_PLY = 100_000
+export const maxConnections = (seats: number) => seats * 2 + 2 // everyone, plus reconnecting sockets
+const MAX_PLY = 1_000_000
 
 export function parseClientMsg<A>(text: string, parseAction: (o: unknown) => A | null): ClientMsg<A> | null {
   const o = parseObject(text)

@@ -177,6 +177,9 @@ body.hub {
   --cloth-ayo: #7d5a34;
   --cloth-knowme: #3f6f63;
   --cloth-memory: #585a8c;
+  --cloth-solitaire: #3f6a48;
+  --cloth-jigsaw: #4d7a8c;
+  --cloth-daily: #a86a2c;
 }
 [data-theme='dark'] {
   --seam: #2c2018;
@@ -193,6 +196,9 @@ body.hub {
   --cloth-ayo: #664828;
   --cloth-knowme: #335a51;
   --cloth-memory: #474972;
+  --cloth-solitaire: #33563b;
+  --cloth-jigsaw: #3e6474;
+  --cloth-daily: #8a5522;
 }
 .patch {
   position: relative;
@@ -254,6 +260,15 @@ body.hub {
 }
 .patch[data-game='memory'] {
   --cloth: var(--cloth-memory);
+}
+.patch[data-game='daily'] {
+  --cloth: var(--cloth-daily);
+}
+.patch[data-game='jigsaw'] {
+  --cloth: var(--cloth-jigsaw);
+}
+.patch[data-game='solitaire'] {
+  --cloth: var(--cloth-solitaire);
 }
 .patch[data-game='fabricman'] {
   --cloth: var(--cloth-fabricman);
@@ -340,6 +355,16 @@ body.hub {
   outline-color: var(--focus-ring);
 }
 
+/* two columns and a square left over: the last patch sits beside it */
+@media (max-width: 979.98px) {
+  [data-odd] .patch.is-ask {
+    grid-column: auto;
+    border-radius: 10px 10px 20px 10px;
+  }
+  [data-odd] .patch:nth-last-child(2) {
+    border-bottom-left-radius: 20px;
+  }
+}
 @media (min-width: 820px) {
   .page {
     grid-template-columns: 340px 1fr;

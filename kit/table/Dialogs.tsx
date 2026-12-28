@@ -24,6 +24,7 @@ export interface ModeWords {
   /** Can be played alone too. */
   alone?: boolean
   friendsOnly?: boolean
+  modes?: Partial<Record<Mode, { label: string; blurb: string }>>
 }
 
 export function ModeOptions({ mode, words, onPick }: { mode: Mode; words: ModeWords; onPick: (m: Mode) => void }) {
@@ -32,7 +33,8 @@ export function ModeOptions({ mode, words, onPick }: { mode: Mode; words: ModeWo
     ...(words.alone && { bot: { ...MODE_INFO.bot, label: 'Alone or vs Computer', blurb: 'Works offline.' } }),
     ...(words.friendsOnly && { online: { ...MODE_INFO.online, blurb: 'Send a friend the link.' } }),
   }
-  const modes = (Object.keys(MODE_INFO) as Mode[]).filter((m) => !(words.friendsOnly && m === 'bot'))
+  for (const m of Object.keys(words.modes ?? {}) as Mode[]) info[m] = { ...info[m], ...words.modes![m] }
+  const modes = Object.keys(words.modes ?? MODE_INFO) as Mode[]
   return (
     <div className="choice-list" role="list">
       {modes.map((m) => (

@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "e2e": "node scripts/e2e.mjs",
     "art": "node scripts/art.mjs",
+    "pictures": "node scripts/pictures.mjs",
     "stats": "bun scripts/stats.mjs",
     "feedback": "node scripts/feedback.mjs",
     "deploy": "bun run test && bun run build && node scripts/keep-assets.mjs && wrangler d1 migrations apply games-feedback --remote && wrangler deploy -c dist/games/wrangler.json"

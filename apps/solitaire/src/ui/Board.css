@@ -1,0 +1,72 @@
+[data-game='solitaire'] {
+  --tallest: 165cqw;
+}
+.soli {
+  position: relative;
+  max-height: 100%;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.soli img {
+  display: block;
+  pointer-events: none;
+}
+.soli-spot,
+.soli-card,
+.soli-stock {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.soli-card {
+  border-radius: 10%/7%;
+  box-shadow: 0 1px 3px rgba(40, 24, 10, 0.34);
+  transition: transform 0.2s cubic-bezier(0.25, 0.9, 0.35, 1);
+}
+.soli-card.is-flat {
+  box-shadow: none;
+}
+.soli-card.is-live {
+  cursor: grab;
+}
+.soli-card.is-held {
+  transition: none;
+  box-shadow: 0 9px 18px rgba(40, 24, 10, 0.4);
+  cursor: grabbing;
+}
+.soli-card.is-no img {
+  animation: soli-no 0.3s;
+}
+.soli-stock {
+  z-index: 60;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 10%;
+}
+.soli-left {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  min-width: 20px;
+  padding: 1px 5px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #3b2d20;
+  background: rgba(250, 246, 238, 0.92);
+}
+@keyframes soli-no {
+  30% {
+    transform: translateX(-4px);
+  }
+  70% {
+    transform: translateX(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .soli-card {
+    transition: none;
+  }
+}

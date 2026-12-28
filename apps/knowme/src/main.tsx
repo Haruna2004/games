@@ -19,6 +19,7 @@ const def: TableDef<State, Action, View> = {
   Help,
   pieces: (theme, size, dpr) => [getPieceSprite(0, theme, size, dpr), getPieceSprite(1, theme, size, dpr)],
   friendsOnly: true,
+  modes: { local: { label: 'Pass & play', blurb: 'One phone, passed between you.' }, online: { label: 'Online', blurb: 'Send a friend the link.' } },
   secret: true,
   words: { invite: 'Send this to someone who thinks they know you.', create: 'Get a code to share. Two players.', forfeit: 'You lose this game.', share: 'Do you know me? Let\'s find out.' },
   tone: (_, s) => s,
