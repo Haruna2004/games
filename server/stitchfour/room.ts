@@ -13,6 +13,8 @@ import { MAX_MSG_BYTES, byteSize, check, createLimiter, type Limiter } from '../
 import { MAX_CONNECTIONS, parseClientMsg } from './messages'
 import { helloName, renameTo, validPair, type AssignedNames } from '../anon'
 import { RoomChat } from '../chat'
+import { endsEvenly, holdAlarm, mayAct, said, settle, sooner, tooSlow, type Players } from '../hold'
+import type { HoldSay } from '../../kit/shared/hold'
 import { GroupReporter } from '../group'
 import { dueActions, nextAlarm, type ClockState } from './schedule'
 
@@ -51,6 +53,8 @@ export class StitchRoom extends Server<Env> {
         status: 'waiting',
         result: null,
         turnDeadline: null,
+        hold: null,
+        ask: null,
         rematch: { 1: false, 2: false },
         round: 1,
         anonymous: false,
@@ -67,6 +71,8 @@ export class StitchRoom extends Server<Env> {
     this.data.lastActive ??= Date.now() // rooms stored before cleanup existed
     this.data.room.anonymous ??= false // rooms stored before matchmaking existed
     this.data.names ??= null
+    this.data.room.hold ??= null // rooms stored before games could stand still
+    this.data.room.ask ??= null
     this.data.room.score ??= emptyScore() // rooms stored before scores existed
   }
 
@@ -135,6 +141,9 @@ export class StitchRoom extends Server<Env> {
       case 'rematch':
         if (seat) await this.rematch(seat)
         return
+      case 'hold':
+        if (seat) await this.holdSaid(seat, msg.say)
+        return
       case 'leave':
         if (seat) await this.leave(seat)
         return
@@ -167,7 +176,8 @@ export class StitchRoom extends Server<Env> {
       this.finish(other(due.forfeit), 'forfeit')
     } else if (due.timeout) {
       const turn = fromMoves(room.moves, room.starter).turn
-      this.finish(other(turn), 'timeout')
+      if (this.data.names) this.finish(other(turn), 'timeout')
+      else tooSlow(room, turn, TURN_MS, now)
     }
     await this.commit() // reschedules any remaining alarm
   }
@@ -237,7 +247,7 @@ export class StitchRoom extends Server<Env> {
   async move(conn: Connection<ConnState>, seat: Player, col: number, ply: number) {
     const { room } = this.data
     const state = fromMoves(room.moves, room.starter)
-    if (room.status !== 'playing' || state.turn !== seat || ply !== room.moves.length || !canPlay(state, col)) {
+    if (room.status !== 'playing' || state.turn !== seat || ply !== room.moves.length || !canPlay(state, col) || !mayAct(room, seat, state.turn)) {
       // Resync the client instead of trusting it.
       return this.sendState(conn)
     }
@@ -266,8 +276,19 @@ export class StitchRoom extends Server<Env> {
     await this.commit()
   }
 
+  players(): Players {
+    const { room, owners, names } = this.data
+    return { playing: room.status === 'playing', friends: !names, active: [1, 2], gone: (s) => owners[s as Player]?.goneSince ?? null }
+  }
+
+  async holdSaid(seat: Player, say: HoldSay) {
+    if (said(this.data.room, this.players(), seat, say, Date.now()) === 'end') this.finish(0, 'stopped')
+    await this.commit()
+  }
+
   async leave(seat: Player) {
     const { room } = this.data
+    if (endsEvenly(room, this.players(), seat)) this.finish(0, 'stopped')
     if (room.status === 'playing') this.finish(other(seat), 'forfeit')
     this.data.owners[seat] = null
     room.seats[seat] = null
@@ -282,7 +303,7 @@ export class StitchRoom extends Server<Env> {
     room.result = { winner, reason }
     room.turnDeadline = null
     room.rematch = { 1: false, 2: false }
-    if (room.anonymous) return
+    if (room.anonymous || reason === 'stopped') return
     room.score = addResult(room.score, winner)
     if (winner) this.group.won(this.data.owners[winner]?.clientId)
   }
@@ -304,7 +325,7 @@ export class StitchRoom extends Server<Env> {
     return {
       status: room.status,
       turnDeadline: room.turnDeadline,
-      goneSince: { 1: owners[1]?.goneSince ?? null, 2: owners[2]?.goneSince ?? null },
+      goneSince: room.hold ? { 1: null, 2: null } : { 1: owners[1]?.goneSince ?? null, 2: owners[2]?.goneSince ?? null },
       lastActive,
       live: this.liveCount(exceptId),
     }
@@ -319,8 +340,9 @@ export class StitchRoom extends Server<Env> {
   }
 
   async commit(closingId?: string) {
+    settle(this.data.room, this.players(), Date.now())
     await this.ctx.storage.put('data', this.data)
-    const at = nextAlarm(this.clock(closingId))
+    const at = sooner(nextAlarm(this.clock(closingId)), holdAlarm(this.data.room))
     if (at !== null) await this.ctx.storage.setAlarm(at)
     else await this.ctx.storage.deleteAlarm()
     if (!this.data.room.anonymous) this.group.sync(this.ctx, this.env, this.name, this.data.room.status === 'playing')

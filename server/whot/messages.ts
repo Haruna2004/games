@@ -2,6 +2,7 @@
 import { DECK, SHAPES, type Shape } from '../../apps/whot/shared/game'
 import type { ClientMsg } from '../../apps/whot/shared/protocol'
 import { isInt, isStr, parseObject, parseReact, parseReport } from '../limits'
+import { parseHold } from '../hold'
 
 export const MAX_CONNECTIONS = 10 // 4 players plus a few reconnecting sockets
 const MAX_PLY = 1000
@@ -24,6 +25,8 @@ export function parseClientMsg(text: string): ClientMsg | null {
       return { t: 'start' }
     case 'react':
       return parseReact(o)
+    case 'hold':
+      return parseHold(o)
     case 'report':
       return parseReport(o)
     case 'rename':

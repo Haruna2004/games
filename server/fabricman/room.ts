@@ -6,9 +6,11 @@ import { Game, STEP, PENALTIES, type GameEvent } from '../../apps/fabricman/src/
 import type { Difficulty } from '../../apps/fabricman/src/game/levels'
 import type { Dir } from '../../apps/fabricman/src/game/maze'
 import { cleanName, normalizeCode } from '../../kit/shared/rooms'
+import type { HoldSay } from '../../kit/shared/hold'
+import { endsEvenly, holdAlarm, parseHold, said, settle, type Clocked, type Players } from '../hold'
 import { GroupReporter } from '../group'
 import {
-  ELSEWHERE, RECONNECT_S, SNAP_EVERY, snapshot,
+  ELSEWHERE, SNAP_EVERY, snapshot,
   type ClientMsg, type RoomInfo, type RoomStatus, type Seat, type ServerMsg,
 } from '../../apps/fabricman/src/net/protocol'
 
@@ -16,7 +18,7 @@ interface SeatRec {
   clientId: string
   name: string
   ws: WebSocket | null
-  forfeitAt: number | null
+  goneAt: number | null
 }
 
 const TICK_MS = STEP * 1000
@@ -32,6 +34,7 @@ export class FabricRoom extends DurableObject<Env> {
   private rematch: [boolean, boolean] = [false, false]
   private penalty: number = PENALTIES[1]
   private difficulty: Difficulty = 'relaxed'
+  private still: Clocked = { hold: null, ask: null, turnDeadline: null }
   private result: RoomInfo['result']
   private game: Game | null = null
   private tick = 0
@@ -83,7 +86,7 @@ export class FabricRoom extends DurableObject<Env> {
         if (typeof msg.at === 'number') this.send(ws, { t: 'pong', at: msg.at, tick: this.tick })
         return
       case 'dir':
-        if (seat === null || this.status !== 'playing' || !this.game) return
+        if (seat === null || this.status !== 'playing' || !this.game || this.still.hold) return
         if (![0, 1, 2, 3].includes(msg.d) || !Number.isInteger(msg.seq)) return
         this.game.steer(msg.d as Dir, seat)
         this.acks[seat] = Math.max(this.acks[seat], msg.seq)
@@ -94,6 +97,11 @@ export class FabricRoom extends DurableObject<Env> {
         if (this.rematch[0] && this.rematch[1] && this.bothConnected()) this.startRound()
         else this.broadcastRoom()
         return
+      case 'hold': {
+        const m = parseHold(msg as unknown as Record<string, unknown>)
+        if (seat !== null && m) this.holdSaid(seat, m.say)
+        return
+      }
       case 'leave':
         if (seat !== null) this.leave(seat)
         return
@@ -122,7 +130,7 @@ export class FabricRoom extends DurableObject<Env> {
         if (PENALTIES.includes(msg.penalty as (typeof PENALTIES)[number])) this.penalty = msg.penalty!
         if (msg.difficulty === 'relaxed' || msg.difficulty === 'classic') this.difficulty = msg.difficulty
       }
-      this.seats[found as Seat] = { clientId: msg.clientId, name: '', ws: null, forfeitAt: null }
+      this.seats[found as Seat] = { clientId: msg.clientId, name: '', ws: null, goneAt: null }
       if (this.status === 'over') this.status = 'waiting' // someone new: a fresh start
       this.tally = [0, 0, 0] // a new pairing starts a fresh score
       this.result = undefined
@@ -137,13 +145,13 @@ export class FabricRoom extends DurableObject<Env> {
     }
     rec.name = cleanName(msg.name.slice(0, 64)) || 'Friend'
     rec.ws = ws
-    rec.forfeitAt = null
+    rec.goneAt = null
     meta.seat = seat
 
     if (this.status === 'waiting' && this.bothConnected()) this.startRound()
     else {
-      if (this.status === 'playing' && this.game && this.bothConnected()) this.game.paused = false
       this.broadcastRoom()
+      if (this.status === 'playing') this.startLoop()
       if (this.game) this.send(ws, { t: 's', snap: snapshot(this.game, this.tick, this.acks, []) })
     }
   }
@@ -158,15 +166,25 @@ export class FabricRoom extends DurableObject<Env> {
     if (!rec || rec.ws !== ws) return
     rec.ws = null
     if (this.status === 'playing') {
-      rec.forfeitAt = Date.now() + RECONNECT_S * 1000
-      if (this.game) this.game.paused = true
+      rec.goneAt = Date.now()
+      if (!this.seats.some((s) => s?.ws)) this.stopLoop() // nobody to play to: it picks up when someone returns
     } else if (this.status === 'waiting') {
       this.seats[seat] = null // nothing started yet: free the seat
     }
-    this.broadcastRoom() // with nobody left the loop runs on until the first to go forfeits
+    this.broadcastRoom()
+  }
+
+  private players(): Players {
+    return { playing: this.status === 'playing', friends: true, active: [0, 1], gone: (s) => this.seats[s]?.goneAt ?? null }
+  }
+
+  private holdSaid(seat: Seat, say: HoldSay) {
+    if (said(this.still, this.players(), seat, say, Date.now()) === 'end') this.finish(null, 'stopped')
+    else this.broadcastRoom()
   }
 
   private leave(seat: Seat) {
+    if (endsEvenly(this.still, this.players(), seat)) this.finish(null, 'stopped')
     if (this.status === 'playing') this.finish(seat === 0 ? 1 : 0, 'forfeit')
     const rec = this.seats[seat]
     this.seats[seat] = null
@@ -197,10 +215,10 @@ export class FabricRoom extends DurableObject<Env> {
     this.broadcastSnap()
   }
 
-  private finish(winner: Seat | null, reason: 'score' | 'forfeit') {
+  private finish(winner: Seat | null, reason: 'score' | 'forfeit' | 'stopped') {
     this.status = 'over'
     this.result = { winner, reason }
-    this.tally[winner === null ? 2 : winner]++
+    if (reason !== 'stopped') this.tally[winner === null ? 2 : winner]++
     if (winner !== null) this.group.won(this.seats[winner]?.clientId)
     this.rematch = [false, false]
     if (this.game) this.game.paused = false
@@ -224,11 +242,8 @@ export class FabricRoom extends DurableObject<Env> {
     const g = this.game
     if (!g || this.status !== 'playing') return this.stopLoop()
     const now = Date.now()
-    // forfeits for players who dropped and didn't come back
-    for (const s of [0, 1] as Seat[]) {
-      const at = this.seats[s]?.forfeitAt
-      if (at && now >= at) return this.finish(s === 0 ? 1 : 0, 'forfeit')
-    }
+    const at = holdAlarm(this.still) // a break is over, or nobody answered
+    if (at !== null && now >= at) this.broadcastRoom()
     let due = Math.floor((now - this.t0) / TICK_MS) - this.tick
     if (due > 6) {
       // we fell behind (a stall): skip ahead rather than fast-forward the game
@@ -256,16 +271,20 @@ export class FabricRoom extends DurableObject<Env> {
     return {
       code: this.code,
       status: this.status,
-      seats: this.seats.map((s) => (s ? { name: s.name, connected: !!s.ws, forfeitAt: s.forfeitAt } : null)) as RoomInfo['seats'],
+      seats: this.seats.map((s) => (s ? { name: s.name, connected: !!s.ws } : null)) as RoomInfo['seats'],
       tally: [...this.tally],
       rematch: [...this.rematch],
       penalty: this.penalty,
       difficulty: this.difficulty,
       result: this.result,
+      hold: this.still.hold,
+      ask: this.still.ask,
     }
   }
 
   private broadcastRoom() {
+    settle(this.still, this.players(), Date.now())
+    if (this.game && this.status === 'playing') this.game.paused = !!this.still.hold
     const room = this.info()
     this.group.sync(this.ctx, this.env, this.code, this.status === 'playing')
     for (const [ws, meta] of this.sockets) if (meta.seat !== null) this.send(ws, { t: 'room', room, you: meta.seat })

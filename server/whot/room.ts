@@ -1,10 +1,12 @@
 import { Server, type Connection } from 'partyserver'
-import { MAX_SEATS, apply, dropOut, isLegal, newGame, nextSeat, viewFor, type Action, type GameState, type Seat } from '../../apps/whot/shared/game'
+import { MAX_SEATS, apply, dropOut, isLegal, newGame, nextSeat, stop as stopGame, viewFor, type Action, type GameState, type Seat } from '../../apps/whot/shared/game'
 import { MAX_STRIKES, REDEAL_MS, TURN_MS, normalizeCode, type RoomState, type ServerMsg } from '../../apps/whot/shared/protocol'
 import { MAX_MSG_BYTES, byteSize, check, createLimiter, type Limiter } from '../limits'
 import { MAX_CONNECTIONS, parseClientMsg } from './messages'
 import { helloName, renameTo, validPair, type AssignedNames } from '../anon'
 import { RoomChat } from '../chat'
+import { endsEvenly, holdAlarm, mayAct, said, settle, sooner, tooSlow, type Players } from '../hold'
+import type { HoldSay, HoldState } from '../../kit/shared/hold'
 import { GroupReporter } from '../group'
 import { dueActions, nextAlarm, type ClockState } from './schedule'
 
@@ -14,7 +16,7 @@ interface Owner {
   goneSince: number | null // set while disconnected
 }
 
-interface Stored {
+interface Stored extends HoldState {
   game: GameState | null // every hand and the market: never sent whole
   owners: (Owner | null)[]
   status: RoomState['status']
@@ -49,6 +51,8 @@ export class WhotRoom extends Server<Env> {
       owners: perSeat(null),
       status: 'waiting',
       turnDeadline: null,
+      hold: null,
+      ask: null,
       ready: perSeat(false),
       dealAt: null,
       strikes: perSeat(0),
@@ -62,6 +66,8 @@ export class WhotRoom extends Server<Env> {
 
   async onStart() {
     this.data = (await this.ctx.storage.get<Stored>('data')) ?? this.freshData()
+    this.data.hold ??= null // rooms stored before games could stand still
+    this.data.ask ??= null
   }
 
   onConnect(conn: Connection<ConnState>) {
@@ -129,6 +135,8 @@ export class WhotRoom extends Server<Env> {
         this.data.ready[seat] = true
         this.dealIfReady()
         return this.commit()
+      case 'hold':
+        return this.holdSaid(seat, msg.say)
       case 'leave':
         return this.leave(seat)
     }
@@ -212,7 +220,7 @@ export class WhotRoom extends Server<Env> {
 
   async act(conn: Connection<ConnState>, seat: Seat, ply: number, action: Action) {
     const { game } = this.data
-    if (!game || game.turn !== seat || game.ply !== ply || !isLegal(game, action)) return this.sendState(conn) // resync, don't trust
+    if (!game || game.turn !== seat || game.ply !== ply || !isLegal(game, action) || !mayAct(this.data, seat, game.turn)) return this.sendState(conn) // resync, don't trust
     this.data.strikes[seat] = 0
     this.advance(apply(game, action))
     await this.commit()
@@ -222,7 +230,10 @@ export class WhotRoom extends Server<Env> {
   timeout() {
     const { game, strikes } = this.data
     if (!game) return
-    if (++strikes[game.turn] >= MAX_STRIKES) this.drop(game.turn)
+    if (++strikes[game.turn] >= MAX_STRIKES) {
+      if (this.data.names) this.drop(game.turn)
+      else tooSlow(this.data, game.turn, TURN_MS, Date.now())
+    }
     else this.advance(apply(game, { t: 'draw' }, 'timeout'))
   }
 
@@ -230,7 +241,32 @@ export class WhotRoom extends Server<Env> {
     if (this.inGame(seat)) this.advance(dropOut(this.data.game!, seat))
   }
 
+  players(): Players {
+    const { owners, game, names, status } = this.data
+    return {
+      playing: status === 'playing',
+      friends: !names,
+      active: game ? game.active.flatMap((on, i) => (on ? [i] : [])) : [],
+      gone: (s) => owners[s]?.goneSince ?? null,
+    }
+  }
+
+  async holdSaid(seat: Seat, say: HoldSay) {
+    const d = this.data
+    const todo = said(d, this.players(), seat, say, Date.now())
+    if (todo === 'end') this.stop()
+    else if (todo === 'skip') this.drop(d.hold!.seat)
+    else if (todo === 'wait') d.strikes[d.game!.turn] = 0
+    await this.commit()
+  }
+
+  /** Left there: nobody wins. */
+  stop() {
+    this.advance(stopGame(this.data.game!))
+  }
+
   async leave(seat: Seat) {
+    if (endsEvenly(this.data, this.players(), seat)) this.stop()
     this.drop(seat)
     this.data.owners[seat] = null
     this.data.ready[seat] = false
@@ -312,7 +348,7 @@ export class WhotRoom extends Server<Env> {
     const { status, turnDeadline, dealAt, owners, lastActive } = this.data
     return {
       status, turnDeadline, dealAt, lastActive,
-      goneSince: owners.map((o, i) => (o && this.inGame(i) ? o.goneSince : null)),
+      goneSince: owners.map((o, i) => (o && this.inGame(i) && !this.data.hold ? o.goneSince : null)),
       live: this.liveCount(exceptId),
     }
   }
@@ -326,8 +362,9 @@ export class WhotRoom extends Server<Env> {
   }
 
   async commit(closingId?: string) {
+    settle(this.data, this.players(), Date.now())
     await this.ctx.storage.put('data', this.data)
-    const at = nextAlarm(this.clock(closingId))
+    const at = sooner(nextAlarm(this.clock(closingId)), holdAlarm(this.data))
     if (at !== null) await this.ctx.storage.setAlarm(at)
     else await this.ctx.storage.deleteAlarm()
     if (!this.data.names) this.group.sync(this.ctx, this.env, this.name, this.data.status === 'playing')
@@ -343,6 +380,8 @@ export class WhotRoom extends Server<Env> {
       host: this.host(),
       status: d.status,
       turnDeadline: d.turnDeadline,
+      hold: d.hold,
+      ask: d.ask,
       ready: d.ready,
       round: d.round,
       anonymous: !!d.names,

@@ -1,0 +1,83 @@
+.stage {
+  position: relative;
+}
+.hold {
+  position: absolute;
+  inset: 54px 0 62px; /* the top row and your own label stay in reach */
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  padding: 0 12px;
+  pointer-events: none;
+}
+.hold-card {
+  position: relative;
+  pointer-events: auto;
+  width: min(100%, 340px);
+  padding: 22px 20px 18px;
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+  animation: hold-in 0.22s ease-out;
+}
+.hold-card::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 1.5px dashed var(--stitch);
+  border-radius: 11px;
+  pointer-events: none;
+}
+.hold-card > * {
+  position: relative;
+}
+.hold-card h2 {
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-family: var(--font-display);
+  font-size: 22px;
+  line-height: 1.2;
+}
+.hold-card p {
+  margin: 0;
+  max-width: 260px;
+  font-size: 14.5px;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.hold-card .btn-row {
+  align-self: stretch;
+  margin-top: 6px;
+}
+.hold-card .btn-row:empty {
+  display: none;
+}
+/* a pause hides the game, so nobody gets extra time to think */
+.app[data-paused] .stage > :not(.controls, .bottom, .hold),
+.app[data-paused] .bottom .result {
+  visibility: hidden;
+}
+.app[data-paused] .stage > :not(.controls, .bottom, .hold) * {
+  visibility: hidden !important;
+}
+@keyframes hold-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hold-card {
+    animation: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .hold {
+    inset: 0;
+  }
+}

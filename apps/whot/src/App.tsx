@@ -1,5 +1,6 @@
 // Whot: one table screen + sheets. Wires vs Computer, Pass & play and Online.
 // Every mode ends up as a View (what one seat may know), so the table never cares which it is.
+import { useHold } from '@kit/ui/useHold'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { DECK, MAX_SEATS, apply, fits, isLegal, newGame, nextSeat, viewFor, type Action, type GameState, type Seat, type Shape, type View } from '../shared/game'
@@ -279,6 +280,7 @@ export default function App() {
     if (!overKey || !result || !view || recorded.current === overKey) return
     if (sawPlaying.current !== overKey) return // joined an already-finished game
     recorded.current = overKey
+    if (result.reason === 'stopped') return track('game_abandon', { mode, moves: view.ply })
     const w = result.winner
     if (started.current?.key === overKey)
       track('game_end', {
@@ -319,6 +321,19 @@ export default function App() {
     if (linkRoom) track('room_join') // opened an invite link
   }, [])
 
+  // --- standing still: someone is away or out of time, or it's a break
+  const hold = useHold({
+    room: isOnline ? room : null,
+    you,
+    inGame: view?.active.filter(Boolean).length ?? 0,
+    clockSkew: online.clockSkew,
+    nameOf,
+    say: online.hold,
+    toast: showToast,
+    noPause: !inGame,
+    onLeave: () => goHome(),
+  })
+
   const newRound = (forMode: Mode = mode, players = getSettings().players) => {
     const n = forMode === 'local' ? players.local : players.bot
     setGame((g) => deal(n, nextSeat(Array.from({ length: MAX_SEATS }, (_, i) => i < n), g.starter)))
@@ -347,6 +362,7 @@ export default function App() {
 
   const guard = (action: () => void, local?: Pick<ConfirmInfo, 'title' | 'ok'>) => {
     if (!inProgress) return action()
+    const even = hold.stopped && !hold.paused && view!.active.filter(Boolean).length === 2 // they're not there to win it
     const go = () => {
       if (!isOnline) abandon() // online leaves are counted in exitOnline / goOnline
       action()
@@ -354,7 +370,7 @@ export default function App() {
     setSheet({
       id: 'confirm',
       info: isOnline
-        ? { title: 'Leave and forfeit?', body: 'Your cards go back under the market and you lose this game.', ok: 'Leave game', danger: true, onOk: go }
+        ? even ? { title: 'Leave this game?', body: 'Nobody loses.', ok: 'Leave game', danger: true, onOk: go } : { title: 'Leave and forfeit?', body: 'Your cards go back under the market and you lose this game.', ok: 'Leave game', danger: true, onOk: go }
         : { title: 'Start a new game?', body: 'The game in progress will be lost.', ok: 'New game', ...local, onOk: go },
     })
   }
@@ -446,7 +462,8 @@ export default function App() {
   }
 
   // back to all the games. Friends stay in the group, so they can pick what's next.
-  const goHome = () =>
+  const goHome = () => {
+    if (hold.paused) return location.assign(`/?room=${code}`) // the game waits
     guard(
       () => {
         if (!friends) exitOnline()
@@ -456,6 +473,7 @@ export default function App() {
       },
       { title: 'Leave this game?', ok: 'Leave game' },
     )
+  }
 
   const share = async () => {
     if (!code) return
@@ -491,7 +509,7 @@ export default function App() {
   const coverKey = `${gameKey}:${view?.seat}`
   const faceUp = mode !== 'local' || over || shownTo === coverKey
   const yourTurn = !!view && !over && !pending && view.turn === view.seat && view.active[view.seat!]
-  const canAct = yourTurn && faceUp && (!isOnline || (room?.status === 'playing' && online.link === 'open'))
+  const canAct = yourTurn && faceUp && (!isOnline || (room?.status === 'playing' && online.link === 'open' && !hold.stopped))
 
   const act = (a: Action) => {
     if (!canAct) return
@@ -550,8 +568,9 @@ export default function App() {
   else if (result) {
     const w = result.winner
     statusSeat = w
-    statusText = w === null ? 'Draw' : w === me ? 'You win!' : `${nameOf(w)} wins!`
+    statusText = result.reason === 'stopped' ? 'Game ended' : w === null ? 'Draw' : w === me ? 'You win!' : `${nameOf(w)} wins!`
   } else if (isOnline && online.link !== 'open') statusText = 'Reconnecting…'
+  else if (hold.status) statusText = hold.status
   else if (view) {
     const t = view.turn < 0 ? null : view.turn
     statusSeat = t
@@ -605,7 +624,7 @@ export default function App() {
   let handOverlay: ReactNode = null
   if (result && showCard) {
     const w = result.winner
-    const why = result.reason === 'forfeit' ? 'Everyone else left' : result.reason === 'count' ? 'Market finished, lowest count wins' : result.reason === 'draw' ? 'Market finished, counts tied' : ''
+    const why = result.reason === 'stopped' ? 'Nobody won this one' : result.reason === 'forfeit' ? 'Everyone else left' : result.reason === 'count' ? 'Market finished, lowest count wins' : result.reason === 'draw' ? 'Market finished, counts tied' : ''
     const table = view!.active.flatMap((on, s) => (on ? [s] : [])).sort((a, b) => result.totals[a] - result.totals[b])
     const ready = room?.ready ?? []
     const others = room ? room.seats.filter((s, i) => s?.connected && i !== you).length : 0
@@ -634,7 +653,7 @@ export default function App() {
         role="status"
       >
         <div className="result-text">
-          <h2 className="result-title">{w === null ? "It's a draw" : w === me ? 'You win!' : `${nameOf(w)} wins!`}</h2>
+          <h2 className="result-title">{result.reason === 'stopped' ? 'Game ended' : w === null ? "It's a draw" : w === me ? 'You win!' : `${nameOf(w)} wins!`}</h2>
           {sub && <p className="result-sub">{sub}</p>}
         </div>
         <ul className="totals" aria-label="Points left in hand">
@@ -731,7 +750,7 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className="app" data-paused={hold.paused || undefined}>
       <main className="stage">
         <div className="controls">
           {isOnline ? (
@@ -771,6 +790,8 @@ export default function App() {
             )
           }
         />
+
+        {hold.card}
 
         <div className="bottom">
           <NameLabel
@@ -827,6 +848,7 @@ export default function App() {
             settings={settings}
             mode={mode}
             canNewGame={!isOnline}
+            hold={hold.button && { ...hold.button, run: () => (hold.button!.run(), close()) }}
             onHome={goHome}
             onNewGame={() =>
               guard(() => {

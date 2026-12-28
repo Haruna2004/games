@@ -5,6 +5,7 @@
 //  - keep a local Game (`view`) the renderer can draw like any other game.
 import { Game, STEP, type GameEvent } from '../game/game'
 import { level } from '../game/levels'
+import type { HoldSay } from '../../../../kit/shared/hold'
 import type { Dir } from '../game/maze'
 import {
   ELSEWHERE, ROOM_PATH, applyHero, applyState,
@@ -182,10 +183,14 @@ export class Online {
 
   steer(d: Dir) {
     const p = this.sim.players[this.you]
-    if (!p || !this.sim.alive(p)) return
+    if (!p || !this.sim.alive(p) || this.room?.hold) return
     p.hero.want = d
     this.inputs.push({ seq: ++this.seq, d, tick: this.tick + 1 })
     this.send({ t: 'dir', d, seq: this.seq })
+  }
+
+  hold(say: HoldSay) {
+    this.send({ t: 'hold', say })
   }
 
   rematch() {
@@ -231,6 +236,16 @@ export class Online {
     if (!me) return
     const ack = me[13]
     this.inputs = this.inputs.filter((i) => i.seq > ack)
+    if (this.room?.hold) {
+      // standing still: nothing to predict
+      applyHero(this.sim, this.you, me)
+      const { x, y } = this.sim.players[this.you].hero
+      this.prev = { x, y }
+      this.err = { x: 0, y: 0 }
+      this.inputs = []
+      this.tick = s.tick
+      return
+    }
     const before = { ...this.drawn() }
 
     const target = Math.floor(this.serverTick() + this.oneWay / TICK_MS + LEAD_TICKS)
@@ -282,7 +297,7 @@ export class Online {
     const target = Math.floor(exact)
     const h = this.sim.players[this.you].hero
     if (target - this.tick > 30) this.tick = target - 1 // came back from the background
-    while (this.tick < target) {
+    while (this.tick < target && !this.room?.hold) {
       this.tick++
       for (const i of this.inputs) if (i.tick === this.tick) h.want = i.d
       this.prev = { x: h.x, y: h.y }
@@ -348,11 +363,5 @@ export class Online {
       hero.moving = hb[4] === 1
       hero.walk = lerp(ha[6], hb[6])
     })
-  }
-
-  /** Seconds until a dropped player forfeits, for the seat that's away, or null. */
-  awayFor(seat: Seat): number | null {
-    const at = this.room?.seats[seat]?.forfeitAt
-    return at ? Math.max(0, Math.ceil((at - Date.now()) / 1000)) : null
   }
 }

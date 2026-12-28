@@ -2,6 +2,7 @@ import { PartySocket } from 'partysocket'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Player } from '../../shared/game'
 import type { ReportReason } from '@kit/shared/chat'
+import type { HoldSay } from '@kit/shared/hold'
 import { voiceSeat } from '@kit/shared/voice'
 import { PARTY, type ClientMsg, type RoomState, type ServerMsg } from '../../shared/protocol'
 
@@ -22,6 +23,7 @@ export interface OnlineRoom {
   rematch: () => void
   rename: (name: string) => void
   leave: () => void
+  hold: (say: HoldSay) => void
 }
 
 /** Connects to an online room while `code` is set. */
@@ -104,6 +106,7 @@ export function useOnlineRoom(code: string | null, name: string, clientId: strin
     rematch: () => send({ t: 'rematch' }),
     rename: (n) => send({ t: 'rename', name: n }),
     leave: () => send({ t: 'leave' }),
+    hold: (say) => send({ t: 'hold', say }),
   }
 }
 

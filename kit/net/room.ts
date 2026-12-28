@@ -2,6 +2,7 @@
 import { PartySocket } from 'partysocket'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReportReason } from '../shared/chat'
+import type { HoldSay } from '../shared/hold'
 import { voiceSeat } from '../shared/voice'
 import type { ClientMsg, RoomState, Rules, Seat, ServerMsg, TableState, TableView } from '../shared/table'
 
@@ -22,6 +23,7 @@ export interface TableRoom<A, V> {
   rematch: () => void
   rename: (name: string) => void
   leave: () => void
+  hold: (say: HoldSay) => void
 }
 
 /** Connects while `code` is set. */
@@ -116,5 +118,6 @@ export function useTableRoom<S extends TableState, A, V extends TableView>(party
     rematch: () => send({ t: 'rematch' }),
     rename: (n) => send({ t: 'rename', name: n }),
     leave: () => send({ t: 'leave' }),
+    hold: (say) => send({ t: 'hold', say }),
   }
 }

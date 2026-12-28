@@ -47,7 +47,7 @@ export type Event =
   | { k: 'skip'; seat: Seat }
   | { k: 'out'; seat: Seat }
 
-export type EndReason = 'empty' | 'count' | 'draw' | 'forfeit'
+export type EndReason = 'empty' | 'count' | 'draw' | 'forfeit' | 'stopped'
 
 export interface Result {
   winner: Seat | null // null = draw
@@ -212,6 +212,9 @@ function draw(g: GameState, seat: Seat, want: number, why: DrawWhy) {
   g.hands[seat] = [...g.hands[seat], ...g.market.splice(-n).reverse()]
   g.events.push({ k: 'draw', seat, n, why })
 }
+
+/** Everyone agreed to leave it there. */
+export const stop = (g: GameState): GameState => finish({ ...g }, null, 'stopped')
 
 /** Market finished: everyone counts their cards and the lowest total wins. */
 function countIfDry(g: GameState): GameState {

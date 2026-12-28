@@ -1,4 +1,5 @@
 // Stitch Four: one game screen + sheets. Wires vs Computer, Pass & play and Online.
+import { useHold } from '@kit/ui/useHold'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import {
@@ -256,6 +257,7 @@ export default function App() {
     if (!overKey || !outcome || recorded.current === overKey) return
     if (isOnline && sawPlaying.current !== overKey) return // joined an already-finished game
     recorded.current = overKey
+    if (outcome.reason === 'stopped') return track('game_abandon', { mode, moves: state.moves.length })
     trackEnd(outcome)
     const quick = outcome.reason === 'timeout' || outcome.reason === 'forfeit'
     if (quick) playOutcome(outcome, me)
@@ -268,7 +270,7 @@ export default function App() {
   const [cardKey, setCardKey] = useState<string | null>(null)
   useEffect(() => {
     if (!overKey) return setCardKey(null)
-    const quick = outcome?.reason === 'timeout' || outcome?.reason === 'forfeit'
+    const quick = outcome?.reason === 'timeout' || outcome?.reason === 'forfeit' || outcome?.reason === 'stopped'
     const t = setTimeout(() => setCardKey(overKey), quick ? 250 : reduce ? 500 : 1150)
     return () => clearTimeout(t)
   }, [overKey])
@@ -289,6 +291,18 @@ export default function App() {
     if (badRoomLink) showToast("That room link doesn't look right")
     if (linkRoom) track('room_join') // opened an invite link
   }, [])
+
+  // --- standing still: your friend is away or out of time, or it's a break
+  const hold = useHold({
+    room: isOnline ? room : null,
+    you,
+    inGame: 2,
+    clockSkew: online.clockSkew,
+    nameOf: (s) => (s === you ? 'You' : oppName),
+    say: online.hold,
+    toast: showToast,
+    onLeave: () => goHome(),
+  })
 
   const newRound = useCallback(() => {
     setGame((g) => newGame(other(g.starter)))
@@ -325,7 +339,7 @@ export default function App() {
     setSheet({
       id: 'confirm',
       info: isOnline
-        ? { title: 'Leave and forfeit?', body: `${oppName} wins this game if you leave now.`, ok: 'Leave game', danger: true, onOk: go }
+        ? hold.stopped && !hold.paused ? { title: 'Leave this game?', body: 'Nobody loses.', ok: 'Leave game', danger: true, onOk: go } : { title: 'Leave and forfeit?', body: `${oppName} wins this game if you leave now.`, ok: 'Leave game', danger: true, onOk: go }
         : { title: 'Start a new game?', body: 'The game in progress will be unpicked.', ok: 'New game', ...local, onOk: go },
     })
   }
@@ -417,7 +431,8 @@ export default function App() {
   }
 
   // back to all the games. Friends stay in the group, so they can pick what's next.
-  const goHome = () =>
+  const goHome = () => {
+    if (hold.paused) return location.assign(`/?room=${code}`) // the game waits
     guard(
       () => {
         if (!friends) exitOnline()
@@ -427,6 +442,7 @@ export default function App() {
       },
       { title: 'Leave this game?', ok: 'Leave game' },
     )
+  }
 
   const share = async () => {
     if (!code) return
@@ -521,9 +537,12 @@ export default function App() {
     const w = outcome.winner
     statusPlayer = w || null
     statusText =
-      w === 0 ? 'Draw' : w === me ? 'You win!' : mode === 'bot' ? 'Computer wins' : mode === 'local' ? `${names[w]} wins!` : `${oppName} wins`
+      outcome.reason === 'stopped' ? 'Game ended' : w === 0 ? 'Draw' : w === me ? 'You win!' : mode === 'bot' ? 'Computer wins' : mode === 'local' ? `${names[w]} wins!` : `${oppName} wins`
   } else if (isOnline && online.link !== 'open') {
     statusText = 'Reconnecting…'
+  } else if (hold.status) {
+    statusText = hold.status
+    statusPlayer = null
   } else {
     const t = state.turn
     statusText = mode === 'bot' ? (t === 1 ? 'Your turn' : "Computer's turn") : mode === 'local' ? `${names[t]}'s turn` : t === you ? 'Your turn' : `${oppName}'s turn`
@@ -536,7 +555,7 @@ export default function App() {
       ? game.turn === 1
       : mode === 'local'
         ? true
-        : room?.status === 'playing' && online.link === 'open' && onlineState.turn === you && !pending)
+        : room?.status === 'playing' && online.link === 'open' && !hold.stopped && onlineState.turn === you && !pending)
 
   // --- labels
   const activeFor = (p: Player) =>
@@ -626,7 +645,9 @@ export default function App() {
       }
       const opts = {
         title:
-          w === 0
+          outcome.reason === 'stopped'
+            ? 'Game ended'
+            : w === 0
             ? "It's a draw"
             : w === you
               ? `You win${why || '!'}`
@@ -698,7 +719,7 @@ export default function App() {
   }
 
   return (
-    <div className="app">
+    <div className="app" data-paused={hold.paused || undefined}>
       <main className="stage">
         <div className="controls">
           {isOnline ? (
@@ -754,6 +775,8 @@ export default function App() {
             )}
           </AnimatePresence>
         </div>
+
+        {hold.card}
 
         <div className="bottom">
           <AnimatePresence mode="wait" initial={false}>
@@ -865,6 +888,7 @@ export default function App() {
             settings={settings}
             mode={mode}
             canNewGame={!isOnline}
+            hold={hold.button && { ...hold.button, run: () => (hold.button!.run(), close()) }}
             onHome={goHome}
             onNewGame={() =>
               guard(() => {

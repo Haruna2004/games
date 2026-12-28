@@ -29,6 +29,8 @@ interface Props {
   best?: number // alone
   canNewGame: boolean
   matched: boolean // in a matched game your name is hidden behind a random one
+  /** Online with friends: pause, or end a game that stands still. */
+  hold?: { label: string; off?: boolean; run: () => void } | null
   onHome: () => void
   onNewGame: () => void
   onMode: (m: Mode) => void
@@ -40,7 +42,7 @@ interface Props {
   onClose: () => void
 }
 
-export function Menu({ title, game, levels, players, rules, settings, mode, solo, words = {}, best, canNewGame, matched, onHome, onNewGame, onMode, onLevel, onPlayers, onRename, onClose }: Props) {
+export function Menu({ title, game, levels, players, rules, settings, mode, solo, words = {}, best, canNewGame, matched, hold, onHome, onNewGame, onMode, onLevel, onPlayers, onRename, onClose }: Props) {
   const [name, setName] = useState(settings.name)
   const [installable, setInstallable] = useState(canPromptInstall)
   const commitName = () => {
@@ -75,6 +77,11 @@ export function Menu({ title, game, levels, players, rules, settings, mode, solo
         <button type="button" className="btn" onClick={onHome}>
           <PatchesIcon /> All games
         </button>
+        {hold && (
+          <button type="button" className="btn" onClick={hold.run} disabled={hold.off}>
+            {hold.label}
+          </button>
+        )}
         {canNewGame && (
           <button type="button" className="btn is-primary" onClick={onNewGame}>
             New game

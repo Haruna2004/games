@@ -790,3 +790,9 @@ a.btn {
 .card .seg button {
   padding: 9px 9px;
 }
+
+/* two buttons side by side, on one line each */
+.card.room .row .btn {
+  white-space: nowrap;
+  padding-inline: 8px;
+}

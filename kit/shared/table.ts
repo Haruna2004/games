@@ -2,6 +2,7 @@
 // A game is a set of pure functions; the screen (kit/table) and the room (server/table) do the rest.
 import type { ReportReason } from './chat'
 import type { REASONS } from './events'
+import type { HoldMsg, HoldState } from './hold'
 
 export type Seat = number // 0-based
 
@@ -44,6 +45,10 @@ export interface Rules<S extends TableState, A, V extends TableView> {
   live?: true
   /** Live games: how long this part of the game lasts. A new key starts the clock again. */
   clock?(s: S): { key: string; ms: number } | null
+  /** Plays on when a friend drops, instead of waiting for them. */
+  carryOn?: true
+  /** No breaks: there is nothing to stop. */
+  noPause?: true
   /** Someone sits down in the middle of a game. Leave out and they wait for the next one. */
   join?(s: S, seat: Seat): S
   /** Live games: true for the small, frequent actions, which travel by themselves instead of as a whole new view. */
@@ -77,7 +82,7 @@ export interface SeatInfo {
 }
 
 /** What everyone in the room may know. The game itself travels as each player's own view. */
-export interface RoomState {
+export interface RoomState extends HoldState {
   code: string
   seats: (SeatInfo | null)[]
   cap: number // seats in use: 2 for matched rooms
@@ -99,6 +104,7 @@ export type ClientMsg<A> =
   | { t: 'rename'; name: string }
   | { t: 'rematch' }
   | { t: 'leave' }
+  | HoldMsg
 
 export type ServerMsg<V, A = unknown> =
   | { t: 'state'; room: RoomState; view: V | null; you: Seat | null; now: number; seen?: number } // seen: your last action it includes (live games)

@@ -2,17 +2,17 @@
 // The server runs the real game; the browser predicts its own hero and draws the rest.
 import type { Game, GameEvent, MothMode, Phase } from '../game/game'
 import type { BonusKind, Difficulty } from '../game/levels'
+import type { HoldMsg, HoldState } from '../../../../kit/shared/hold'
 import type { Dir } from '../game/maze'
 
 export const ROOM_PATH = '/parties/fabric-room/' // + code, upgraded to a WebSocket
 export const SNAP_EVERY = 3 // server ticks per snapshot: 20 a second
 export const ELSEWHERE = 'Opened elsewhere' // close reason: the seat moved to a newer tab
-export const RECONNECT_S = 30 // a dropped player has this long before forfeiting
 
 export type Seat = 0 | 1
 export type RoomStatus = 'waiting' | 'playing' | 'over'
 
-export interface RoomInfo {
+export interface RoomInfo extends HoldState {
   code: string
   status: RoomStatus
   /** Who is in each seat right now. */
@@ -23,14 +23,12 @@ export interface RoomInfo {
   penalty: number
   difficulty: Difficulty
   /** Last round's result: winning seat, null for a draw, undefined before the first. */
-  result?: { winner: Seat | null; reason: 'score' | 'forfeit' }
+  result?: { winner: Seat | null; reason: 'score' | 'forfeit' | 'stopped' }
 }
 
 export interface SeatInfo {
   name: string
   connected: boolean
-  /** Epoch ms when a disconnected player forfeits. */
-  forfeitAt: number | null
 }
 
 export type ClientMsg =
@@ -38,6 +36,7 @@ export type ClientMsg =
   | { t: 'dir'; d: Dir; seq: number }
   | { t: 'rematch' }
   | { t: 'leave' }
+  | HoldMsg
   | { t: 'ping'; at: number }
 
 export type ServerMsg =

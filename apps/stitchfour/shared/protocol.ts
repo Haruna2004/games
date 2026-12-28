@@ -1,6 +1,7 @@
 // Messages between the browser and the online room (server/stitchfour/room.ts).
 export * from '../../../kit/shared/rooms'
 import type { ReportReason } from '../../../kit/shared/chat'
+import type { HoldMsg, HoldState } from '../../../kit/shared/hold'
 import type { Player } from './game'
 
 export const PARTY = 'stitch-room' // kebab-case of the StitchRoom binding
@@ -19,14 +20,14 @@ export const REACTIONS = [
   '🙄',
 ] as const
 
-export type EndReason = 'four' | 'draw' | 'timeout' | 'forfeit'
+export type EndReason = 'four' | 'draw' | 'timeout' | 'forfeit' | 'stopped'
 
 export interface Seat {
   name: string
   connected: boolean
 }
 
-export interface RoomState {
+export interface RoomState extends HoldState {
   code: string
   seats: { 1: Seat | null; 2: Seat | null }
   moves: number[]
@@ -60,6 +61,7 @@ export type ClientMsg =
   | { t: 'rename'; name: string }
   | { t: 'rematch' }
   | { t: 'leave' }
+  | HoldMsg
 
 export type ServerMsg =
   | { t: 'state'; room: RoomState; you: Player | null; now: number }

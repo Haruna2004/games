@@ -1,6 +1,7 @@
 // Messages between the browser and the online room (server/whot/room.ts).
 export * from '../../../kit/shared/rooms'
 import type { ReportReason } from '../../../kit/shared/chat'
+import type { HoldMsg, HoldState } from '../../../kit/shared/hold'
 import type { Seat, Shape, View } from './game'
 
 export const PARTY = 'whot-room' // kebab-case of the WhotRoom binding
@@ -27,7 +28,7 @@ export interface SeatInfo {
 }
 
 /** What everyone in the room may know. Cards travel separately, in each player's own View. */
-export interface RoomState {
+export interface RoomState extends HoldState {
   code: string
   seats: (SeatInfo | null)[] // MAX_SEATS long
   cap: number // seats in use: 2 for matched rooms
@@ -50,6 +51,7 @@ export type ClientMsg =
   | { t: 'rename'; name: string }
   | { t: 'rematch' }
   | { t: 'leave' }
+  | HoldMsg
 
 export type ServerMsg =
   | { t: 'state'; room: RoomState; view: View | null; you: Seat | null; now: number }

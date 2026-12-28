@@ -117,6 +117,7 @@ export const rules: Rules<State, Action, View> = {
   turnMs: 0,
   strikes: 0,
   live: true,
+  carryOn: true,
 
   clock: (s) => ({ key: `${s.round}${s.phase}${s.step}`, ms: s.phase === 'pick' ? PICK_MS : s.phase === 'show' ? SHOW_MS : STEPS_MS[s.step] }),
 

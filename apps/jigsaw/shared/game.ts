@@ -52,6 +52,8 @@ export const rules: Rules<State, Action, View> = {
   turnMs: 0,
   strikes: 0,
   live: true,
+  carryOn: true,
+  noPause: true,
   clock: () => null,
 
   newGame: (active, starter, rand: Rand = Math.random) => ({ active, starter, turn: starter, ply: 0, result: null, pic: null, n: 0, cut: Math.floor(rand() * 1e9), at: [], by: [], held: [] }),

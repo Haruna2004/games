@@ -6,6 +6,8 @@ import { CALM, LIVE, MAX_MSG_BYTES, byteSize, check, createLimiter, type Limiter
 import { maxConnections, parseClientMsg } from './messages'
 import { helloName, renameTo, validPair, type AssignedNames } from '../anon'
 import { RoomChat } from '../chat'
+import { endsEvenly, holdAlarm, mayAct, said, settle, sooner, tooSlow, type Players } from '../hold'
+import type { HoldSay, HoldState } from '../../kit/shared/hold'
 import { GroupReporter } from '../group'
 import { dueActions, nextAlarm, type ClockState } from '../whot/schedule'
 
@@ -15,7 +17,7 @@ interface Owner {
   goneSince: number | null // set while disconnected
 }
 
-interface Stored<S> {
+interface Stored<S> extends HoldState {
   game: S | null // may hold secrets: never sent whole
   owners: (Owner | null)[]
   status: RoomState['status']
@@ -66,6 +68,8 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
       owners: this.perSeat(null),
       status: 'waiting',
       turnDeadline: null,
+      hold: null,
+      ask: null,
       ready: this.perSeat(false),
       dealAt: null,
       strikes: this.perSeat(0),
@@ -80,6 +84,8 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
   async onStart() {
     await this.prepare()
     this.data = (await this.ctx.storage.get<Stored<S>>('data')) ?? this.freshData()
+    this.data.hold ??= null // rooms stored before games could stand still
+    this.data.ask ??= null
   }
 
   /** Anything the rules need before they can judge a move. */
@@ -150,6 +156,8 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
         this.data.ready[seat] = true
         this.dealIfReady()
         return this.commit()
+      case 'hold':
+        return this.holdSaid(seat, msg.say)
       case 'leave':
         return this.leave(seat)
     }
@@ -235,7 +243,7 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
   async act(conn: Connection<ConnState>, seat: Seat, ply: number, action: A) {
     const { game } = this.data
     const { live } = this.rules
-    if (this.data.status !== 'playing' || !game || (!live && game.ply !== ply) || !this.rules.legal(game, seat, action)) return this.sendState(conn) // resync, don't trust
+    if (this.data.status !== 'playing' || !game || (!live && game.ply !== ply) || !this.rules.legal(game, seat, action) || !mayAct(this.data, seat, game.turn)) return this.sendState(conn) // resync, don't trust
     this.data.strikes[seat] = 0
     const next = this.rules.apply(game, seat, action)
     this.advance(next)
@@ -252,7 +260,10 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
     const { game, strikes } = this.data
     if (!game) return
     if (this.rules.live) this.advance(this.rules.timeout(game))
-    else if (++strikes[game.turn] >= this.rules.strikes) this.drop(game.turn, 'timeout')
+    else if (++strikes[game.turn] >= this.rules.strikes) {
+      if (this.data.names) this.drop(game.turn, 'timeout')
+      else tooSlow(this.data, game.turn, this.rules.turnMs, Date.now())
+    }
     else this.advance(this.rules.timeout(game))
   }
 
@@ -260,7 +271,34 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
     if (this.inGame(seat)) this.advance(this.rules.dropOut(this.data.game!, seat, why))
   }
 
+  players(): Players {
+    const { owners, game, names, status } = this.data
+    return {
+      playing: status === 'playing',
+      friends: !names,
+      active: game ? game.active.flatMap((on, i) => (on ? [i] : [])) : [],
+      gone: (s) => owners[s]?.goneSince ?? null,
+      carryOn: this.rules.carryOn,
+      noPause: this.rules.noPause,
+    }
+  }
+
+  async holdSaid(seat: Seat, say: HoldSay) {
+    const d = this.data
+    const todo = said(d, this.players(), seat, say, Date.now())
+    if (todo === 'end') this.stop()
+    else if (todo === 'skip') this.drop(d.hold!.seat)
+    else if (todo === 'wait') d.strikes[d.game!.turn] = 0
+    await this.commit()
+  }
+
+  /** Left there: nobody wins. */
+  stop() {
+    this.advance({ ...this.data.game!, result: { winner: null, reason: 'stopped' } })
+  }
+
   async leave(seat: Seat) {
+    if (endsEvenly(this.data, this.players(), seat)) this.stop()
     this.drop(seat)
     this.data.owners[seat] = null
     this.data.ready[seat] = false
@@ -350,7 +388,7 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
     const { status, turnDeadline, dealAt, owners, lastActive } = this.data
     return {
       status, turnDeadline, dealAt, lastActive,
-      goneSince: owners.map((o, i) => (o && this.inGame(i) ? o.goneSince : null)),
+      goneSince: owners.map((o, i) => (o && this.inGame(i) && !this.data.hold ? o.goneSince : null)),
       live: this.liveCount(exceptId),
     }
   }
@@ -364,8 +402,9 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
   }
 
   async commit(closingId?: string) {
+    settle(this.data, this.players(), Date.now())
     await this.ctx.storage.put('data', this.data)
-    const at = nextAlarm(this.clock(closingId))
+    const at = sooner(nextAlarm(this.clock(closingId)), holdAlarm(this.data))
     if (at !== null) await this.ctx.storage.setAlarm(at)
     else await this.ctx.storage.deleteAlarm()
     if (!this.data.names) this.group.sync(this.ctx, this.env, this.name, this.data.status === 'playing')
@@ -381,6 +420,8 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
       host: this.host(),
       status: d.status,
       turnDeadline: d.turnDeadline,
+      hold: d.hold,
+      ask: d.ask,
       ready: d.ready,
       round: d.round,
       anonymous: !!d.names,

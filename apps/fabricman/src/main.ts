@@ -1,3 +1,4 @@
+import { AWAY_MS, COUNT_MS, WAIT_MS } from '../../../kit/shared/hold'
 import './styles.css'
 import { openFeedback } from '@kit/ui/feedback'
 import { Game, PENALTIES, STEP, type GameEvent } from './game/game'
@@ -451,7 +452,8 @@ function onRoom(room: RoomInfo) {
     if (room.status === 'playing') {
       runAt = Date.now()
       track('game_start', { mode: 'online' })
-    } else if (was === 'playing' && room.result) {
+    } else if (was === 'playing' && room.result?.reason === 'stopped') track('game_abandon', { mode: 'online', moves: 0 })
+    else if (was === 'playing' && room.result) {
       const { winner, reason } = room.result
       track('game_end', { mode: 'online', outcome: winner === null ? 'draw' : winner === 0 ? 'win' : 'loss', reason: reason === 'forfeit' ? 'forfeit' : 'count', moves: 0, durationSec: (Date.now() - runAt) / 1000 })
     }
@@ -470,13 +472,30 @@ function onRoom(room: RoomInfo) {
 
 /** The card for the room's state: waiting for a friend, or the round's result. */
 let roomCardKey = ''
+let holdId = ''
+let holdSeen = 0 // by this device's clock
+let quietTill = 0 // "Keep waiting"
 function roomUi() {
   if (!online) return
   const room = online.room
   const me = online.you
   const them = (me === 0 ? 1 : 0) as Seat
   let key = 'none'
-  if (!room) key = `connecting:${online.status}`
+  const hold = room?.status === 'playing' ? room.hold : null
+  const ask = room?.status === 'playing' ? room.ask : null
+  const id = hold ? `${hold.why}${hold.at}${hold.goAt ?? ''}` : ask ? `ask${ask.at}` : ''
+  if (id !== holdId) {
+    holdId = id
+    holdSeen = Date.now()
+    quietTill = 0
+  }
+  const since = Date.now() - holdSeen
+  if (hold?.why === 'pause') key = hold.goAt ? `count:${Math.max(1, Math.ceil((COUNT_MS - since) / 1000))}` : 'paused'
+  else if (hold && hold.seat !== me && since >= AWAY_MS && Date.now() >= quietTill) key = 'away'
+  else if (ask && ask.from !== me) key = 'ask'
+  if (hold || ask) {
+    // see above
+  } else if (!room) key = `connecting:${online.status}`
   else if (room.status === 'waiting') key = `waiting:${!!room.seats[them]}:${online.status}`
   else if (room.status === 'over') key = `over:${room.tally}:${room.rematch}:${!!room.seats[them]}:${room.seats[them]?.connected}`
   if (key === roomCardKey && card) return
@@ -487,6 +506,30 @@ function roomUi() {
   }
   closeCard()
   card = h('section', 'card room')
+  if (hold || ask) {
+    const friend = esc(friendName())
+    const [title, text, no, yes] =
+      key === 'away'
+        ? [`${friend} is away`, 'The game is on hold. If you end it, nobody loses.', 'End game', 'Keep waiting']
+        : key === 'ask'
+          ? [`${friend} wants a pause`, 'The game will wait for you both.', 'Not now', 'Pause']
+          : key === 'paused'
+            ? ['Paused', 'The game waits while one of you stays here.', '', 'Resume']
+            : [key.slice(6), 'Get ready', '', '']
+    card.innerHTML = `<h2>${title}</h2><p>${text}</p>${yes ? `<div class="row">${no ? `<button class="btn" id="no">${no}</button>` : ''}<button class="btn primary" id="yes">${yes}</button></div>` : ''}`
+    renderer.el.append(card)
+    const tap = (id: string, run: () => void) => {
+      const b = card!.querySelector<HTMLButtonElement>(id)
+      if (b) b.onclick = () => (sfxTap(), run())
+    }
+    tap('#no', () => online?.hold(key === 'away' ? 'end' : 'no'))
+    tap('#yes', () => {
+      if (key !== 'away') return online?.hold(key === 'ask' ? 'yes' : 'resume')
+      quietTill = Date.now() + WAIT_MS
+      roomUi()
+    })
+    return
+  }
   if (!room || room.status === 'waiting') {
     const link = `${location.origin}/fabricman/?room=${online.code}`
     const canShare = 'share' in navigator
@@ -522,7 +565,7 @@ function roomUi() {
     const r = room.result
     const gone = !room.seats[them]?.connected
     const friend = esc(friendName())
-    const title = r?.reason === 'forfeit'
+    const title = r?.reason === 'stopped' ? 'Game ended' : r?.reason === 'forfeit'
       ? r.winner === me ? 'You win' : 'Forfeited'
       : r?.winner === null ? "It's a draw" : r?.winner === me ? 'You win!' : `${friend} wins`
     const [w0, w1, draws] = room.tally
@@ -621,7 +664,7 @@ const inRun = () => !['title', 'over'].includes(game.phase)
 function openSheet() {
   if (sheet) return
   sfxTap()
-  const running = !online && inRun() // an online round can't pause
+  const running = !online && inRun() // an online round needs both to agree
   if (running) game.paused = true
   flutterOff()
   sheet = h('div', 'sheet')
@@ -644,6 +687,7 @@ function openSheet() {
     <div class="install"></div>
     <div class="row">
       ${running ? '<button class="btn" id="quit">End game</button>' : ''}
+      ${online?.room?.status === 'playing' && !online.room.hold ? `<button class="btn" id="ask-pause" ${online.room.ask?.from === online.you ? 'disabled>Asked…' : '>Pause'}</button>` : ''}
       ${online ? '<button class="btn" id="leave-room">Leave game</button>' : running ? '' : '<a class="btn" href="/">All games</a>'}
       <button class="btn primary" id="resume">${running ? 'Resume' : 'Close'}</button>
     </div>`
@@ -709,6 +753,12 @@ function openSheet() {
       openSheet()
     })
   }
+  const askBtn = panel.querySelector<HTMLButtonElement>('#ask-pause')
+  if (askBtn)
+    askBtn.onclick = () => {
+      online?.hold('ask')
+      closeSheet()
+    }
   const leaveBtn = panel.querySelector<HTMLButtonElement>('#leave-room')
   if (leaveBtn) {
     leaveBtn.onclick = () => {
@@ -851,15 +901,17 @@ function onlineFrame(dt: number) {
   const o = online!
   o.frame(dt)
   const v = o.view
-  const them = (o.you === 0 ? 1 : 0) as Seat
-  const away = o.room?.status === 'playing' ? o.awayFor(them) : null
+  const hold = o.room?.hold
+  if (hold || o.room?.ask) roomUi() // its card counts and comes back by itself
   // banner: our own connection first, then a friend who dropped, then Ready?
   let text = ''
   let small = ''
   if (o.status !== 'open' && o.room) text = 'Reconnecting…'
-  else if (away !== null) {
-    text = 'Hold on'
-    small = `${esc(friendName())} dropped. Waiting ${away}s`
+  else if (hold) {
+    if (!card) {
+      text = 'Hold on'
+      small = `Waiting for ${esc(friendName())}`
+    }
   } else if (v.phase === 'ready' && o.room?.status === 'playing') text = 'Ready?'
   const key = `${text}|${small}`
   if (key !== onlineBanner || v.phase !== onlinePhase) {

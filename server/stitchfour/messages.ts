@@ -2,6 +2,7 @@
 import { COLS, ROWS } from '../../apps/stitchfour/shared/game'
 import type { ClientMsg } from '../../apps/stitchfour/shared/protocol'
 import { isInt, isStr, parseObject, parseReact, parseReport } from '../limits'
+import { parseHold } from '../hold'
 
 export const MAX_CONNECTIONS = 6 // 2 players plus a few reconnecting sockets
 
@@ -16,6 +17,8 @@ export function parseClientMsg(text: string): ClientMsg | null {
       return isInt(o.col, 0, COLS - 1) && isInt(o.ply, 0, COLS * ROWS) ? { t: 'move', col: o.col, ply: o.ply } : null
     case 'react':
       return parseReact(o)
+    case 'hold':
+      return parseHold(o)
     case 'report':
       return parseReport(o)
     case 'rename':

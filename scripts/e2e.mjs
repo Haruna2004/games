@@ -961,6 +961,115 @@ const tests = {
     await script
   },
 
+  async 'hold: a friend drops and comes back, then the game is ended with no loser'() {
+    const [a, b] = await Promise.all([player('Kemi'), player('Leo')])
+    await together('chess', a, b)
+    const white = await Promise.any([a, b].map((p) => live(p).waitFor().then(() => p)))
+    const black = white === a ? b : a
+    const [url, who] = [black.url(), black === a ? 'Kemi' : 'Leo']
+    await black.goto(`${BASE}/icon.svg`)
+    await white.locator('.status', { hasText: `Waiting for ${who}` }).waitFor()
+    assert.equal(await live(white).count(), 0) // nobody moves meanwhile
+    await white.getByRole('heading', { name: `${who} is away` }).waitFor({ timeout: 12_000 })
+    await shot(white, 'hold-away')
+    await btn(white, 'Keep waiting').click()
+    await white.locator('.hold').waitFor({ state: 'detached' })
+    await black.goto(url)
+    await live(white).waitFor()
+    await move(white, 'e2', 'e4')
+    await live(black).waitFor()
+    await white.goto(`${BASE}/icon.svg`)
+    await btn(black, 'End game').click({ timeout: 14_000 })
+    await black.getByRole('heading', { name: 'Game ended' }).waitFor()
+    await black.waitForTimeout(400)
+    await shot(black, 'hold-ended')
+    assert.equal(await black.locator('.totals').count(), 0)
+  },
+
+  async 'hold: ask for a pause, close the app, come back and resume'() {
+    await Promise.all(
+      ['whot', 'stitchfour', 'checkers', 'needle'].map(async (game, i) => {
+        const [a, b] = await Promise.all([player('Ada', { dark: i % 2 === 1 }), player('Bim', { phone: false })])
+        if (game === 'stitchfour') {
+          const code = await newGroup(a)
+          await b.goto(`${BASE}/?room=${code}`)
+          await a.locator('.people li').nth(1).waitFor()
+          await a.locator('[data-game=stitchfour]').click()
+          await Promise.all([at(a, game), at(b, game)])
+        } else await together(game, a, b)
+        const ask = async (p) => {
+          await btn(p, 'Menu').click()
+          await btn(p, 'Pause').click()
+        }
+        await a.waitForTimeout(1200)
+        await ask(a)
+        await b.getByRole('heading', { name: 'Ada wants a pause' }).waitFor()
+        await shot(b, `hold-ask-${game}`)
+        await btn(b, 'Not now').click()
+        await a.getByText('No pause right now').waitFor()
+        await ask(b)
+        await btn(a, 'Pause').click()
+        await Promise.all([a, b].map((p) => p.getByRole('heading', { name: 'Paused' }).waitFor()))
+        await a.waitForTimeout(300)
+        await Promise.all([shot(a, `hold-pause-${game}`), shot(b, `hold-pause-${game}-desktop`)])
+        const url = b.url()
+        await b.goto(`${BASE}/icon.svg`)
+        await b.goto(url)
+        await btn(b, 'Resume').click()
+        await a.getByRole('heading', { name: '3' }).waitFor()
+        await Promise.all([a, b].map((p) => p.locator('.hold').waitFor({ state: 'detached' })))
+        assert.equal(await a.locator('.app[data-paused]').count(), 0)
+      }),
+    )
+  },
+
+  async 'hold: three friends, play on without the one who left'() {
+    const all = await Promise.all([player('Oba'), player('Pip'), player('Quin')])
+    await together('dots', ...all)
+    await Promise.any(all.map((p) => p.locator('.dots.is-live').waitFor()))
+    await all[2].goto(`${BASE}/icon.svg`)
+    await all[0].getByRole('heading', { name: 'Quin is away' }).waitFor({ timeout: 14_000 })
+    await shot(all[0], 'hold-three')
+    await btn(all[1], 'Play on without Quin').click()
+    await Promise.any([0, 1].map((i) => all[i].locator('.dots.is-live').waitFor()))
+    await all[0].locator('.hold').waitFor({ state: 'detached' })
+  },
+
+  async 'hold: out of time asks the other one instead of losing'() {
+    const [a, b] = await Promise.all([player('Ivy'), player('Jon')])
+    await together('tictactoe', a, b)
+    const mine = (p) => p.locator('.ttt.is-live')
+    const x = await Promise.any([a, b].map((p) => mine(p).waitFor().then(() => p)))
+    const o = x === a ? b : a
+    await o.getByRole('heading', { name: /ran out of time/ }).waitFor({ timeout: 52_000 })
+    await shot(o, 'hold-slow')
+    await x.locator('.status', { hasText: 'Out of time, play now' }).waitFor()
+    await x.locator('.ttt [data-i="0"]').click() // late is fine
+    await mine(o).waitFor()
+    await o.locator('.hold').waitFor({ state: 'detached' })
+  },
+
+  async 'fabricman hold: pause together, then one drops'() {
+    const [a, b] = await Promise.all([player('Ada'), player('Ben')])
+    const code = await newGroup(a)
+    await Promise.all([a, b].map((p) => p.goto(`${BASE}/fabricman/?room=${code}`)))
+    await Promise.all([a, b].map((p) => p.locator('.card').waitFor({ state: 'detached' })))
+    await a.waitForTimeout(1500)
+    await btn(a, 'Pause and menu').click()
+    await btn(a, 'Pause').click()
+    await btn(b, 'Pause').click()
+    await a.getByRole('heading', { name: 'Paused' }).waitFor()
+    await shot(a, 'hold-fabricman')
+    await btn(a, 'Resume').click()
+    await b.getByRole('heading', { name: '2' }).waitFor()
+    await Promise.all([a, b].map((p) => p.locator('.card').waitFor({ state: 'detached' })))
+    await b.goto(`${BASE}/icon.svg`)
+    await a.getByRole('heading', { name: 'Ben is away' }).waitFor({ timeout: 14_000 })
+    await shot(a, 'hold-fabricman-away')
+    await btn(a, 'End game').click()
+    await a.getByRole('heading', { name: 'Game ended' }).waitFor()
+  },
+
   async 'fabricman online: friends share a hoop, one leaves, the win counts'() {
     const [ada, ben] = await Promise.all([player('Ada <b>'), player('Ben', { phone: false, dark: true })])
     const code = await newGroup(ada)
