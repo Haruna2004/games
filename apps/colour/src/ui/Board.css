@@ -1,0 +1,76 @@
+[data-game='colour'] {
+  --tallest: 108cqw;
+}
+.sew {
+  position: absolute;
+  overflow: hidden;
+  touch-action: none;
+  cursor: crosshair;
+}
+.sew-cam {
+  position: absolute;
+  transform-origin: 0 0;
+}
+.sew-cam canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.board > .sew-frame {
+  pointer-events: none;
+}
+.sew-tools .sew-zoom {
+  width: 44px;
+  padding: 0;
+  font-size: 20px;
+}
+.sew-dock {
+  width: 100%;
+  display: grid;
+  gap: 10px;
+}
+.sew-tools {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.spools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.spool {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #33241a;
+  background: repeating-linear-gradient(98deg, rgba(255, 255, 255, 0.13) 0 1.5px, rgba(0, 0, 0, 0.1) 1.5px 3px), var(--thread);
+  box-shadow: inset 0 0 0 1.5px rgba(40, 24, 10, 0.2), 0 2px 5px rgba(40, 24, 10, 0.28);
+  transition: transform 0.15s, opacity 0.3s;
+}
+.spool.is-dark {
+  color: #fffaf0;
+}
+.spool b {
+  font-size: 16px;
+}
+.spool[aria-checked='true'] {
+  box-shadow: 0 0 0 2px var(--page), 0 0 0 4.5px var(--ink-2), 0 3px 8px rgba(40, 24, 10, 0.3);
+}
+.spool:disabled {
+  opacity: 0.35;
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  .spool {
+    width: 36px;
+    height: 36px;
+  }
+  .sew-dock {
+    gap: 7px;
+  }
+}

@@ -14,7 +14,7 @@
     "not_found_handling": "none",
     "binding": "ASSETS",
     // pages go through the Worker so invite links get their own preview
-    "run_worker_first": ["/", "/sw.js", "/whot/", "/stitchfour/", "/fabricman/", "/ludo/", "/chess/", "/scribble/", "/patchwords/*", "/checkers/", "/snakes/", "/tictactoe/", "/dots/", "/ayo/", "/knowme/", "/memory/", "/daily/", "/jigsaw/", "/solitaire/", "/admin/*", "/parties/*", "/api/*"]
+    "run_worker_first": ["/", "/sw.js", "/whot/", "/stitchfour/", "/fabricman/", "/ludo/", "/chess/", "/scribble/", "/patchwords/*", "/checkers/", "/snakes/", "/tictactoe/", "/dots/", "/ayo/", "/knowme/", "/memory/", "/daily/", "/jigsaw/", "/solitaire/", "/colour/", "/untangle/", "/admin/*", "/parties/*", "/api/*"]
   },
   "durable_objects": {
     "bindings": [

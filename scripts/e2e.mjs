@@ -16,7 +16,7 @@ browser.newContext = async (o) => {
   opened.getStore()?.push(ctx)
   return ctx
 }
-const GAMES = ['whot', 'stitchfour', 'ludo', 'chess', 'scribble', 'checkers', 'snakes', 'tictactoe', 'fabricman', 'dots', 'ayo', 'knowme', 'memory', 'daily', 'jigsaw', 'solitaire']
+const GAMES = ['whot', 'stitchfour', 'ludo', 'chess', 'scribble', 'checkers', 'snakes', 'tictactoe', 'fabricman', 'dots', 'ayo', 'knowme', 'memory', 'daily', 'jigsaw', 'solitaire', 'colour', 'untangle']
 
 async function player(name, { phone = true, dark = false, sw = 'block' } = {}) {
   const ctx = await browser.newContext({
@@ -474,6 +474,83 @@ const tests = {
         await Promise.all([shot(a, 'jigsaw-online'), shot(b, 'jigsaw-online-dark')])
       })(),
     ])
+  },
+
+  async 'colour by stitch: sew, zoom, put away, pick up again'() {
+    const a = await player('Ola')
+    await a.goto(`${BASE}/colour/`)
+    await a.locator('[data-pic=owl]').click()
+    const box = await a.locator('.sew').boundingBox()
+    const rub = async () => {
+      for (let row = 6; row < box.height + 18; row += 18) {
+        const y = Math.min(row, box.height - 3)
+        await a.mouse.move(box.x + 3, box.y + y)
+        await a.mouse.down()
+        await a.mouse.move(box.x + box.width - 3, box.y + y, { steps: 6 })
+        await a.mouse.up()
+      }
+    }
+    const percent = async () => Number((await a.getByText(/\d+% sewn/).textContent()).match(/\d+/)[0])
+    await rub()
+    const one = await percent()
+    assert(one > 20, `${one}% after one thread`)
+    await btn(a, 'Closer').click()
+    await btn(a, 'Find one').click()
+    await shot(a, 'colour-close')
+    await btn(a, 'Pictures').click()
+    await a.locator('[data-pic=owl] small', { hasText: `${one}%` }).waitFor()
+    await shot(a, 'colour-choose')
+    await a.locator('[data-pic=cat]').click()
+    await a.getByText('0% sewn').waitFor()
+    await btn(a, 'Pictures').click()
+    await a.locator('[data-pic=owl]').click()
+    assert.equal(await percent(), one)
+    await a.reload()
+    await a.getByText(`${one}% sewn`).waitFor()
+    for (let i = 0; i < 20 && !(await a.locator('.result').count()); i++) {
+      await rub()
+      if (await btn(a, 'Find one').isDisabled()) break
+    }
+    await a.getByRole('heading', { name: 'All sewn!' }).waitFor()
+    await shot(a, 'colour-done')
+  },
+
+  async 'untangle: solve a level, on to the next, and it is kept'() {
+    const a = await player('Ola', { dark: true })
+    await a.goto(`${BASE}/untangle/`)
+    await a.locator('.status', { hasText: 'Level 1' }).waitFor()
+    const box = await a.locator('.knots').boundingBox()
+    const drag = async (i, x, y) => {
+      const [px, py] = await a.evaluate((k) => JSON.parse(localStorage.getItem('untangle:game')).pins[k], i)
+      await a.mouse.move(box.x + px * box.width, box.y + py * box.height)
+      await a.mouse.down()
+      await a.mouse.move(box.x + x * box.width, box.y + y * box.height, { steps: 4 })
+      await a.mouse.up()
+      await a.waitForTimeout(50)
+    }
+    // small enough to try placings until nothing crosses
+    const plan = await a.evaluate(() => {
+      const { pins, threads } = JSON.parse(localStorage.getItem('untangle:game'))
+      const turn = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+      const cut = (p, q, r, s) => turn(p, q, r) * turn(p, q, s) < 0 && turn(r, s, p) * turn(r, s, q) < 0
+      const off = (p, u, v) => {
+        const d = [v[0] - u[0], v[1] - u[1]]
+        const t = Math.min(1, Math.max(0, ((p[0] - u[0]) * d[0] + (p[1] - u[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2)))
+        return Math.hypot(p[0] - u[0] - t * d[0], p[1] - u[1] - t * d[1])
+      }
+      for (;;) {
+        const at = pins.map(() => [0.1 + Math.random() * 0.8, 0.1 + Math.random() * 0.8])
+        const far = at.every((p, i) => at.every((q, j) => i === j || Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.17))
+        if (far && threads.every(([p, q], i) => at.every((o, k) => k === p || k === q || off(o, at[p], at[q]) > 0.05) && threads.every(([r, s], j) => j <= i || [p, q].includes(r) || [p, q].includes(s) || !cut(at[p], at[q], at[r], at[s])))) return at
+      }
+    })
+    for (const [i, [x, y]] of plan.entries()) if (!(await a.locator('.result').count())) await drag(i, x, y)
+    await a.getByRole('heading', { name: 'Untangled!' }).waitFor()
+    await shot(a, 'untangle-dark')
+    await btn(a, 'Next level').click()
+    await a.locator('.status', { hasText: 'Level 2' }).waitFor()
+    await a.reload()
+    await a.locator('.status', { hasText: 'Level 2' }).waitFor()
   },
 
   async 'memory match: online hides the faces, alone keeps your best'() {

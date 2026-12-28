@@ -23,6 +23,8 @@ export const GAMES = {
   daily: { name: 'Daily Word', blurb: 'One word, six tries', seats: null },
   jigsaw: { name: 'Jigsaw', blurb: 'Piece a picture together', seats: { min: 2, max: 8 }, solo: true },
   solitaire: { name: 'Solitaire', blurb: 'The card game for one', seats: null },
+  colour: { name: 'Colour by Stitch', blurb: 'Fill a picture, stitch by stitch', seats: null },
+  untangle: { name: 'Untangle', blurb: 'Pull the threads apart', seats: null },
 } as const satisfies Record<string, GameInfo>
 
 export type GameId = keyof typeof GAMES

@@ -392,6 +392,47 @@ await save('solitaire', async () => {
   return c.toDataURL()
 })
 
+await save('colour', async () => {
+  const { CELL, cross } = await import('/colour/src/render/art.ts')
+  const c = Object.assign(document.createElement('canvas'), { width: 1000, height: 760 })
+  const x = c.getContext('2d')
+  const tones = { r: [201, 65, 59], g: [226, 166, 47], l: [96, 142, 84], c: [250, 240, 220], d: [150, 40, 52] }
+  // a flower, the last corner still to do
+  const art = ['....rr..rr....', '...rrrrrrrr...', '...rrdggdrr...', '..rrrggggrrr..', '..rrrggggrrr..', '...rrdggdrr...', '...rrrrrrrr...', '....rrllrr....', '..ll..ll..ll..', '..llllllllll..', '....llllll....']
+  const s = 68
+  art.forEach((row, r) => [...row].forEach((k, i) => {
+    if (k === '.') return
+    const [px, py] = [i * s + 24, r * s + 6]
+    if (r + i > 17) {
+      x.strokeStyle = 'rgba(255,246,230,.75)'
+      x.lineWidth = 4
+      x.setLineDash([11, 8])
+      x.strokeRect(px + 7, py + 7, s - 14, s - 14)
+      return
+    }
+    x.shadowColor = 'rgba(40,10,24,.45)'
+    x.shadowBlur = 9
+    x.shadowOffsetY = 3
+    x.drawImage(cross(tones[k], 'light', (r * 3 + i) % 4), 0, 0, CELL, CELL, px, py, s, s)
+    x.shadowColor = 'transparent'
+  }))
+  return c.toDataURL()
+})
+
+await save('untangle', async () => {
+  const { drawThreads } = await import('/untangle/src/render/art.ts')
+  const { tangled } = await import('/untangle/shared/game.ts')
+  const { drawPiece } = await import(`${window.KIT}/render/buttons.ts`)
+  const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
+  const { c, x, put } = window.sheet(1000, 760)
+  const pins = [[0.14, 0.12], [0.5, 0.1], [0.86, 0.14], [0.14, 0.62], [0.52, 0.64], [0.86, 0.6]]
+  const threads = [[0, 1], [0, 3], [3, 4], [1, 5], [2, 4], [2, 5]]
+  const S = 1000
+  drawThreads(x, pins, threads, tangled(pins, threads), S * 1, { ...PALETTE.light, seats: [[226, 84, 72], [226, 166, 47], [132, 180, 140], [112, 146, 192]] }, null)
+  pins.forEach(([a, b], i) => put(190, a * S, b * S, 0, (g, s) => drawPiece(g, i % 2 ? 3 : 1, PALETTE.light, s)))
+  return c.toDataURL()
+})
+
 // each new game's icon and share image, from the same art
 for (const [game, name, line, cloth] of [
   ['chess', 'Chess', 'The old game, embroidered.', '#6f4a37'],
@@ -407,6 +448,8 @@ for (const [game, name, line, cloth] of [
   ['daily', 'Daily Word', 'A new word every day.', '#a86a2c'],
   ['jigsaw', 'Jigsaw', 'Embroidered pictures, in pieces.', '#4d7a8c'],
   ['solitaire', 'Solitaire', 'The classic card game for one.', '#3f6a48'],
+  ['colour', 'Colour by Stitch', 'A picture, stitch by stitch.', '#a0587a'],
+  ['untangle', 'Untangle', 'Move the buttons until no threads cross.', '#5b6470'],
 ]) {
   if (!wanted(game)) continue
   await sharp(await sharp(`${pub}${game}/icon.svg`, { density: 144 }).png().toBuffer()).resize(192, 192).png({ palette: true }).toFile(`${pub}${game}/icon-192.png`)
@@ -414,7 +457,7 @@ for (const [game, name, line, cloth] of [
   await share.goto('http://localhost:5199/')
   await share.evaluate(([game, name, line, cloth]) => {
     document.body.innerHTML = `<div style="position:fixed;inset:0;display:grid;grid-template-columns:1fr 560px;align-items:center;gap:36px;padding:48px" class="linen">
-      <div><h1 style="font:700 ${name.length > 12 ? 76 : name.length > 8 ? 88 : 128}px/1 Lora;margin:0">${name}</h1><p style="font:500 32px/1.3 'Inter Variable';color:var(--ink-2);margin:26px 0 0">${line}<br>${{ knowme: 'For two people.', daily: 'The same one for everyone.', solitaire: 'Pick up where you left off.' }[game] ?? 'Play alone or with friends.'}</p></div>
+      <div><h1 style="font:700 ${name.length > 12 ? 76 : name.length > 8 ? 88 : 128}px/1 Lora;margin:0">${name}</h1><p style="font:500 32px/1.3 'Inter Variable';color:var(--ink-2);margin:26px 0 0">${line}<br>${{ knowme: 'For two people.', daily: 'The same one for everyone.', solitaire: 'Pick up where you left off.', colour: 'Come back to it any time.', untangle: 'Every level is harder.' }[game] ?? 'Play alone or with friends.'}</p></div>
       <div style="height:500px;border-radius:26px;position:relative;display:grid;place-items:center;background:${cloth} url(/textures/linen-light.webp) 0 0/192px;background-blend-mode:multiply;box-shadow:var(--shadow)"><i style="position:absolute;inset:12px;border:3px dashed rgba(255,246,230,.6);border-radius:17px"></i><img src="/hub/${game}.webp" style="width:470px;max-height:420px;object-fit:contain"></div></div>`
   }, [game, name, line, cloth])
   await share.waitForTimeout(600)

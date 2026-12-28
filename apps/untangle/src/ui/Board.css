@@ -1,0 +1,21 @@
+.knots {
+  position: absolute;
+  touch-action: none;
+  cursor: grab;
+}
+.knots canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.knot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.knot.is-up {
+  z-index: 2;
+  filter: drop-shadow(0 6px 6px rgba(40, 24, 10, 0.4));
+}
