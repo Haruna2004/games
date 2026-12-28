@@ -17,6 +17,10 @@ interface Env {
   CheckersRoom: DurableObjectNamespace<import('./table/rooms').CheckersRoom>
   SnakesRoom: DurableObjectNamespace<import('./table/rooms').SnakesRoom>
   TictactoeRoom: DurableObjectNamespace<import('./table/rooms').TictactoeRoom>
+  DotsRoom: DurableObjectNamespace<import('./table/rooms').DotsRoom>
+  AyoRoom: DurableObjectNamespace<import('./table/rooms').AyoRoom>
+  KnowmeRoom: DurableObjectNamespace<import('./table/rooms').KnowmeRoom>
+  MemoryRoom: DurableObjectNamespace<import('./table/rooms').MemoryRoom>
   FabricRoom: DurableObjectNamespace<import('./fabricman/room').FabricRoom>
   WhotRoom: DurableObjectNamespace<import('./whot/room').WhotRoom>
 }

@@ -338,6 +338,8 @@ quilt.append(
   h('button', { class: 'patch is-ask', type: 'button', onclick: () => openFeedback(null) }, h('span', { class: 'patch-label' }, h('strong', {}, 'Ask for a game'), h('span', { class: 'patch-note' }, 'Or send feedback'))),
 )
 
+quilt.dataset.left = String((3 - ((patches.size + 1) % 3)) % 3) // the first patch takes two
+
 function render() {
   renderFriends()
   for (const [g, { el, note }] of patches) {

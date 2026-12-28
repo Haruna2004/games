@@ -1,6 +1,7 @@
 // Plays the real thing in real browsers: friends moving between games, matchmaking, offline.
 // Run `bun run build && bun run preview`, then `bun run e2e`. Or: BASE=https://… SHOTS=/some/dir bun run e2e
 import assert from 'node:assert/strict'
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { createRequire } from 'node:module'
 
 const { chromium, devices } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright')
@@ -8,7 +9,14 @@ const BASE = process.env.BASE ?? 'http://localhost:4173'
 const SHOTS = process.env.SHOTS
 const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] }) // a pretend microphone that beeps
 const problems = []
-const GAMES = ['whot', 'stitchfour', 'ludo', 'chess', 'scribble', 'checkers', 'snakes', 'tictactoe', 'fabricman']
+const opened = new AsyncLocalStorage() // the windows each test opened
+const newContext = browser.newContext.bind(browser)
+browser.newContext = async (o) => {
+  const ctx = await newContext(o)
+  opened.getStore()?.push(ctx)
+  return ctx
+}
+const GAMES = ['whot', 'stitchfour', 'ludo', 'chess', 'scribble', 'checkers', 'snakes', 'tictactoe', 'fabricman', 'dots', 'ayo', 'knowme', 'memory']
 
 async function player(name, { phone = true, dark = false, sw = 'block' } = {}) {
   const ctx = await browser.newContext({
@@ -299,6 +307,125 @@ const tests = {
     await o.locator('.ttt-line').waitFor()
     await x.waitForTimeout(900)
     await Promise.all([shot(x, 'ttt-win'), shot(o, 'ttt-loss')])
+  },
+
+  async 'dots and boxes online: three friends fill the cloth and see the same boxes'() {
+    const all = await Promise.all([player('Sade'), player('Tomi', { dark: true }), player('Uche')])
+    await together('dots', ...all)
+    for (let i = 0; i < 200 && !(await all[0].locator('.result').count()); i++) {
+      const p = await Promise.any(all.map((x) => x.locator('.dots.is-live').waitFor({ timeout: 4000 }).then(() => x))).catch(() => null)
+      if (!p) break
+      const gaps = p.locator('.dots-gap:enabled')
+      const n = await gaps.count()
+      if (n) await gaps.nth((i * 7) % n).evaluate((e) => e.click())
+      if (i === 30) await all[0].waitForTimeout(300).then(() => Promise.all(all.map((x, k) => shot(x, `dots-online-${k}`))))
+    }
+    await Promise.all(all.map((p) => p.locator('.result').waitFor()))
+    assert.deepEqual(await Promise.all(all.map((p) => p.locator('.dots-box').count())), [25, 25, 25])
+    const totals = await Promise.all(all.map((p) => p.locator('.totals strong').allTextContents()))
+    assert.equal(totals[0].reduce((n, t) => n + Number(t), 0), 25)
+    assert.deepEqual(totals[0], totals[1])
+  },
+
+  async 'ayo online: both see the same board, each from their own side'() {
+    const [a, b] = await Promise.all([player('Wale'), player('Yemi', { dark: true })])
+    await together('ayo', a, b)
+    const open = (p) => p.locator('.ayo-pit.is-open')
+    for (let i = 0; i < 8; i++) {
+      const p = await Promise.any([a, b].map((x) => open(x).first().waitFor().then(() => x)))
+      assert.equal(await p.locator('.ayo-pit.is-far.is-open').count(), 0)
+      const was = await p.locator('.ayo-n').allTextContents()
+      await open(p).nth(i % (await open(p).count())).click()
+      await p.waitForFunction((w) => [...document.querySelectorAll('.ayo-n')].map((e) => e.textContent).join() !== w, was.join())
+    }
+    await a.waitForTimeout(500)
+    const [x, y] = await Promise.all([a, b].map((p) => p.locator('.ayo-pit').evaluateAll((els) => els.sort((m, n) => m.dataset.i - n.dataset.i).map((e) => e.querySelector('.ayo-n').textContent).join())))
+    assert.equal(x, y)
+    await Promise.all([shot(a, 'ayo-online'), shot(b, 'ayo-online-dark')])
+  },
+
+  async 'do you know me online: friends only, and the answer stays secret'() {
+    const [a, b] = await Promise.all([player('Zainab'), player('Dayo', { dark: true })])
+    const heard = [[], []]
+    for (const [k, p] of [a, b].entries()) p.on('websocket', (w) => w.on('framereceived', ({ payload }) => String(payload).includes('"phase"') && heard[k].push(JSON.parse(payload).view)))
+    await together('knowme', a, b)
+    const can = (p) => p.locator('button.know-option:enabled')
+    for (let round = 0; round < 10; round++) {
+      const about = await Promise.any([a, b].map((p) => can(p).first().waitFor().then(() => p)))
+      const other = about === a ? b : a
+      if (round === 0) {
+        await about.getByText('Ask me something else (2 left)').click()
+        await about.getByText('Ask me something else (1 left)').waitFor()
+      }
+      await can(about).nth(round % 4).click()
+      await can(other).first().waitFor()
+      const seen = heard[other === a ? 0 : 1].at(-1)
+      assert.deepEqual([seen.phase, seen.said, 'deck' in seen], ['guess', null, false])
+      if (round === 0) await other.waitForTimeout(300).then(() => Promise.all([shot(about, 'knowme-waiting'), shot(other, 'knowme-guess')]))
+      await can(other).nth(round < 2 ? (round + 1) % 4 : round % 4).click()
+      await about.locator('.know-option.is-said').waitFor()
+      await about.waitForTimeout(250)
+      if (round === 0) await Promise.all([shot(about, 'knowme-wrong'), shot(other, 'knowme-wrong-dark')])
+      if (round < 9) await Promise.all([a, b].map((p) => p.locator('.know-next').click()))
+      await about.waitForTimeout(250)
+    }
+    await a.getByText('8 of 10 right between you').waitFor()
+    await a.waitForTimeout(400)
+    await shot(a, 'knowme-result')
+    // no strangers and no computer here
+    const c = await player('Lola')
+    await c.goto(`${BASE}/knowme/`)
+    assert.equal(await c.locator('.choice').count(), 2)
+    await c.locator('.choice', { hasText: 'Online' }).click()
+    await c.locator('.choice', { hasText: 'Create a room' }).waitFor()
+    assert.equal(await c.getByText('Find a player').count(), 0)
+  },
+
+  async 'memory match: online hides the faces, alone keeps your best'() {
+    const [a, b, c] = await Promise.all([player('Ife'), player('Kola', { dark: true }), player('Nneka')])
+    const heard = []
+    b.on('websocket', (w) => w.on('framereceived', ({ payload }) => String(payload).includes('"faces"') && heard.push(JSON.parse(payload).view)))
+    const flip = async (p, i) => {
+      const card = p.locator(`.mem[data-i="${i}"]`)
+      await card.click()
+      await p.waitForFunction((k) => !document.querySelector(`.mem[data-i="${k}"]`).ariaLabel.includes('face down'), i)
+      return (await card.getAttribute('aria-label')).split(': ')[1].split(',')[0]
+    }
+    await Promise.all([
+      (async () => {
+        await together('memory', a, b)
+        const p = await Promise.any([a, b].map((x) => x.locator('.mem:enabled').first().waitFor().then(() => x)))
+        const first = await flip(p, 0)
+        const second = await flip(p, 13)
+        const other = first === second ? p : p === a ? b : a
+        await yours(other).waitFor()
+        await a.waitForTimeout(400)
+        assert.equal(await a.locator('.mem.is-up').count(), 2)
+        assert.equal(await b.locator('.mem.is-up').count(), 2)
+        assert(heard.length && heard.every((v) => !('cards' in v) && v.faces.filter((f) => f !== null).length <= 2), 'faces stay on the server')
+        await Promise.all([shot(a, 'memory-online'), shot(b, 'memory-online-dark')])
+      })(),
+      (async () => {
+        await c.goto(`${BASE}/memory/`)
+        await c.locator('.mode-chip', { hasText: 'Alone' }).waitFor()
+        const seen = {}
+        for (let i = 0; i < 24; i += 2) for (const k of [i, i + 1]) seen[k] = await flip(c, k)
+        for (let i = 0; i < 24; i++) {
+          if ((await c.locator(`.mem[data-i="${i}"]`).getAttribute('aria-label')).includes('found')) continue
+          await flip(c, i)
+          await flip(c, Object.keys(seen).find((k) => Number(k) !== i && seen[k] === seen[i]))
+        }
+        await c.getByText(/tries\. Your best so far/).waitFor()
+        assert((await c.evaluate(() => JSON.parse(localStorage.getItem('memory:settings')).best)) >= 12)
+        await shot(c, 'memory-alone')
+        // and against a computer
+        await btn(c, 'Players').click()
+        await c.getByRole('radio', { name: 'vs 1' }).click()
+        await flip(c, 0)
+        await flip(c, 1)
+        await c.locator('.status', { hasText: /Bobbin's turn|Your turn/ }).waitFor()
+      })(),
+    ])
   },
 
   // nothing is really sent: the server's answers are played by the test
@@ -738,7 +865,7 @@ const tests = {
   },
 
   ...Object.fromEntries(
-    ['whot', 'stitchfour', 'ludo', 'chess', 'scribble', 'checkers', 'snakes', 'tictactoe'].map((game) => [
+    ['whot', 'stitchfour', 'ludo', 'chess', 'scribble', 'checkers', 'snakes', 'tictactoe', 'dots', 'ayo', 'memory'].map((game) => [
       `matchmaking: ${game}`,
       async () => {
         const pair = await Promise.all([player('Ivy'), player('Jo')])
@@ -772,8 +899,9 @@ const tests = {
       assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), 'dark', g)
       await p.waitForTimeout(900)
       await shot(p, `${g}-dark`)
-      if (g !== 'fabricman') await p.getByText('Kemi').first().waitFor()
+      if (g !== 'fabricman' && g !== 'knowme') await p.getByText('Kemi').first().waitFor() // knowme opens as pass & play
     }
+    await p.goto(`${BASE}/fabricman/`)
     await p.getByRole('link', { name: 'All games' }).click()
     await p.waitForURL((u) => u.pathname === '/')
     assert.equal(await p.locator('.patch').first().getAttribute('data-game'), 'whot') // opened by address, so order stays
@@ -878,17 +1006,22 @@ const tests = {
 }
 
 const only = process.argv[2]
-const results = await Promise.all(
-  Object.entries(tests)
-    .filter(([n]) => !only || n.includes(only))
-    .map(async ([name, run]) => {
-      const t = Date.now()
-      const err = await run().then(() => null, (e) => e)
-      console.log(`${err ? '✗' : '✓'} ${name} (${((Date.now() - t) / 1000).toFixed(1)}s)${err ? `\n  ${err.stack.slice(0, 700)}` : ''}`)
-      return !err
-    }),
-)
-if (SHOTS && results.includes(false)) for (const [i, c] of browser.contexts().entries()) await c.pages()[0]?.screenshot({ path: `${SHOTS}/fail-${i}.png` }).catch(() => {})
+const queue = Object.entries(tests).filter(([n]) => !only || n.includes(only))
+const results = []
+// a few at a time: all at once is more browsers than a small machine can run
+const lane = async () => {
+  for (let next = queue.shift(); next; next = queue.shift()) {
+    const [name, run] = next
+    const t = Date.now()
+    const windows = []
+    const err = await opened.run(windows, run).then(() => null, (e) => e)
+    console.log(`${err ? '✗' : '✓'} ${name} (${((Date.now() - t) / 1000).toFixed(1)}s)${err ? `\n  ${err.stack.slice(0, 700)}` : ''}`)
+    results.push(!err)
+    if (err && SHOTS) for (const [i, c] of windows.entries()) await c.pages()[0]?.screenshot({ path: `${SHOTS}/fail-${name.slice(0, 20).replace(/\W+/g, '-')}-${i}.png` }).catch(() => {})
+    await Promise.all(windows.map((c) => c.close().catch(() => {})))
+  }
+}
+await Promise.all(Array.from({ length: Number(process.env.LANES ?? 12) }, lane))
 for (const p of new Set(problems)) console.log('console error:', p)
 await browser.close()
 process.exit(results.every(Boolean) && !problems.length ? 0 : 1)

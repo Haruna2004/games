@@ -20,7 +20,7 @@ export { Handoff } from './handoff'
 export { Lobby } from './lobby'
 export { FabricRoom } from './fabricman/room'
 export { StitchRoom } from './stitchfour/room'
-export { CheckersRoom, ChessRoom, LudoRoom, ScribbleRoom, SnakesRoom, TictactoeRoom } from './table/rooms'
+export { AyoRoom, CheckersRoom, ChessRoom, DotsRoom, KnowmeRoom, LudoRoom, MemoryRoom, ScribbleRoom, SnakesRoom, TictactoeRoom } from './table/rooms'
 export { WhotRoom } from './whot/room'
 
 const notFound = () => new Response('Not found', { status: 404 })

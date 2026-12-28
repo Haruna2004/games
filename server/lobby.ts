@@ -152,6 +152,12 @@ export class Lobby extends Server<Env> {
         return (await getServerByName(env.SnakesRoom, code)).initMatch(names)
       case 'tictactoe':
         return (await getServerByName(env.TictactoeRoom, code)).initMatch(names)
+      case 'dots':
+        return (await getServerByName(env.DotsRoom, code)).initMatch(names)
+      case 'ayo':
+        return (await getServerByName(env.AyoRoom, code)).initMatch(names)
+      case 'memory':
+        return (await getServerByName(env.MemoryRoom, code)).initMatch(names)
     }
   }
 

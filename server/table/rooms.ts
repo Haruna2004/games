@@ -5,6 +5,10 @@ import { WORDS_URL, readWords } from '../../apps/scribble/shared/words'
 import { rules as checkers, type Action as CheckersAction, type State as CheckersState, type View as CheckersView } from '../../apps/checkers/shared/game'
 import { rules as snakes, type Action as SnakesAction, type State as SnakesState, type View as SnakesView } from '../../apps/snakes/shared/game'
 import { rules as tictactoe, type Action as TictactoeAction, type State as TictactoeState, type View as TictactoeView } from '../../apps/tictactoe/shared/game'
+import { rules as dots, type Action as DotsAction, type State as DotsState, type View as DotsView } from '../../apps/dots/shared/game'
+import { rules as ayo, type Action as AyoAction, type State as AyoState, type View as AyoView } from '../../apps/ayo/shared/game'
+import { rules as knowme, type Action as KnowmeAction, type State as KnowmeState, type View as KnowmeView } from '../../apps/knowme/shared/game'
+import { rules as memory, type Action as MemoryAction, type State as MemoryState, type View as MemoryView } from '../../apps/memory/shared/game'
 import { TableRoom } from './room'
 
 export class LudoRoom extends TableRoom<LudoState, LudoAction, LudoView> {
@@ -43,4 +47,24 @@ export class SnakesRoom extends TableRoom<SnakesState, SnakesAction, SnakesView>
 export class TictactoeRoom extends TableRoom<TictactoeState, TictactoeAction, TictactoeView> {
   rules = tictactoe
   game = 'tictactoe' as const
+}
+
+export class DotsRoom extends TableRoom<DotsState, DotsAction, DotsView> {
+  rules = dots
+  game = 'dots' as const
+}
+
+export class AyoRoom extends TableRoom<AyoState, AyoAction, AyoView> {
+  rules = ayo
+  game = 'ayo' as const
+}
+
+export class KnowmeRoom extends TableRoom<KnowmeState, KnowmeAction, KnowmeView> {
+  rules = knowme
+  game = 'knowme' as const
+}
+
+export class MemoryRoom extends TableRoom<MemoryState, MemoryAction, MemoryView> {
+  rules = memory
+  game = 'memory' as const
 }

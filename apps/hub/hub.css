@@ -173,6 +173,10 @@ body.hub {
   --cloth-checkers: #46617f;
   --cloth-snakes: #77803c;
   --cloth-tictactoe: #7b4a70;
+  --cloth-dots: #a3485a;
+  --cloth-ayo: #7d5a34;
+  --cloth-knowme: #3f6f63;
+  --cloth-memory: #585a8c;
 }
 [data-theme='dark'] {
   --seam: #2c2018;
@@ -185,6 +189,10 @@ body.hub {
   --cloth-checkers: #385069;
   --cloth-snakes: #606830;
   --cloth-tictactoe: #643b5b;
+  --cloth-dots: #863a4a;
+  --cloth-ayo: #664828;
+  --cloth-knowme: #335a51;
+  --cloth-memory: #474972;
 }
 .patch {
   position: relative;
@@ -234,6 +242,18 @@ body.hub {
 }
 .patch[data-game='tictactoe'] {
   --cloth: var(--cloth-tictactoe);
+}
+.patch[data-game='dots'] {
+  --cloth: var(--cloth-dots);
+}
+.patch[data-game='ayo'] {
+  --cloth: var(--cloth-ayo);
+}
+.patch[data-game='knowme'] {
+  --cloth: var(--cloth-knowme);
+}
+.patch[data-game='memory'] {
+  --cloth: var(--cloth-memory);
 }
 .patch[data-game='fabricman'] {
   --cloth: var(--cloth-fabricman);
@@ -350,11 +370,21 @@ body.hub {
   .patch:nth-child(2) {
     border-top-right-radius: 20px;
   }
-  .patch:nth-last-child(2) {
+  /* data-left: how many squares are free after the last game */
+  .patch.is-ask {
+    grid-column: 1 / -1;
+  }
+  [data-left='2'] .patch.is-ask {
+    grid-column: span 2;
+  }
+  [data-left='1'] .patch.is-ask {
+    grid-column: auto;
+  }
+  [data-left='1'] .patch:nth-last-child(3),
+  [data-left='2'] .patch:nth-last-child(2) {
     border-bottom-left-radius: 20px;
   }
-  .patch.is-ask {
-    grid-column: span 2;
+  .quilt:not([data-left='0']) .patch.is-ask {
     border-radius: 10px 10px 20px 10px;
   }
 }

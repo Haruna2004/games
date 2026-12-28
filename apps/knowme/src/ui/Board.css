@@ -1,0 +1,137 @@
+[data-game='knowme'] {
+  --tallest: 150cqw;
+}
+.know {
+  width: min(100%, 440px);
+  display: grid;
+  gap: 14px;
+  padding-inline: 6px;
+}
+.know.is-covered .know-card {
+  visibility: hidden;
+}
+.know-steps {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.know-steps li {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--stitch-soft);
+}
+.know-steps .is-now {
+  background: var(--ink-3);
+}
+.know-steps .is-right {
+  background: var(--sage);
+}
+.know-steps .is-wrong {
+  background: var(--thread-red);
+}
+.know-card {
+  display: grid;
+  gap: 12px;
+  padding: 24px 20px 20px;
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  text-align: center;
+  --who: var(--thread-red);
+}
+.know-card.is-seat-1 {
+  --who: var(--thread-gold);
+}
+.know-card::before {
+  content: '';
+  position: absolute;
+  inset: 7px;
+  border: 2px dashed var(--who);
+  border-radius: 14px;
+  pointer-events: none;
+}
+.know-about {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.know-q {
+  margin: 0;
+  font: 700 clamp(22px, 6.4vw, 28px) / 1.2 var(--font-display);
+  text-wrap: balance;
+}
+.know-options {
+  display: grid;
+  gap: 9px;
+  margin-top: 4px;
+}
+.know-option {
+  min-height: 50px;
+  padding: 11px 16px;
+  border: 0;
+  border-radius: 13px;
+  display: grid;
+  place-content: center;
+  gap: 1px;
+  font: 600 16px/1.25 var(--font-body);
+  color: var(--ink);
+  background-color: var(--panel);
+  background-image: linear-gradient(var(--panel-a), var(--panel-a)), var(--fabric);
+  background-size: auto, var(--fabric-size) var(--fabric-size);
+  box-shadow: var(--lift);
+  transition: transform 0.12s ease, opacity 0.2s;
+}
+button.know-option:enabled:active {
+  transform: translateY(1px);
+  box-shadow: var(--lift-press);
+}
+button.know-option:disabled:not(.is-said) {
+  opacity: 0.6;
+}
+.know-option small {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.know-option.is-said {
+  background-color: #45704f;
+  background-image: none;
+  color: #fff;
+}
+.know-option.is-wrong {
+  outline: 2px dashed var(--thread-red-ink);
+  outline-offset: -5px;
+}
+.know-option.is-faded {
+  opacity: 0.5;
+}
+.know-note {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.know-card .link-btn {
+  margin: -4px auto 0;
+}
+.know-next {
+  margin-top: 4px;
+}
+@media (max-height: 640px) {
+  .know {
+    max-width: 620px;
+    width: 100%;
+    gap: 8px;
+  }
+  .know-card {
+    padding: 16px 18px 14px;
+    gap: 7px;
+  }
+  .know-options {
+    grid-template-columns: 1fr 1fr;
+  }
+  .know-option {
+    min-height: 42px;
+    padding: 6px 12px;
+  }
+}

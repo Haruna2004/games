@@ -8,6 +8,7 @@ import type { LevelInfo } from './Dialogs'
 
 export interface TableExtra {
   players: { bot: number; local: number } // seats at the table, you included
+  best?: number // alone: your record
 }
 export type TableSettings = ReturnType<typeof createSettings<TableExtra>>
 
@@ -39,9 +40,13 @@ export interface TableDef<S extends TableState, A, V extends TableView> {
   pieces: Pieces
   /** Leave out for games of pure luck. */
   levels?: LevelInfo
-  bots: string[] // names for seats 1 and up
+  bots?: string[] // names for seats 1 and up
   /** 2 to 4 at the table. Leave out for games that are always two. */
   sizes?: true
+  /** Can be played with nobody else. What the status line says then. */
+  alone?: string
+  /** Only makes sense with someone you know: no computer, no strangers. */
+  friendsOnly?: true
   /** Players hide things from each other, so the phone needs a cover in pass & play. */
   secret?: true
   /** Moves can be taken back against the computer and in pass & play. */
@@ -50,9 +55,9 @@ export interface TableDef<S extends TableState, A, V extends TableView> {
   midTurn?: (s: S) => boolean
   words: { invite: string; create: string; forfeit: string; share: string }
 
-  bot: (v: V, level: Level, signal: AbortSignal) => Promise<A>
+  bot?: (v: V, level: Level, signal: AbortSignal) => Promise<A>
   /** Used if the computer's worker dies, so a game never stalls. */
-  fallback: (v: V) => A
+  fallback?: (v: V) => A
   /** The only thing you could do anyway: done for you after a moment. */
   auto?: (v: V) => { a: A; after: number } | null
   /** Shows your own online action before the room has answered. */
@@ -67,5 +72,7 @@ export interface TableDef<S extends TableState, A, V extends TableView> {
   react: (v: V, ctx: { me: Seat | null; quiet: boolean; say: (s: Seat, text: string) => void; toast: (msg: string) => void; nameOf: (s: Seat) => string }) => void
   /** Why it ended, for the result card. */
   reason: (v: V, nameOf: (s: Seat) => string) => string
+  /** Alone, for the result card. `best` is what recordAlone kept. */
+  finish?: (v: V) => { title: string; text: string }
   totals?: (v: V) => { seat: Seat; n: number }[]
 }

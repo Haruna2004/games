@@ -238,6 +238,99 @@ await save('snakes', async () => {
   return c.toDataURL()
 })
 
+await save('dots', async () => {
+  const { drawBox, drawLine } = await import('/dots/src/render/art.ts')
+  const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
+  const { c, x, put } = window.sheet(1000, 760)
+  const pal = PALETTE.light
+  const s = 235
+  const [ox, oy] = [148, 30]
+  const seats = [[214, 84, 74], pal.seats[1], pal.seats[2], [112, 146, 192]]
+  const p = { ...pal, seats }
+  for (const [tone, col, row] of [[1, 0, 0], [1, 1, 0], [3, 1, 1], [1, 2, 2], [3, 0, 2]]) put(s, ox + (col + 0.5) * s, oy + (row + 0.5) * s, 0, (g, k) => drawBox(g, tone, k, p))
+  const line = (tone, flat, col, row) => put(s, ox + (col + (flat ? 0.5 : 0)) * s, oy + (row + (flat ? 0 : 0.5)) * s, 0, (g, k) => drawLine(g, tone, flat, k, p))
+  for (const [t, f, a, b] of [[1, 1, 0, 0], [3, 1, 1, 0], [3, 0, 0, 0], [1, 0, 1, 0], [1, 0, 2, 0], [3, 1, 0, 1], [1, 1, 1, 1], [3, 0, 1, 1], [3, 0, 2, 1], [3, 1, 1, 2], [3, 1, 0, 2], [1, 1, 2, 2], [1, 0, 3, 2], [1, 0, 2, 2], [3, 0, 1, 2], [3, 0, 0, 2], [1, 1, 2, 1]]) line(t, !!f, a, b)
+  for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) {
+    x.fillStyle = '#f7ead0'
+    x.shadowColor = 'rgba(20,14,20,.5)'
+    x.shadowBlur = 10
+    x.beginPath()
+    x.arc(ox + q * s, oy + r * s, 21, 0, 7)
+    x.fill()
+  }
+  return c.toDataURL()
+})
+
+await save('ayo', async () => {
+  const { drawPocket } = await import('/ayo/src/render/art.ts')
+  const { drawPiece } = await import(`${window.KIT}/render/buttons.ts`)
+  const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
+  const { c, x, put } = window.sheet(1000, 760)
+  const pal = PALETTE.light
+  ;[[60, 0], [360, 1], [660, 0]].forEach(([left, t], i) => drawPocket(x, { x: left, y: 60, w: 280, h: 620, r: 125 }, pal.seats[t], [126, 146, 160], pal, i + 2))
+  for (const [tone, a, b] of [[0, 140, 560], [3, 255, 570], [1, 200, 465], [2, 445, 570], [0, 555, 560], [1, 440, 460], [3, 555, 455], [0, 500, 360], [2, 800, 580]]) put(130, a, b, 0, (g, s) => drawPiece(g, tone, pal, s))
+  return c.toDataURL()
+})
+
+await save('knowme', async () => {
+  const { satin, cotton } = await import(`${window.KIT}/render/cloth.ts`)
+  const { drawStitches, rng } = await import(`${window.KIT}/render/thread.ts`)
+  const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
+  await document.fonts.load('700 40px Lora')
+  const { c, x } = window.sheet(1000, 760)
+  const pal = PALETTE.light
+  // a speech bubble cut from cotton, sewn down, with one satin mark
+  const bubble = (cx, cy, w, h, turn, color, mark, tail) => {
+    const one = Object.assign(document.createElement('canvas'), { width: w, height: h + 90 })
+    const g = one.getContext('2d')
+    cotton(g, w, h, color, pal, 0.06, 70)
+    g.fillStyle = `rgb(${color})`
+    g.beginPath()
+    g.moveTo(tail * w - 60, h - 8)
+    g.lineTo(tail * w + 60, h - 8)
+    g.lineTo(tail * w + (tail < 0.5 ? -70 : 70), h + 84)
+    g.fill()
+    const seam = []
+    const d = 26
+    for (const [ax, ay, bx, by] of [[80, d, w - 80, d], [80, h - d, w - 80, h - d], [d, 80, d, h - 80], [w - d, 80, w - d, h - 80]]) {
+      const n = Math.round(Math.hypot(bx - ax, by - ay) / 44)
+      for (let k = 0; k < n; k++) seam.push([ax + ((bx - ax) * (k + 0.15)) / n, ay + ((by - ay) * (k + 0.15)) / n, ax + ((bx - ax) * (k + 0.8)) / n, ay + ((by - ay) * (k + 0.8)) / n])
+    }
+    for (const [px, py, a] of [[80, 80, 2], [w - 80, 80, 3], [w - 80, h - 80, 0], [80, h - 80, 1]]) for (const o of [0.12, 0.6]) seam.push([o, o + 0.32].flatMap((t) => [px + Math.cos((a + t) * Math.PI / 2) * 54, py + Math.sin((a + t) * Math.PI / 2) * 54]))
+    drawStitches(g, seam, { color: [255, 246, 230], width: 9, pal, rand: rng(3) })
+    satin(g, w, h, (p) => {
+      p.textAlign = 'center'
+      p.font = `700 ${h * 0.72}px Lora`
+      p.fillText(mark, w / 2, h * 0.75)
+    }, [255, 246, 230], 11, pal, 4)
+    x.save()
+    x.translate(cx, cy)
+    x.rotate(turn)
+    x.shadowColor = 'rgba(20,14,20,.42)'
+    x.shadowBlur = 24
+    x.shadowOffsetY = 10
+    x.drawImage(one, -w / 2, -h / 2)
+    x.restore()
+  }
+  bubble(345, 240, 560, 370, -0.06, [201, 65, 59], '?', 0.28)
+  bubble(660, 490, 540, 350, 0.05, [214, 150, 40], '!', 0.72)
+  return c.toDataURL()
+})
+
+await save('memory', async () => {
+  const { drawFace, drawBack } = await import('/memory/src/render/art.ts')
+  const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
+  const { c, put } = window.sheet(1000, 760)
+  const card = (i, a, b, t) => put(330, a, b, t, (g, s) => (i < 0 ? drawBack(g, s, PALETTE.light) : drawFace(g, i, s, PALETTE.light)))
+  card(-1, 205, 200, -0.1)
+  card(9, 800, 205, 0.08)
+  card(3, 505, 190, 0.02)
+  card(6, 210, 545, 0.06)
+  card(-1, 795, 550, -0.06)
+  card(3, 500, 555, -0.04)
+  return c.toDataURL()
+})
+
 // each new game's icon and share image, from the same art
 for (const [game, name, line, cloth] of [
   ['chess', 'Chess', 'The old game, embroidered.', '#6f4a37'],
@@ -246,13 +339,17 @@ for (const [game, name, line, cloth] of [
   ['checkers', 'Checkers', 'Jump, and jump again.', '#46617f'],
   ['snakes', 'Snakes and Ladders', 'Pure luck, on a patchwork board.', '#77803c'],
   ['tictactoe', 'Tic-tac-toe', 'Three in a row, embroidered.', '#7b4a70'],
+  ['dots', 'Dots and Boxes', 'Close a box, keep a patch.', '#a3485a'],
+  ['ayo', 'Ayo', 'Sow the seeds, take the most.', '#7d5a34'],
+  ['knowme', 'Do You Know Me', 'One answers, the other guesses.', '#3f6f63'],
+  ['memory', 'Memory Match', 'Find the pairs, embroidered.', '#585a8c'],
 ]) {
   await sharp(await sharp(`${pub}${game}/icon.svg`, { density: 144 }).png().toBuffer()).resize(192, 192).png({ palette: true }).toFile(`${pub}${game}/icon-192.png`)
   const share = await browser.newPage({ viewport: { width: 1200, height: 630 }, colorScheme: 'light' })
   await share.goto('http://localhost:5199/')
   await share.evaluate(([game, name, line, cloth]) => {
     document.body.innerHTML = `<div style="position:fixed;inset:0;display:grid;grid-template-columns:1fr 560px;align-items:center;gap:36px;padding:48px" class="linen">
-      <div><h1 style="font:700 ${name.length > 12 ? 76 : name.length > 8 ? 88 : 128}px/1 Lora;margin:0">${name}</h1><p style="font:500 32px/1.3 'Inter Variable';color:var(--ink-2);margin:26px 0 0">${line}<br>Play alone or with friends.</p></div>
+      <div><h1 style="font:700 ${name.length > 12 ? 76 : name.length > 8 ? 88 : 128}px/1 Lora;margin:0">${name}</h1><p style="font:500 32px/1.3 'Inter Variable';color:var(--ink-2);margin:26px 0 0">${line}<br>${game === 'knowme' ? 'For two people.' : 'Play alone or with friends.'}</p></div>
       <div style="height:500px;border-radius:26px;position:relative;display:grid;place-items:center;background:${cloth} url(/textures/linen-light.webp) 0 0/192px;background-blend-mode:multiply;box-shadow:var(--shadow)"><i style="position:absolute;inset:12px;border:3px dashed rgba(255,246,230,.6);border-radius:17px"></i><img src="/hub/${game}.webp" style="width:470px;max-height:420px;object-fit:contain"></div></div>`
   }, [game, name, line, cloth])
   await share.waitForTimeout(600)

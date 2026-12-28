@@ -1,6 +1,6 @@
 // The catalogue. Add a game here and it shows up in the hub, and (if it has seats) in group rooms.
 export interface GameInfo {
-  solo?: true // also has a game of its own for one player
+  solo?: true // can also be played alone
   name: string
   blurb: string
   seats: { min: number; max: number } | null // online seats; null = solo game
@@ -16,18 +16,23 @@ export const GAMES = {
   snakes: { name: 'Snakes and Ladders', blurb: 'Pure luck', seats: { min: 2, max: 4 } },
   tictactoe: { name: 'Tic-tac-toe', blurb: 'Three in a row', seats: { min: 2, max: 2 } },
   fabricman: { name: 'Fabricman', blurb: 'A maze chase', seats: { min: 2, max: 2 }, solo: true },
+  dots: { name: 'Dots and Boxes', blurb: 'Close a box, keep a patch', seats: { min: 2, max: 4 } },
+  ayo: { name: 'Ayo', blurb: 'Sow the seeds, take the most', seats: { min: 2, max: 2 } },
+  knowme: { name: 'Do You Know Me', blurb: 'Guess what they said', seats: { min: 2, max: 2 } },
+  memory: { name: 'Memory Match', blurb: 'Find the pairs', seats: { min: 2, max: 4 }, solo: true },
 } as const satisfies Record<string, GameInfo>
 
 export type GameId = keyof typeof GAMES
 export type OnlineGameId = { [K in GameId]: (typeof GAMES)[K]['seats'] extends null ? never : K }[GameId]
-/** Games that can pair strangers. Fabricman is for friends only. */
-export type MatchGameId = Exclude<OnlineGameId, 'fabricman'>
+/** Games that can pair strangers. The others are for friends only. */
+const FRIENDS_ONLY = ['fabricman', 'knowme'] as const
+export type MatchGameId = Exclude<OnlineGameId, (typeof FRIENDS_ONLY)[number]>
 
 export const GAME_IDS = Object.keys(GAMES) as GameId[]
 export const ONLINE_GAMES = GAME_IDS.filter((g) => GAMES[g].seats) as OnlineGameId[]
 export const isOnlineGame = (v: unknown): v is OnlineGameId => ONLINE_GAMES.includes(v as OnlineGameId)
 
-export const isMatchGame = (v: unknown): v is MatchGameId => isOnlineGame(v) && v !== 'fabricman'
+export const isMatchGame = (v: unknown): v is MatchGameId => isOnlineGame(v) && !(FRIENDS_ONLY as readonly string[]).includes(v)
 
 /** "2 players", "2 to 4 players", "Solo" */
 export function seatsLabel(g: GameId): string {

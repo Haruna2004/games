@@ -1,0 +1,90 @@
+[data-game='ayo'] {
+  --tallest: 122cqw;
+}
+.ayo-pit,
+.ayo-store {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+}
+.ayo-pit {
+  border-radius: 4px 4px 42% 42% / 4px 4px 26% 26%;
+}
+.ayo-pit::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border: 1.5px dashed transparent;
+  border-radius: inherit;
+  transition: border-color 0.2s;
+}
+.ayo-pit.is-open::after {
+  border-color: var(--ink-2);
+}
+.ayo-pit.is-from::after {
+  border-color: var(--stitch);
+}
+.ayo-pit.is-taking::after {
+  border-color: var(--thread-gold);
+  border-style: solid;
+}
+.ayo-pit.is-open:active {
+  transform: scale(0.96);
+}
+.ayo-n {
+  position: absolute;
+  left: 0;
+  right: 0;
+  font: 700 14px/18px var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.is-near .ayo-n {
+  top: calc(100% + 3px);
+}
+.is-far .ayo-n {
+  bottom: calc(100% + 3px);
+}
+.seed {
+  position: absolute;
+  pointer-events: none;
+  transition: left 0.18s, top 0.18s, width 0.18s, height 0.18s;
+}
+.is-drop .seed:last-of-type {
+  animation: seed-in 0.16s ease-in;
+}
+.is-taking .seed {
+  animation: seed-out 0.42s ease-in forwards;
+}
+.ayo-store strong {
+  position: absolute;
+  right: 20px;
+  top: 50%;
+  transform: translateY(-46%);
+  color: #fffaf0;
+  font: 700 22px/1 var(--font-display);
+  text-shadow: 0 1px 3px rgba(20, 12, 6, 0.6);
+}
+@keyframes seed-in {
+  from {
+    transform: translateY(-22px) scale(1.2);
+    opacity: 0.2;
+  }
+}
+@keyframes seed-out {
+  40% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(-14px) scale(0.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seed {
+    animation: none !important;
+    transition: none;
+  }
+}

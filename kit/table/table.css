@@ -2,13 +2,14 @@
 .stage {
   position: relative;
   container-type: inline-size;
+  isolation: isolate; /* so sheets always cover the result card */
 }
 .tt {
   position: relative;
   min-height: 0;
   display: grid;
-  /* the board is square: no taller than it is wide, so tall screens don't pull things apart */
-  grid-template: auto minmax(0, 105cqw) auto / minmax(0, 1fr);
+  /* most boards are square: no taller than they are wide, so tall screens don't pull things apart */
+  grid-template: auto minmax(0, var(--tallest, 105cqw)) auto / minmax(0, 1fr);
   align-content: space-evenly;
   gap: 8px;
   padding-bottom: 6px;
@@ -31,6 +32,9 @@
 .opp .label {
   height: 48px;
 }
+[data-alone] .tt-opps {
+  min-height: 8px;
+}
 .tt-main {
   position: relative;
   min-height: 0;
@@ -44,6 +48,9 @@
   display: grid;
   place-items: center;
   pointer-events: none;
+}
+.tt-over > .cover {
+  pointer-events: auto;
 }
 .tt-dock {
   position: relative;

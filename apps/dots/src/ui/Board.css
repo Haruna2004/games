@@ -1,0 +1,72 @@
+.dots {
+  position: absolute;
+}
+.dots img {
+  pointer-events: none;
+}
+.dots-box,
+.dots-line,
+.dots-gap {
+  position: absolute;
+}
+.dots-box {
+  animation: dots-patch 0.34s cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+}
+.dots-line {
+  z-index: 1;
+}
+/* the thread is pulled from one knot to the other */
+.dots-line.is-last {
+  animation: dots-sew 0.22s ease-out, dots-glow 1.1s 0.25s ease-in-out;
+}
+.dots-line.is-h {
+  --from: inset(0 100% 0 0);
+}
+.dots-line.is-v {
+  --from: inset(0 0 100% 0);
+}
+.dots-gap {
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  background: none;
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.dots-gap img {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.dots-gap:enabled:active img,
+.dots-gap:enabled:focus-visible img {
+  opacity: 0.45;
+}
+@media (hover: hover) {
+  .dots-gap:enabled:hover img {
+    opacity: 0.4;
+  }
+}
+@keyframes dots-patch {
+  from {
+    transform: scale(0.4) rotate(-8deg);
+    opacity: 0;
+  }
+}
+@keyframes dots-sew {
+  from {
+    clip-path: var(--from);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes dots-glow {
+  50% {
+    filter: brightness(1.35);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dots img {
+    animation: none;
+  }
+}

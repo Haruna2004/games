@@ -10,7 +10,7 @@ import { NAME_MAX, cleanName } from '../shared/rooms'
 import { openFeedback } from '../ui/feedback'
 import { PatchesIcon } from '../ui/icons'
 import { Sheet } from '../ui/Sheet'
-import { LEVELS, LevelOptions, ModeOptions, PlayerCount, type LevelInfo } from './Dialogs'
+import { LEVELS, LevelOptions, ModeOptions, PlayerCount, type LevelInfo, type ModeWords } from './Dialogs'
 
 let iosHintTracked = false // once per session, not per menu open
 
@@ -23,6 +23,8 @@ interface Props {
   /** Seats at the table per mode. Leave out for games that are always two players. */
   players?: { bot: number; local: number }
   mode: Mode
+  words?: ModeWords
+  best?: number // alone
   canNewGame: boolean
   matched: boolean // in a matched game your name is hidden behind a random one
   onHome: () => void
@@ -36,7 +38,7 @@ interface Props {
   onClose: () => void
 }
 
-export function Menu({ title, game, levels, players, rules, settings, mode, canNewGame, matched, onHome, onNewGame, onMode, onLevel, onPlayers, onRename, onClose }: Props) {
+export function Menu({ title, game, levels, players, rules, settings, mode, words = {}, best, canNewGame, matched, onHome, onNewGame, onMode, onLevel, onPlayers, onRename, onClose }: Props) {
   const [name, setName] = useState(settings.name)
   const [installable, setInstallable] = useState(canPromptInstall)
   const commitName = () => {
@@ -79,13 +81,13 @@ export function Menu({ title, game, levels, players, rules, settings, mode, canN
       </div>
 
       <Section title="Mode">
-        <ModeOptions mode={mode} onPick={onMode} />
+        <ModeOptions mode={mode} words={words} onPick={onMode} />
       </Section>
 
       {mode === 'bot' && (
         <Section title="Computer">
-          {levels && <LevelOptions level={settings.level} info={levels} onPick={onLevel} compact />}
-          {players && <PlayerCount value={players.bot} onPick={onPlayers} bots />}
+          {levels && players?.bot !== 1 && <LevelOptions level={settings.level} info={levels} onPick={onLevel} compact />}
+          {players && <PlayerCount value={players.bot} onPick={onPlayers} bots alone={words.alone} />}
         </Section>
       )}
       {mode === 'local' && players && (
@@ -139,7 +141,7 @@ export function Menu({ title, game, levels, players, rules, settings, mode, canN
             </tr>
           </thead>
           <tbody>
-            {(levels ? LEVELS : (['medium'] as const)).map((l) => (
+            {(levels ? LEVELS : words.friendsOnly ? [] : (['medium'] as const)).map((l) => (
               <tr key={l}>
                 <th>
                   <span aria-hidden>{levels?.[l].emoji ?? '🎲'}</span> {levels?.[l].label ?? 'Computer'}
@@ -159,6 +161,7 @@ export function Menu({ title, game, levels, players, rules, settings, mode, canN
             </tr>
           </tbody>
         </table>
+        {best ? <p className="streak">Best alone <strong>{best}</strong> tries</p> : null}
         <p className="streak">
           Streak <strong>{stats.streak}</strong>
           <span className="dot" aria-hidden>

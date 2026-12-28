@@ -4,7 +4,7 @@
 import { GAME_IDS } from './games'
 
 export const GAMES = GAME_IDS // sent with every event
-export const MODES = ['bot', 'local', 'online', 'solo'] as const // solo = Fabricman on your own
+export const MODES = ['bot', 'local', 'online', 'solo'] as const // solo = on your own
 export const LEVELS = ['easy', 'medium', 'hard'] as const
 export const OUTCOMES = ['win', 'loss', 'draw', 'p1', 'p2', 'p3', 'p4', 'done'] as const // p1..p4 = pass & play, done = a solo run
 export const REASONS = ['empty', 'count', 'four', 'draw', 'timeout', 'forfeit', 'home', 'mate', 'stalemate', 'repetition', 'material', 'fifty', 'agreed', 'resign', 'three', 'cleared', 'blocked'] as const

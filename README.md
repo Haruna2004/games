@@ -1,6 +1,6 @@
 # Fabric Games
 
-Cozy games on cloth, at [fabricgames.live](https://fabricgames.live). Whot, Stitch Four, Ludo, Chess, Scribble, Checkers, Snakes and Ladders, Tic-tac-toe and Fabricman.
+Cozy games on cloth, at [fabricgames.live](https://fabricgames.live). Whot, Stitch Four, Ludo, Chess, Scribble, Checkers, Snakes and Ladders, Tic-tac-toe, Fabricman, Dots and Boxes, Ayo, Do You Know Me and Memory Match.
 
 One site, one Worker, one profile. Friends share one code and move from game to game together.
 `fabricgames.harunafaruk.com` redirects there. To change the main address: `routes` in `wrangler.jsonc`, `server/moved.ts`, then the links in `apps/*/index.html`.
@@ -78,7 +78,7 @@ Every three full days (UTC) a report goes to Telegram at 07:00 UTC, with growth 
 
 1. Add it to `kit/shared/games.ts`.
 2. Make `apps/<game>/index.html` and `src/main.tsx` (call `boot`). Add the page to `vite.config.ts`.
-3. Turn-based? Write the rules as a `Rules` object (`kit/shared/table.ts`) and a `TableDef` (`kit/table/def.ts`). You get the computer, pass & play, online, groups and matchmaking for free. Tic-tac-toe is the smallest example.
+3. Turn-based? Write the rules as a `Rules` object (`kit/shared/table.ts`) and a `TableDef` (`kit/table/def.ts`). You get the computer, pass & play, online, groups and matchmaking for free. Tic-tac-toe is the smallest example. `alone` lets it be played with nobody else (Memory Match), `friendsOnly` drops the computer and strangers (Do You Know Me).
    The kit also has a die (`table/Die.tsx`), an 8 x 8 board with drag and tap (`table/Squares.tsx`) and draw/resign buttons.
    Add the room class to `server/table/rooms.ts`, export it from `server/index.ts`, and add it to `TABLE_PARTIES`, `server/lobby.ts`, `server/env.d.ts` and `wrangler.jsonc` (binding plus a new migration).
 4. Add invite text in `server/invite.ts`, the page to `run_worker_first`, art in `scripts/art.mjs`, and a patch colour in `apps/hub/hub.css`.

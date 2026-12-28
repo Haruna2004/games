@@ -22,7 +22,8 @@ interface Props {
   group: ReactNode
   /** The search view while looking for a player. */
   search: ReactNode
-  onFind: () => void
+  /** Leave out for games that only friends can play. */
+  onFind?: () => void
   onCreate: () => void
   onJoin: (code: string) => void
   onShare: () => void
@@ -102,18 +103,20 @@ export function OnlineSheet({ offline, code, waiting, matched, theme, pieces, in
 
   return (
     <Sheet title="Play online" onClose={onClose}>
-      <button type="button" className="choice is-feature" onClick={onFind} data-autofocus>
-        <span className="choice-icon" aria-hidden>
-          <PairIcon theme={theme} pieces={pieces} />
-        </span>
-        <span className="choice-text">
-          <span className="choice-label">Find a player</span>
-          <span className="choice-blurb">Get paired with someone new.</span>
-        </span>
-        <span className="choice-arrow" aria-hidden>
-          <ChevronIcon size={14} />
-        </span>
-      </button>
+      {onFind && (
+        <button type="button" className="choice is-feature" onClick={onFind} data-autofocus>
+          <span className="choice-icon" aria-hidden>
+            <PairIcon theme={theme} pieces={pieces} />
+          </span>
+          <span className="choice-text">
+            <span className="choice-label">Find a player</span>
+            <span className="choice-blurb">Get paired with someone new.</span>
+          </span>
+          <span className="choice-arrow" aria-hidden>
+            <ChevronIcon size={14} />
+          </span>
+        </button>
+      )}
       <button type="button" className="choice is-big" onClick={onCreate}>
         <span className="choice-icon is-emoji" aria-hidden>
           🧵

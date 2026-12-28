@@ -22,6 +22,10 @@ const INVITES: Record<string, { title: string; text: string }> = {
   '/checkers/': { title: 'Play me at checkers', text: 'Tap to take the other side.' },
   '/snakes/': { title: 'Come play Snakes and Ladders', text: 'Tap to join the board.' },
   '/tictactoe/': { title: 'Play me at tic-tac-toe', text: 'Tap to join.' },
+  '/dots/': { title: 'Come play Dots and Boxes', text: 'Tap to join the cloth.' },
+  '/ayo/': { title: 'Play me at Ayo', text: 'Tap to take the other side.' },
+  '/knowme/': { title: 'Do you know me?', text: 'Tap to find out.' },
+  '/memory/': { title: 'Come play Memory Match', text: 'Tap to join the table.' },
   '/fabricman/': { title: 'Play me at Fabricman', text: 'Tap to share the hoop.' },
   '/stitchfour/': { title: 'Join my Stitch Four game', text: 'Tap to play four in a row, embroidered.' },
 }

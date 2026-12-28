@@ -20,15 +20,27 @@ const MODE_INFO: Record<Mode, { label: string; blurb: string; icon: ReactNode }>
   online: { label: 'Online', blurb: 'Find a player, or invite friends.', icon: <OnlineIcon /> },
 }
 
-export function ModeOptions({ mode, onPick }: { mode: Mode; onPick: (m: Mode) => void }) {
+export interface ModeWords {
+  /** Can be played alone too. */
+  alone?: boolean
+  friendsOnly?: boolean
+}
+
+export function ModeOptions({ mode, words, onPick }: { mode: Mode; words: ModeWords; onPick: (m: Mode) => void }) {
+  const info = {
+    ...MODE_INFO,
+    ...(words.alone && { bot: { ...MODE_INFO.bot, label: 'Alone or vs Computer', blurb: 'Works offline.' } }),
+    ...(words.friendsOnly && { online: { ...MODE_INFO.online, blurb: 'Send a friend the link.' } }),
+  }
+  const modes = (Object.keys(MODE_INFO) as Mode[]).filter((m) => !(words.friendsOnly && m === 'bot'))
   return (
     <div className="choice-list" role="list">
-      {(Object.keys(MODE_INFO) as Mode[]).map((m) => (
+      {modes.map((m) => (
         <button key={m} type="button" role="listitem" className={`choice${m === mode ? ' is-on' : ''}`} onClick={() => onPick(m)} aria-current={m === mode}>
-          <span className="choice-icon">{MODE_INFO[m].icon}</span>
+          <span className="choice-icon">{info[m].icon}</span>
           <span className="choice-text">
-            <span className="choice-label">{MODE_INFO[m].label}</span>
-            <span className="choice-blurb">{MODE_INFO[m].blurb}</span>
+            <span className="choice-label">{info[m].label}</span>
+            <span className="choice-blurb">{info[m].blurb}</span>
           </span>
           {m === mode && <span className="choice-check" aria-hidden />}
         </button>
@@ -37,10 +49,10 @@ export function ModeOptions({ mode, onPick }: { mode: Mode; onPick: (m: Mode) =>
   )
 }
 
-export function ModeSheet({ mode, onPick, onClose }: { mode: Mode; onPick: (m: Mode) => void; onClose: () => void }) {
+export function ModeSheet({ mode, words = {}, onPick, onClose }: { mode: Mode; words?: ModeWords; onPick: (m: Mode) => void; onClose: () => void }) {
   return (
     <Sheet title="Choose a mode" onClose={onClose}>
-      <ModeOptions mode={mode} onPick={onPick} />
+      <ModeOptions mode={mode} words={words} onPick={onPick} />
     </Sheet>
   )
 }
@@ -69,12 +81,12 @@ export function LevelOptions({ level, info, onPick, compact }: { level: Level; i
 }
 
 /** How many sit at the table. */
-export function PlayerCount({ value, onPick, bots }: { value: number; onPick: (n: number) => void; bots?: boolean }) {
+export function PlayerCount({ value, onPick, bots, alone }: { value: number; onPick: (n: number) => void; bots?: boolean; alone?: boolean }) {
   return (
     <div className="segmented" role="radiogroup" aria-label={bots ? 'Computer opponents' : 'Players'}>
-      {[2, 3, 4].map((n) => (
+      {(alone ? [1, 2, 3, 4] : [2, 3, 4]).map((n) => (
         <button key={n} type="button" role="radio" aria-checked={n === value} className={`seg${n === value ? ' is-on' : ''}`} onClick={() => onPick(n)}>
-          {bots ? `${n - 1} computer${n > 2 ? 's' : ''}` : `${n} players`}
+          {n === 1 ? 'Alone' : bots ? (alone ? `vs ${n - 1}` : `${n - 1} computer${n > 2 ? 's' : ''}`) : `${n} players`}
         </button>
       ))}
     </div>
@@ -87,16 +99,17 @@ interface DifficultyProps {
   info?: LevelInfo
   /** Leave out for games that are always two players. */
   players?: number
+  alone?: boolean
   onPick: (l: Level) => void
   onPlayers: (n: number) => void
   onClose: () => void
 }
 
-export function DifficultySheet({ level, info, players, onPick, onPlayers, onClose }: DifficultyProps) {
+export function DifficultySheet({ level, info, players, alone, onPick, onPlayers, onClose }: DifficultyProps) {
   return (
     <Sheet title="Computer players" onClose={onClose}>
-      {players !== undefined && <PlayerCount value={players} onPick={onPlayers} bots />}
-      {info && <LevelOptions level={level} info={info} onPick={onPick} />}
+      {players !== undefined && <PlayerCount value={players} onPick={onPlayers} bots alone={alone} />}
+      {info && players !== 1 && <LevelOptions level={level} info={info} onPick={onPick} />}
     </Sheet>
   )
 }

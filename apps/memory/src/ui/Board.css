@@ -1,0 +1,78 @@
+[data-game='memory'] {
+  --tallest: 150cqw;
+}
+.memory {
+  display: grid;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.mem {
+  padding: 0;
+  border: 0;
+  background: none;
+  perspective: 600px;
+  border-radius: 13%;
+}
+.mem-in {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.32s cubic-bezier(0.4, 0.1, 0.3, 1);
+}
+.mem.is-up .mem-in {
+  transform: rotateY(180deg);
+}
+.mem img {
+  pointer-events: none;
+}
+.mem-back,
+.mem-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 13%;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  box-shadow: 0 2px 6px rgba(40, 24, 10, 0.28);
+}
+.mem-face {
+  transform: rotateY(180deg);
+}
+.mem:enabled:active .mem-in {
+  scale: 0.95;
+}
+/* found: sewn down flat, out of the way */
+.mem.is-found .mem-face {
+  opacity: 0.5;
+  box-shadow: none;
+  transition: opacity 0.4s 0.7s;
+}
+.mem.is-new .mem-in {
+  animation: mem-found 0.5s 0.28s ease-in-out;
+}
+.mem-owner {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  transform: rotateY(180deg) translateX(0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.mem.is-up .mem-owner {
+  right: auto;
+  left: -3px;
+}
+@keyframes mem-found {
+  50% {
+    scale: 1.1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mem-in {
+    transition: none;
+    animation: none !important;
+  }
+}
