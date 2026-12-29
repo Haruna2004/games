@@ -29,10 +29,10 @@ function knot(ctx: Ctx, x: number, y: number, r: number, pal: Palette) {
 
 export function drawCloth(ctx: Ctx, l: SquareBoard, theme: Theme) {
   const pal = PALETTE[theme]
-  drawSquareBoard(ctx, l, pal, theme, () => {
+  drawSquareBoard(ctx, l, pal, () => {
     const s = l.size / (N + EDGE * 2)
     // chalked guides, so the boxes to come can be seen
-    ctx.strokeStyle = css(pal.ring, theme === 'light' ? 0.3 : 0.26)
+    ctx.strokeStyle = css(pal.ring, !pal.dark ? 0.3 : 0.26)
     ctx.lineWidth = Math.max(1, s * 0.02)
     ctx.setLineDash([s * 0.05, s * 0.09])
     ctx.beginPath()

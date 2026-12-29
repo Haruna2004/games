@@ -1,4 +1,5 @@
 // The wooden embroidery hoop with its brass screw, shared by every board that sits in one.
+import type { Palette } from './palette'
 import { css, mix, rng, shadow, type Ctx, type RGB, type ThreadPalette } from './thread'
 
 export interface Box {
@@ -56,6 +57,7 @@ export function drawRimShadow(ctx: Ctx, l: Frame, pal: HoopPalette) {
 }
 
 export function drawFrame(ctx: Ctx, l: Frame, pal: HoopPalette, rand: () => number = rng(7)) {
+  if (pal.stuff) return pal.stuff.frame(ctx, l, pal as Palette)
   drawHoop(ctx, l, pal, rand)
   drawScrew(ctx, l, pal)
 }

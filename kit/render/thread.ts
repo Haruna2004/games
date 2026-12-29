@@ -1,5 +1,7 @@
 // Thread rendering helpers (StitchCraft-style layered strokes) + seeded rng.
 // Works with any CanvasRenderingContext2D-compatible context.
+import type { Stuff } from '../look/types'
+
 export type RGB = readonly [number, number, number]
 
 /** The part of a game's palette that thread shading needs. */
@@ -8,6 +10,8 @@ export interface ThreadPalette {
   lightMix: RGB
   shadowInk: RGB
   shadowAlpha: number
+  /** Not thread at all: another material draws itself (kit/look). */
+  stuff?: Stuff
 }
 
 export type Ctx = CanvasRenderingContext2D
@@ -44,6 +48,9 @@ export function shadow(ctx: Ctx, color: string, blur: number, ox: number, oy: nu
 /** One stitch: a straight thread segment. */
 export type Stitch = readonly [number, number, number, number]
 
+/** Outlines whose stitches already overlap, with no gaps to close. */
+export const closed = new WeakSet<readonly Stitch[]>()
+
 export interface ThreadOpts {
   color: RGB
   width: number
@@ -55,6 +62,7 @@ export interface ThreadOpts {
   shadow?: number // shadow alpha multiplier
   light?: number // highlight strength multiplier
   edge?: number // dark edge alpha multiplier
+  whole?: boolean // each stitch is a full line already, not part of a running stitch
 }
 
 // light comes from top-left
@@ -81,6 +89,7 @@ export function drawStitches(ctx: Ctx, stitches: readonly Stitch[], o: ThreadOpt
   const tone = o.tone ?? 0.06
   const lightK = o.light ?? 1
   if (!stitches.length) return
+  if (pal.stuff) return pal.stuff.line(ctx, stitches, o)
   ctx.save()
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'

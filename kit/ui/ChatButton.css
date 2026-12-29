@@ -13,7 +13,7 @@
   min-width: 66px;
   height: 46px;
   padding: 0 8px;
-  border: 1.5px dashed var(--stitch);
+  border: 1.5px var(--hem, dashed) var(--stitch);
   border-radius: 14px;
   background: color-mix(in srgb, var(--panel) 45%, transparent);
   color: var(--ink-2);

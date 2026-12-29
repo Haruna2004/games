@@ -142,7 +142,7 @@
   content: '';
   position: absolute;
   inset: 3px;
-  border: 1.3px dashed var(--stitch);
+  border: 1.3px var(--hem, dashed) var(--stitch);
   border-radius: 7px;
 }
 .need small {
@@ -181,7 +181,7 @@
 @media (prefers-reduced-motion: reduce) {
   .market.is-calling {
     animation: none;
-    outline: 2px dashed var(--thread-card);
+    outline: 2px var(--hem, dashed) var(--thread-card);
     outline-offset: 4px;
   }
 }

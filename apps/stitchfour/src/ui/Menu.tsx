@@ -9,6 +9,7 @@ import { canPromptInstall, isIOS, isStandalone, promptInstall } from '@kit/lib/p
 import { NAME_MAX, cleanName } from '../../shared/protocol'
 import { LevelOptions, ModeOptions } from './Dialogs'
 import { PatchesIcon } from '@kit/ui/icons'
+import { LookRow } from '@kit/ui/LookRow'
 import { openFeedback } from '@kit/ui/feedback'
 import { Sheet } from '@kit/ui/Sheet'
 
@@ -117,6 +118,7 @@ export function Menu({ settings, mode, canNewGame, matched, hold, onHome, onNewG
               ))}
             </div>
           </div>
+          <LookRow />
         </div>
       </Section>
 

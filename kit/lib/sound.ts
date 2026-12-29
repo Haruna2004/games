@@ -1,6 +1,7 @@
 // Sample-based sound effects via Web Audio. Files live in public/sounds/ and are
 // precached by the service worker. Missing files are skipped silently, so the
 // game works before the final recordings exist.
+import { lookBuzz, lookSound, warmSounds } from '@look'
 import { getProfile } from './profile'
 
 export type SoundName = 'drop' | 'tick' | 'win' | 'lose' | 'draw' | 'snip' | 'undo' | 'tap' | 'react'
@@ -49,7 +50,9 @@ async function load(url: string) {
 
 /** Call from the first user gesture: unlocks audio on iOS and warms the cache. */
 export function unlockAudio() {
-  if (!audio()) return
+  const c = audio()
+  if (!c) return
+  warmSounds(c)
   for (const list of Object.values(FILES)) list.forEach((u) => void load(u))
 }
 
@@ -60,7 +63,7 @@ export function playSound(name: SoundName, opts: { rate?: number; volume?: numbe
   if (!c) return
   const list = FILES[name]
   const url = list[Math.floor(Math.random() * list.length)]
-  const buf = buffers.get(url)
+  const buf = lookSound(name, c) ?? buffers.get(url)
   if (!buf) {
     void load(url)
     return
@@ -77,5 +80,5 @@ export function playSound(name: SoundName, opts: { rate?: number; volume?: numbe
 
 export function haptic(pattern: number | number[] = 12) {
   if (!getProfile().haptics) return
-  navigator.vibrate?.(pattern)
+  navigator.vibrate?.(typeof pattern === 'number' ? lookBuzz(pattern) : pattern)
 }

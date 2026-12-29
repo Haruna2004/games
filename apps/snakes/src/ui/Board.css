@@ -14,7 +14,7 @@
   content: '';
   position: absolute;
   inset: -9%;
-  border: 2px dashed var(--ink);
+  border: 2px var(--hem, dashed) var(--ink);
   border-radius: 50%;
 }
 .pawn img {

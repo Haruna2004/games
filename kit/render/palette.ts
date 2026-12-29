@@ -1,11 +1,16 @@
 // Canvas colours shared by the table games. Keep in sync with styles/theme.css.
 import type { Theme } from '../lib/theme'
+import { PALETTES, type Look } from '@look'
 import type { HoopPalette } from './hoop'
 import type { RGB } from './thread'
 
 export type { RGB, Theme }
 
 export interface Palette extends HoopPalette {
+  look?: Look
+  dark: boolean
+  font: string // numbers and letters on cards and tiles
+  ground: string // the board inside its frame, before anything is on it
   holeShade: string
   ring: RGB // empty-cell ring thread
   // pieces
@@ -16,10 +21,17 @@ export interface Palette extends HoopPalette {
   // chess: the dark men and the dark squares
   ink: RGB
   square: RGB
+  men: RGB // the same for checkers
+  pit: RGB // ayo's pockets
 }
 
-export const PALETTE: Record<Theme, Palette> = {
+const LORA = 'Lora, Georgia, serif'
+
+export const PALETTE = {
   light: {
+    dark: false,
+    font: LORA,
+    ground: 'rgba(255, 253, 246, 0.5)',
     shadeMix: [38, 24, 14],
     lightMix: [255, 252, 244],
     shadowInk: [58, 40, 22],
@@ -39,8 +51,13 @@ export const PALETTE: Record<Theme, Palette> = {
     brassDark: [118, 84, 30],
     ink: [62, 46, 58],
     square: [150, 172, 146],
+    men: [122, 142, 158],
+    pit: [126, 146, 160],
   },
   dark: {
+    dark: true,
+    font: LORA,
+    ground: 'rgba(255, 226, 190, 0.06)',
     // walnut linen (ported from fabricman): warm brown cloth, oatmeal cord rings, deeper warm shadows
     shadeMix: [14, 9, 5],
     lightMix: [255, 244, 226],
@@ -61,5 +78,8 @@ export const PALETTE: Record<Theme, Palette> = {
     brassDark: [96, 66, 24],
     ink: [54, 40, 52],
     square: [112, 136, 110],
+    men: [88, 106, 120],
+    pit: [82, 98, 112],
   },
-}
+  ...PALETTES,
+} as unknown as Record<Theme, Palette>

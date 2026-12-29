@@ -1,6 +1,6 @@
 // A patchwork of 100 squares with rope ladders and satin snakes sewn on top.
 import { drawSquareBoard, patch, type SquareBoard } from '@kit/render/board'
-import type { Pt } from '@kit/render/cloth'
+import { makeCanvas, type Pt } from '@kit/render/cloth'
 import { PALETTE, type Palette, type RGB, type Theme } from '@kit/render/palette'
 import { css, drawStitches, mix, rng, shadow, type Ctx, type Stitch } from '@kit/render/thread'
 import { LADDERS, LAST, SNAKES } from '../../shared/game'
@@ -16,8 +16,8 @@ export function drawSnakesBoard(ctx: Ctx, l: SquareBoard, theme: Theme) {
   const pal = PALETTE[theme]
   const s = l.size / 10
   const rand = rng(52)
-  const cream = theme === 'light' ? pal.felt : mix(pal.felt, pal.shadeMix, 0.18)
-  drawSquareBoard(ctx, l, pal, theme, () => {
+  const cream = !pal.dark ? pal.felt : mix(pal.felt, pal.shadeMix, 0.18)
+  drawSquareBoard(ctx, l, pal, () => {
     for (let n = 1; n <= LAST; n++) {
       const [c, r] = cellOf(n)
       const tint = mix(pal.seats[(r * 3 + (c >> 1)) % 4], cream, n === LAST ? 0.2 : 0.7)
@@ -70,6 +70,8 @@ export function drawSnake(ctx: Ctx, head: Pt, tail: Pt, s: number, pal: Palette,
   const girth = (t: number) => s * 0.135 * (t < 0.62 ? 1 : 1 - ((t - 0.62) / 0.38) * 0.82)
   const steps = Math.round(len / (s * 0.012))
   const pts = Array.from({ length: steps + 1 }, (_, k) => spine(k / steps))
+
+  if (pal.stuff) return drawWholeSnake(ctx, pts, girth, base, band, s, pal, i)
 
   // padding under the stitches, and its shadow
   ctx.save()
@@ -132,6 +134,77 @@ export function drawSnake(ctx: Ctx, head: Pt, tail: Pt, s: number, pal: Palette,
     ctx.beginPath()
     ctx.arc(s * 0.115, y * s, s * 0.03, 0, 7)
     ctx.fill()
+  }
+  ctx.restore()
+}
+
+/** In other materials: the body in one piece, bands laid over it, then the head. */
+function drawWholeSnake(ctx: Ctx, pts: Pt[], girth: (t: number) => number, base: RGB, band: RGB, s: number, pal: Palette, i: number) {
+  const n = pts.length - 1
+  const pad = s * 0.5
+  const [x0, y0] = [Math.min(...pts.map((p) => p[0])) - pad, Math.min(...pts.map((p) => p[1])) - pad]
+  const w = Math.max(...pts.map((p) => p[0])) + pad - x0
+  const h = Math.max(...pts.map((p) => p[1])) + pad - y0
+  const k = ctx.getTransform().a || 1
+  // materials cut shapes on a sheet of their own, measured in its pixels
+  const cut = (paint: (c: Ctx) => void, color: RGB, scale = 1) => {
+    const sheet = makeCanvas(Math.ceil(w * k), Math.ceil(h * k))
+    const c = sheet.getContext('2d')!
+    const depth = Math.max(60, s * k * 1.6) * scale // thickness follows the snake, not the sheet
+    const fit = sheet.width / depth
+    c.scale(fit, fit)
+    pal.stuff!.solid(c, sheet.width / fit, sheet.height / fit, (g) => {
+      g.save()
+      g.scale(k / fit, k / fit)
+      g.translate(-x0, -y0)
+      paint(g)
+      g.restore()
+    }, color, pal)
+    ctx.drawImage(sheet, x0, y0, sheet.width / k, sheet.height / k)
+    sheet.width = 0
+  }
+  const [hx, hy] = pts[0]
+  const look = pts[Math.round(n * 0.03)]
+  const turn = Math.atan2(hy - look[1], hx - look[0])
+  const run = (c: Ctx, from: number, to: number, fat = 1) => {
+    for (let j = from; j < to; j++) {
+      c.beginPath()
+      c.lineCap = 'round'
+      c.lineWidth = girth(j / n) * 2 * fat
+      c.moveTo(...pts[j])
+      c.lineTo(...pts[j + 1])
+      c.stroke()
+    }
+  }
+  drawStitches(ctx, [[s * 0.24, 0, s * 0.37, 0], [s * 0.37, 0, s * 0.44, -s * 0.06], [s * 0.37, 0, s * 0.44, s * 0.06]].map(([a, b, c, d]) => [hx + Math.cos(turn) * a - Math.sin(turn) * b, hy + Math.sin(turn) * a + Math.cos(turn) * b, hx + Math.cos(turn) * c - Math.sin(turn) * d, hy + Math.sin(turn) * c + Math.cos(turn) * d] as const), { color: i % 4 === 1 ? pal.ink : pal.seats[0], width: s * 0.045, pal, holes: false })
+  cut((c) => run(c, 0, n), base)
+  ctx.save()
+  ctx.lineCap = 'butt'
+  const every = Math.round((n * s * 0.62) / Math.max(1, pts.slice(1).reduce((d, p, j) => d + Math.hypot(p[0] - pts[j][0], p[1] - pts[j][1]), 0)))
+  for (let j = Math.round(every * 0.7); j < n * 0.93; j += Math.max(4, every)) {
+    ctx.strokeStyle = css(band, 0.8)
+    const t = Math.min(n, j + Math.round(every * 0.24))
+    ctx.lineWidth = girth(j / n) * 1.5
+    ctx.beginPath()
+    for (let q = j; q <= t; q++) ctx.lineTo(...pts[q])
+    ctx.stroke()
+  }
+  ctx.restore()
+  cut((c) => {
+    c.translate(hx, hy)
+    c.rotate(turn)
+    c.beginPath()
+    c.ellipse(s * 0.05, 0, s * 0.25, s * 0.2, 0, 0, 7)
+    c.fill()
+  }, mix(base, pal.lightMix, 0.06))
+  ctx.save()
+  ctx.translate(hx, hy)
+  ctx.rotate(turn)
+  for (const y of [-0.09, 0.09]) {
+    ctx.fillStyle = css(pal.felt)
+    ctx.beginPath(), ctx.arc(s * 0.1, y * s, s * 0.056, 0, 7), ctx.fill()
+    ctx.fillStyle = css(pal.ink)
+    ctx.beginPath(), ctx.arc(s * 0.115, y * s, s * 0.03, 0, 7), ctx.fill()
   }
   ctx.restore()
 }

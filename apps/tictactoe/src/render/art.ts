@@ -46,8 +46,8 @@ export function drawGrid(ctx: Ctx, l: SquareBoard, theme: Theme) {
   const pal = PALETTE[theme]
   const s = l.size / 3
   const rand = rng(41)
-  const cord = theme === 'light' ? mix(pal.ring, pal.shadeMix, 0.12) : pal.ring
-  drawSquareBoard(ctx, l, pal, theme, () => {
+  const cord = !pal.dark ? mix(pal.ring, pal.shadeMix, 0.12) : pal.ring
+  drawSquareBoard(ctx, l, pal, () => {
     const lines: Stitch[] = []
     const [a, b] = [s * 0.12, 3 * s - s * 0.12]
     const n = 15

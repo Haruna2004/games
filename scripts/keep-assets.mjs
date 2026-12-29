@@ -5,7 +5,7 @@
 import { readdirSync, writeFileSync } from 'node:fs'
 
 const LIVE = process.env.LIVE ?? 'https://fabricgames.live'
-const DIR = 'dist/client/assets'
+const DIR = process.env.DIR ?? 'dist/client/assets'
 const KEEP_DAYS = 30
 const now = Date.now()
 
@@ -14,6 +14,11 @@ const fresh = Object.keys(files).length
 
 /** @type {Record<string, number>} */
 let live
+if (process.env.FIRST) {
+  // nothing up yet to keep
+  writeFileSync(`${DIR}/files.json`, JSON.stringify(files))
+  process.exit(0)
+}
 const r = await fetch(`${LIVE}/assets/files.json`)
 if (r.ok) live = await r.json()
 else if (r.status === 404) {

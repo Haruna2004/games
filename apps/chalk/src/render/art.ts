@@ -1,6 +1,6 @@
 import { drawSquareBoard, patch, type SquareBoard } from '@kit/render/board'
-import type { Palette, RGB, Theme } from '@kit/render/palette'
-import { rng, type Ctx } from '@kit/render/thread'
+import type { Palette, RGB } from '@kit/render/palette'
+import { mix, rng, type Ctx } from '@kit/render/thread'
 import { ERASER, type Line } from '../../shared/game'
 
 export const CHALKS: { name: string; color: string }[] = [
@@ -18,11 +18,11 @@ const RUB = [36, 70, 130]
 /** Drawings live on a square this many pixels wide, whatever the screen. */
 export const FULL = 1000
 
-const CLOTH: Record<Theme, RGB> = { light: [66, 84, 76], dark: [44, 56, 51] }
+const cloth = (pal: Palette): RGB => (pal.stuff ? mix(pal.ink, pal.shadeMix, pal.dark ? 0.35 : 0.1) : pal.dark ? [44, 56, 51] : [66, 84, 76])
 
 /** Dark tailor's cloth in the hoop. */
-export const drawSlate = (ctx: Ctx, l: SquareBoard, pal: Palette, theme: Theme) =>
-  drawSquareBoard(ctx, l, pal, theme, () => patch(ctx, -l.size * 0.02, -l.size * 0.02, l.size * 1.04, l.size * 1.04, CLOTH[theme], pal, rng(5)))
+export const drawSlate = (ctx: Ctx, l: SquareBoard, pal: Palette) =>
+  drawSquareBoard(ctx, l, pal, () => patch(ctx, -l.size * 0.02, -l.size * 0.02, l.size * 1.04, l.size * 1.04, cloth(pal), pal, rng(5)))
 
 /** Draws `line` from its point number `from` on. Lines are solid, so going over the last bit twice doesn't show. */
 export function drawLine(ctx: Ctx, line: Line, from = 0) {

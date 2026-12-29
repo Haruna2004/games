@@ -23,7 +23,7 @@ export function drawTile(ctx: Ctx, letter: string, mark: Mark | 'typed', size: n
   if (mark === 'right') drawStitches(ctx, sides(m * 1.75), { color: thread, width: size * 0.018, pal, rand: rng(4), holes: false, shadow: 0.5 })
   const ink: RGB = mark === 'typed' ? pal.ink : mark === 'near' ? [66, 40, 14] : pal.felt
   satin(ctx, size, size, (c) => {
-    c.font = `700 ${size * 0.66}px Lora, Georgia, serif`
+    c.font = `700 ${size * 0.66}px ${pal.font}`
     c.textAlign = 'center'
     c.textBaseline = 'alphabetic'
     c.fillText(letter, size / 2, size * 0.735)

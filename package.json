@@ -15,11 +15,20 @@
     "pictures": "node scripts/pictures.mjs",
     "stats": "bun scripts/stats.mjs",
     "feedback": "node scripts/feedback.mjs",
-    "deploy": "bun run test && bun run build && node scripts/keep-assets.mjs && wrangler d1 migrations apply games-feedback --remote && wrangler deploy -c dist/games/wrangler.json"
+    "deploy": "bun run test && bun run build && node scripts/keep-assets.mjs && wrangler d1 migrations apply games-feedback --remote && wrangler deploy -c dist/games/wrangler.json",
+    "build:lab": "bun run check && LAB=1 vite build",
+    "looks": "node scripts/looks.mjs",
+    "deploy:lab": "bun run test && bun run build:lab && LIVE=https://experimental.games.harunafaruk.com DIR=dist-lab/client/assets node scripts/keep-assets.mjs && wrangler deploy -c dist-lab/games_lab/wrangler.json",
+    "e2e:lab": "node scripts/e2e-lab.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/comfortaa": "^6.0.1",
+    "@fontsource-variable/fredoka": "^6.0.0",
     "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "@fontsource/bree-serif": "^6.0.0",
     "@fontsource/lora": "^5.3.0",
+    "@fontsource/patrick-hand": "^6.0.1",
     "motion": "^14.3.0",
     "partyserver": "^0.5.10",
     "partysocket": "^1.3.0",

@@ -207,7 +207,7 @@ function Cloth({ size, theme, pic, peek, cloth, children }: { size: Size; theme:
   const canvas = useCanvas(l.width, l.height, theme, (ctx) => {
     ctx.beginPath()
     rr(ctx, l.inner)
-    ctx.fillStyle = theme === 'light' ? 'rgba(255, 253, 246, 0.5)' : 'rgba(255, 226, 190, 0.06)'
+    ctx.fillStyle = PALETTE[theme].ground
     ctx.fill()
     drawRimShadow(ctx, l, PALETTE[theme])
     drawFrame(ctx, l, PALETTE[theme])

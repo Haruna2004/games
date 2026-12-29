@@ -33,7 +33,7 @@
   flex: 1 1 auto;
   min-height: 38px;
   padding: 0 10px;
-  border: 1.5px dashed color-mix(in srgb, var(--ink) 28%, transparent);
+  border: 1.5px var(--hem, dashed) color-mix(in srgb, var(--ink) 28%, transparent);
   border-radius: 10px;
   background: none;
   color: var(--ink-2);
@@ -51,7 +51,7 @@
   box-sizing: border-box;
   padding: 12px 14px;
   resize: vertical;
-  border: 1.5px dashed color-mix(in srgb, var(--ink) 35%, transparent);
+  border: 1.5px var(--hem, dashed) color-mix(in srgb, var(--ink) 35%, transparent);
   border-radius: 12px;
   background: color-mix(in srgb, var(--panel) 60%, transparent);
   color: var(--ink);
@@ -74,7 +74,7 @@
 }
 .feedback-btn {
   min-height: 46px;
-  border: 1.5px dashed color-mix(in srgb, var(--ink) 30%, transparent);
+  border: 1.5px var(--hem, dashed) color-mix(in srgb, var(--ink) 30%, transparent);
   border-radius: 12px;
   background: none;
   color: var(--ink);

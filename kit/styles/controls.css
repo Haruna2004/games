@@ -20,7 +20,7 @@
   content: '';
   position: absolute;
   inset: 3px;
-  border: 1.5px dashed var(--stitch-soft);
+  border: 1.5px var(--hem, dashed) var(--stitch-soft);
   border-radius: 9px;
   pointer-events: none;
 }

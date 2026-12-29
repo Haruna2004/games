@@ -2,6 +2,7 @@
 // Drawn once per (player, theme, size, dpr) and cached as a data URL.
 import type { Player } from '../../shared/game'
 import { PALETTE, type Palette, type Theme } from './palette'
+import type { Palette as Kit } from '@kit/render/palette'
 import { css, drawStitches, mix, rng, shadow, type Ctx, type Stitch } from '@kit/render/thread'
 
 /** Disc radius as a fraction of the sprite box. */
@@ -13,6 +14,7 @@ export function drawPiece(ctx: Ctx, player: Player, pal: Palette, size: number) 
   const cx = size / 2 - size * 0.015
   const cy = size / 2 - size * 0.02
   const base = player === 1 ? pal.p1 : pal.p2
+  if (pal.stuff) return pal.stuff.piece(ctx, cx, cy, R, base, pal as unknown as Kit, player - 1)
   const rand = rng(player === 1 ? 101 : 202)
 
   // padded body + soft shadow on the fabric

@@ -38,7 +38,7 @@ export function Board(p: Props) {
 function Cloth({ view, theme, canAct, act, size, tool, mine, deadline, nameOf, over, cover }: Props & { size: Size; tool: Tool; mine: boolean }) {
   const l = useMemo(() => fitSquare(size.w, size.h, 620), [size])
   const S = l.size
-  const frame = useCanvas(l.width, l.height, theme, (ctx) => drawSlate(ctx, l, PALETTE[theme], theme))
+  const frame = useCanvas(l.width, l.height, theme, (ctx) => drawSlate(ctx, l, PALETTE[theme]))
   const drawing = mine && view.phase === 'draw' && canAct
 
   // whoever draws paints from their own copy, a step ahead of what the room has

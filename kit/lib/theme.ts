@@ -1,7 +1,10 @@
 import { useEffect, useSyncExternalStore } from 'react'
+import { currentLook, onLook, type LookId } from '@look'
 import type { ThemePref } from './profile'
 
-export type Theme = 'light' | 'dark'
+type Shade = 'light' | 'dark'
+/** Plain light or dark is fabric. */
+export type Theme = Shade | `${LookId}-${Shade}`
 
 const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null
 
@@ -18,11 +21,12 @@ function useSystemDark() {
 /** Resolves the preference to a concrete theme and applies it to <html>. */
 export function useTheme(pref: ThemePref): Theme {
   const systemDark = useSystemDark()
-  const theme: Theme = pref === 'system' ? (systemDark ? 'dark' : 'light') : pref
+  const look = useSyncExternalStore(onLook, currentLook)
+  const shade: Shade = pref === 'system' ? (systemDark ? 'dark' : 'light') : pref
   useEffect(() => {
-    document.documentElement.dataset.theme = theme
+    document.documentElement.dataset.theme = shade
     const color = getComputedStyle(document.documentElement).getPropertyValue('--page').trim()
     document.querySelectorAll('meta[name="theme-color"]').forEach((m) => color && m.setAttribute('content', color))
-  }, [theme])
-  return theme
+  }, [shade, look])
+  return look === 'fabric' ? shade : `${look}-${shade}`
 }

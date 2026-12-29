@@ -7,8 +7,8 @@ export function drawCheckered(ctx: Ctx, l: SquareBoard, theme: Theme, tint: RGB,
   const pal = PALETTE[theme]
   const s = l.size / 8
   const rand = rng(21)
-  const cream = theme === 'light' ? pal.felt : mix(pal.felt, pal.shadeMix, 0.2)
-  drawSquareBoard(ctx, l, pal, theme, () => {
+  const cream = !pal.dark ? pal.felt : mix(pal.felt, pal.shadeMix, 0.2)
+  drawSquareBoard(ctx, l, pal, () => {
     for (let i = 0; i < 64; i++) {
       const [r, c] = [i >> 3, i & 7]
       patch(ctx, c * s, r * s, s, s, (r + c) % 2 ? tint : cream, pal, rand)

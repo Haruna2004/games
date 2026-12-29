@@ -24,7 +24,7 @@ function Cloth({ view, theme, canAct, act, size }: Props & { size: Size }) {
   const l = useMemo(() => fitSquare(size.w, size.h, 600), [size])
   const S = l.size
   const pal = PALETTE[theme]
-  const frame = useCanvas(l.width, l.height, theme, (ctx) => drawSquareBoard(ctx, l, pal, theme, () => {}))
+  const frame = useCanvas(l.width, l.height, theme, (ctx) => drawSquareBoard(ctx, l, pal, () => {}))
   const [drag, setDrag] = useState<{ i: number; x: number; y: number } | null>(null)
   const pins = useMemo(() => (drag ? view.pins.map((q, i): Pin => (i === drag.i ? [drag.x, drag.y] : q)) : view.pins), [view.pins, drag])
   const bad = useMemo(() => tangled(pins, view.threads), [pins, view.threads])

@@ -16,7 +16,7 @@
   content: '';
   position: absolute;
   inset: -2px;
-  border: 1.5px dashed transparent;
+  border: 1.5px var(--hem, dashed) transparent;
   border-radius: inherit;
   transition: border-color 0.2s;
 }

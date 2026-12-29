@@ -21,9 +21,9 @@ export function drawWordBoard(ctx: Ctx, l: Cloth, theme: Theme) {
   const pal = PALETTE[theme]
   const { outer, hem, cell: s } = l
   const rand = rng(9)
-  const cream: RGB = theme === 'light' ? mix(pal.felt, pal.ring, 0.13) : [92, 73, 58]
+  const cream: RGB = !pal.dark ? mix(pal.felt, pal.ring, 0.13) : pal.stuff ? mix(pal.felt, pal.shadeMix, 0.55) : [92, 73, 58]
   const [red, gold, sage, blue] = pal.seats
-  const soft = theme === 'light' ? 0.42 : 0.35
+  const soft = !pal.dark ? 0.42 : 0.35
   const tint: Record<Square, RGB> = { '': cream, dl: mix(blue, cream, soft + 0.12), tl: mix(sage, cream, soft - 0.12), dw: mix(gold, cream, soft), tw: mix(red, cream, soft - 0.16) }
 
   ctx.save()
@@ -49,14 +49,14 @@ export function drawWordBoard(ctx: Ctx, l: Cloth, theme: Theme) {
       const [a, b] = [((j + 0.2) * s) / 2, ((j + 0.75) * s) / 2]
       seams.push([a, k * s, b, k * s], [k * s, a, k * s, b])
     }
-  drawStitches(ctx, seams, { color: mix(cream, pal.shadeMix, theme === 'light' ? 0.32 : 0.42), width: Math.max(0.7, s * 0.04), pal, rand, holes: false, twist: false, shadow: 0.2, light: 0.4 })
+  drawStitches(ctx, seams, { color: mix(cream, pal.shadeMix, !pal.dark ? 0.32 : 0.42), width: Math.max(0.7, s * 0.04), pal, rand, holes: false, twist: false, shadow: 0.2, light: 0.4 })
 
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.font = `700 ${s * 0.4}px 'Inter Variable', Inter, sans-serif`
   SQUARES.forEach((k, i) => {
     if (!k || i === CENTRE) return
-    ctx.fillStyle = theme === 'light' ? css(mix(tint[k], pal.shadeMix, 0.72)) : css(pal.lightMix, 0.82)
+    ctx.fillStyle = !pal.dark ? css(mix(tint[k], pal.shadeMix, 0.72)) : css(pal.lightMix, 0.82)
     ctx.fillText(k === 'dl' ? '2L' : k === 'tl' ? '3L' : k === 'dw' ? '2W' : '3W', ((i % N) + 0.5) * s, (Math.floor(i / N) + 0.53) * s)
   })
   // the centre: an eight-point quilt star

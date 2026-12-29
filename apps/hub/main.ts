@@ -16,6 +16,7 @@ import { h } from '@kit/lib/dom'
 import { handoffLink, linkedHandoff, offerHandoff, takeHandoff } from '@kit/lib/handoff'
 import { HANDOFF_MINUTES } from '@kit/shared/handoff'
 import { openFeedback } from '@kit/ui/feedback'
+import { lookArt, lookPicker, lookTitle, onLook } from '@look'
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const friends = $('friends')
@@ -307,6 +308,10 @@ function warm(g: GameId) {
   delete files[g]
 }
 
+const picture = (g: GameId) => {
+  const own = lookArt(g)
+  return own ? { srcset: '', src: own } : { srcset: `/hub/${g}-small.webp 420w, /hub/${g}.webp 720w`, src: `/hub/${g}.webp` }
+}
 const patches = new Map(order.map((g, i) => {
   const note = h('span', { class: 'patch-note' })
   const el = h('a', {
@@ -324,8 +329,7 @@ const patches = new Map(order.map((g, i) => {
       // the first few are on screen at once; the rest wait for a scroll. These go before the address, or it's fetched at once.
       loading: i < 5 ? 'eager' : 'lazy',
       sizes: i ? '(min-width: 820px) 200px, 140px' : '(min-width: 820px) 300px, 230px',
-      srcset: `/hub/${g}-small.webp 420w, /hub/${g}.webp 720w`,
-      src: `/hub/${g}.webp`,
+      ...picture(g),
     }),
     h('span', { class: 'patch-label' }, h('strong', {}, GAMES[g].name), note),
   )
@@ -370,6 +374,17 @@ function applyTheme() {
   if (page) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', page)
 }
 darkMq.addEventListener('change', applyTheme)
+
+// the experimental site: what everything's made of
+const looks = lookPicker(true)
+if (looks) friends.before(looks)
+const named = () => (document.querySelector('.top h1')!.textContent = lookTitle())
+named()
+onLook(() => {
+  named()
+  applyTheme()
+  for (const [g, { el }] of patches) Object.assign(el.querySelector('img')!, picture(g))
+})
 
 const settings = $<HTMLDialogElement>('settings')
 function drawSettings() {

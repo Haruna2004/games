@@ -1,6 +1,7 @@
 // Embroidered Whot cards: cream cotton with burgundy satin stitch, after the classic deck.
 // Each face is drawn once per theme and cached as an image URL.
 import { DECK, type Shape } from '../../shared/game'
+import { lookFont } from '@look'
 import { rectStitches } from './table'
 import { PALETTE, type Palette, type RGB, type Theme } from '@kit/render/palette'
 import { cotton, makeCanvas, outline, satin, satinSheet, type Pt } from '@kit/render/cloth'
@@ -53,7 +54,7 @@ function lettering(ctx: Ctx, w: number, h: number, size: number, color: RGB, pal
     c.stroke()
   }
   satin(ctx, w, h, (c) => {
-    c.font = `700 ${size}px Lora, Georgia, serif`
+    c.font = `700 ${size}px ${pal.font}`
     c.textAlign = 'center'
     c.textBaseline = 'alphabetic'
     for (const turn of [0, Math.PI]) {
@@ -84,7 +85,7 @@ export function drawCardFace(ctx: Ctx, id: number, w: number, pal: Palette) {
   const h = w * CARD_RATIO
   const card = DECK[id]
   const thread = Math.max(1.6, w * 0.021)
-  const key = `${pal.card}|${pal.felt}|${w}`
+  const key = `${pal.look}|${pal.card}|${pal.felt}|${w}`
   ctx.drawImage(part(`${key}|blank`, () => blank(w, h, pal)), 0, 0)
   const sheet = (k: number) => part(`${key}|${k}`, () => satinSheet(w, h, pal.card, thread * k, pal, 3))
 
@@ -93,7 +94,7 @@ export function drawCardFace(ctx: Ctx, id: number, w: number, pal: Palette) {
   const cx = w * (card.n > 9 ? 0.175 : 0.155)
   const small = w * 0.068
   const index = (c: Ctx) => {
-    c.font = `700 ${size}px Lora, Georgia, serif`
+    c.font = `700 ${size}px ${pal.font}`
     c.textAlign = 'center'
     c.textBaseline = 'alphabetic'
     for (const turn of [0, Math.PI]) {
@@ -216,7 +217,7 @@ export function drawAhead(theme: Theme): () => void {
 /** The lettering needs the display font; anything drawn before it loaded is thrown away. */
 export async function loadCardFont() {
   try {
-    await document.fonts.load('700 40px Lora', 'Whot 0123456789')
+    await document.fonts.load(`700 40px ${lookFont()}`, 'Whot 0123456789')
   } catch {
     // falls back to Georgia
   }

@@ -28,7 +28,7 @@
   content: '';
   position: absolute;
   inset: 6px;
-  border: 1.5px dashed var(--stitch);
+  border: 1.5px var(--hem, dashed) var(--stitch);
   border-radius: 11px;
   pointer-events: none;
 }

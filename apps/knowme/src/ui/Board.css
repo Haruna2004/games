@@ -48,7 +48,7 @@
   content: '';
   position: absolute;
   inset: 7px;
-  border: 2px dashed var(--who);
+  border: 2px var(--hem, dashed) var(--who);
   border-radius: 14px;
   pointer-events: none;
 }
@@ -100,7 +100,7 @@ button.know-option:disabled:not(.is-said) {
   color: #fff;
 }
 .know-option.is-wrong {
-  outline: 2px dashed var(--thread-red-ink);
+  outline: 2px var(--hem, dashed) var(--thread-red-ink);
   outline-offset: -5px;
 }
 .know-option.is-faded {

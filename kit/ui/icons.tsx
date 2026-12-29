@@ -4,7 +4,7 @@ type P = { size?: number; className?: string }
 /** The gold sewing button. Opens the menu, the same as on the hub (apps/index.html). */
 export function MenuIcon({ size = 28, className }: P) {
   return (
-    <svg className={className} width={size} height={size} viewBox="0 0 28 28" aria-hidden>
+    <svg className={`menu-button ${className ?? ''}`} width={size} height={size} viewBox="0 0 28 28" aria-hidden>
       <circle cx="14" cy="14" r="10.5" fill="var(--thread-gold)" />
       <circle cx="14" cy="14" r="8" fill="none" stroke="#fff6ec" strokeOpacity=".6" strokeWidth="1.2" strokeDasharray="2 1.6" />
       <g fill="#4a3210" fillOpacity=".7">

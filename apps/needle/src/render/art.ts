@@ -1,4 +1,4 @@
-import type { Palette, Theme } from '@kit/render/palette'
+import type { Palette } from '@kit/render/palette'
 import { css, drawStitches, mix, rng, type Ctx, type Stitch } from '@kit/render/thread'
 import { WIDE, type State } from '../../shared/game'
 import { HOLES, PATTERN_IDS, type PatternId, type Pt } from '../../shared/patterns'
@@ -7,8 +7,8 @@ import { HOLES, PATTERN_IDS, type PatternId, type Pt } from '../../shared/patter
 export const threadOf = (id: PatternId, pal: Palette) => pal.seats[PATTERN_IDS.indexOf(id) % pal.seats.length]
 
 /** The way to go: a soft chalk band with a hole at every stitch. */
-export function drawPattern(ctx: Ctx, id: PatternId, S: number, pal: Palette, theme: Theme, band = true) {
-  const mark = theme === 'dark' ? ([244, 230, 208] as const) : pal.ink
+export function drawPattern(ctx: Ctx, id: PatternId, S: number, pal: Palette, band = true) {
+  const mark = pal.dark ? ([244, 230, 208] as const) : pal.ink
   const k = S / 1000
   const h = HOLES[id]
   const path = () => {
@@ -19,7 +19,7 @@ export function drawPattern(ctx: Ctx, id: PatternId, S: number, pal: Palette, th
   if (band) {
     path()
     ctx.lineWidth = WIDE * 2 * k
-    ctx.strokeStyle = css(threadOf(id, pal), theme === 'dark' ? 0.22 : 0.13)
+    ctx.strokeStyle = css(threadOf(id, pal), pal.dark ? 0.22 : 0.13)
     ctx.stroke()
   }
   path()

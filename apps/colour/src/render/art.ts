@@ -18,6 +18,13 @@ export function cross(color: RGB3, theme: Theme, kind: number): HTMLCanvasElemen
     c = Object.assign(document.createElement('canvas'), { width: CELL, height: CELL })
     const ctx = c.getContext('2d')!
     const pal = PALETTE[theme]
+    if (pal.stuff) {
+      // a peg pushed into its place
+      pal.stuff.tile(ctx, 0, 0, CELL, CELL, color, pal, rng(kind * 31 + 7), 1)
+      if (pal.look !== 'paper' && pal.look !== 'wood') pal.stuff.solid(ctx, CELL, CELL, (g) => (g.beginPath(), g.arc(CELL / 2, CELL / 2, CELL * 0.31, 0, 7), g.fill()), mix(color, pal.lightMix, 0.08), pal)
+      cache.set(key, c)
+      return c
+    }
     ctx.fillStyle = css(mix(color, pal.shadeMix, 0.2))
     ctx.fillRect(0, 0, CELL, CELL)
     const rand = rng(kind * 31 + 7)
@@ -33,7 +40,7 @@ export function cross(color: RGB3, theme: Theme, kind: number): HTMLCanvasElemen
 export function drawBlank(ctx: Ctx, pic: SceneId, i: number, theme: Theme) {
   const pal = PALETTE[theme]
   const [x, y] = [(i % N) * CELL, Math.floor(i / N) * CELL]
-  const cloth: RGB3 = theme === 'light' ? [246, 240, 226] : [92, 76, 62]
+  const cloth: RGB3 = !PALETTE[theme].dark ? [246, 240, 226] : [92, 76, 62]
   ctx.fillStyle = css(mix(cloth, toneOf(pic, PATTERNS[pic].cells[i]), 0.17))
   ctx.fillRect(x, y, CELL, CELL)
   ctx.strokeStyle = css(pal.shadeMix, 0.13)
@@ -54,7 +61,7 @@ export function drawMark(ctx: Ctx, pic: SceneId, i: number, tone: number, number
   const on = t === tone
   if (on) {
     const c = toneOf(pic, t)
-    ctx.fillStyle = css(theme === 'light' ? mix(c, [255, 255, 255], 0.25) : c, 0.62)
+    ctx.fillStyle = css(!PALETTE[theme].dark ? mix(c, [255, 255, 255], 0.25) : c, 0.62)
     ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2)
     ctx.strokeStyle = isDark(c) ? 'rgba(255,250,240,.75)' : 'rgba(60,40,24,.65)'
     ctx.lineWidth = 3
@@ -66,7 +73,7 @@ export function drawMark(ctx: Ctx, pic: SceneId, i: number, tone: number, number
   ctx.font = `600 ${CELL * 0.46}px 'Inter Variable', sans-serif`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.fillStyle = on ? (isDark(toneOf(pic, t)) ? '#fffaf0' : '#33241a') : theme === 'light' ? 'rgba(70,52,36,.6)' : 'rgba(245,232,212,.62)'
+  ctx.fillStyle = on ? (isDark(toneOf(pic, t)) ? '#fffaf0' : '#33241a') : !PALETTE[theme].dark ? 'rgba(70,52,36,.6)' : 'rgba(245,232,212,.62)'
   ctx.fillText(String(t + 1), x + CELL / 2, y + CELL * 0.53)
 }
 

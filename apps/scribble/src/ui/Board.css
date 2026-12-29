@@ -125,7 +125,7 @@ button.cell {
   content: '';
   position: absolute;
   inset: 3px;
-  border: 1.2px dashed rgba(125, 28, 54, 0.32);
+  border: 1.2px var(--hem, dashed) rgba(125, 28, 54, 0.32);
   border-radius: 0.1em;
 }
 .rack-tile.is-picked {
@@ -184,6 +184,6 @@ button.cell {
 }
 .letters .is-on .patch-tile {
   background: linear-gradient(145deg, #fdeec4, #f3d897);
-  outline: 2px dashed var(--thread-card);
+  outline: 2px var(--hem, dashed) var(--thread-card);
   outline-offset: 2px;
 }

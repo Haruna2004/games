@@ -12,6 +12,7 @@ export function drawPiece(ctx: Ctx, tone: number, pal: Palette, size: number) {
   const cx = size / 2 - size * 0.015
   const cy = size / 2 - size * 0.02
   const base = pal.seats[tone]
+  if (pal.stuff) return pal.stuff.piece(ctx, cx, cy, R, base, pal, tone)
   const satiny = tone % 2 === 0
   const rand = rng(101 * (tone + 1))
 

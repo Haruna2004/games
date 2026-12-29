@@ -11,7 +11,8 @@ import { getPieceSprite } from '../render/pieces'
 import { WIN_SEW, WinThread } from './WinThread'
 import './Board.css'
 
-export type Theme = 'light' | 'dark'
+import type { Theme } from '@kit/lib/theme'
+export type { Theme }
 export interface BoardProps {
   state: GameState
   theme: Theme

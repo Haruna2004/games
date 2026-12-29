@@ -28,7 +28,7 @@
   content: '';
   position: absolute;
   inset: 8px;
-  border: 1.5px dashed var(--stitch);
+  border: 1.5px var(--hem, dashed) var(--stitch);
   border-radius: 13px;
   pointer-events: none;
 }
@@ -76,7 +76,7 @@
   content: '';
   position: absolute;
   inset: 3px;
-  border: 1.5px dashed color-mix(in srgb, var(--primary-ink) 45%, transparent);
+  border: 1.5px var(--hem, dashed) color-mix(in srgb, var(--primary-ink) 45%, transparent);
   border-radius: 9px;
   pointer-events: none;
 }
@@ -93,7 +93,7 @@
   font-size: 14px;
   font-weight: 550;
   color: var(--ink-3);
-  text-decoration: underline dashed;
+  text-decoration: underline var(--hem, dashed);
   text-underline-offset: 4px;
   cursor: pointer;
 }
@@ -126,7 +126,7 @@
   padding: 8px 10px;
   max-height: 120px;
   overflow: auto;
-  border: 1px dashed var(--stitch-soft);
+  border: 1px var(--hem, dashed) var(--stitch-soft);
   border-radius: 8px;
   text-align: left;
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;

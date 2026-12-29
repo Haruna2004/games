@@ -1,6 +1,7 @@
 interface Env {
   ASSETS: Fetcher
   DB: D1Database // players' notes, daily counts
+  MAIN?: Fetcher // the main site, from the experimental one
   FEEDBACK_LIMIT: RateLimit
   EVENT_LIMIT: RateLimit
   ADMIN_LIMIT: RateLimit

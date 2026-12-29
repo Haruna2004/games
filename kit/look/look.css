@@ -1,0 +1,700 @@
+/* What each material does to the page, its boxes and its buttons. Fabric is untouched. */
+
+/* ---------- colours ---------- */
+:root[data-look='wood'] {
+  --page: #d9b988;
+  --fabric: url('./tex/wood-light.webp');
+  --fabric-size: 512px;
+  --panel: #f7e9cf;
+  --panel-border: #d8bd92;
+  --panel-a: rgba(248, 235, 210, 0.8);
+  --ink: #33200f;
+  --ink-2: #543a22;
+  --ink-3: #7a5c3d;
+  --thread-red: #ac3626;
+  --thread-gold: #e2a43e;
+  --sage: #62803e;
+  --thread-blue: #426884;
+  --thread-red-ink: #96301f;
+  --thread-gold-ink: #7f4f07;
+  --thread-sage-ink: #46602a;
+  --thread-blue-ink: #2f5470;
+  --thread-card: #84301e;
+  --thread-win: #6b4826;
+  --stitch: rgba(96, 56, 22, 0.42);
+  --stitch-soft: rgba(96, 56, 22, 0.24);
+  --primary: #8a4a24;
+  --primary-ink: #fff3de;
+  --backdrop: rgba(44, 22, 6, 0.42);
+  --font-display: 'Bree Serif', Georgia, serif;
+  --hem: solid;
+  --lift: 0 1px 0 rgba(255, 250, 232, 0.8) inset, 0 -2px 0 rgba(96, 56, 22, 0.24) inset, 0 2px 3px rgba(60, 30, 8, 0.32), 0 5px 12px rgba(60, 30, 8, 0.16);
+  --lift-press: 0 1px 2px rgba(60, 30, 8, 0.4) inset;
+  --shadow: 0 6px 20px rgba(60, 30, 8, 0.3), 0 2px 4px rgba(60, 30, 8, 0.2);
+  --glide: 0.2s cubic-bezier(0.4, 0.1, 0.4, 1);
+  --seam: #7d4c26;
+}
+:root[data-look='wood'][data-theme='dark'] {
+  --page: #3a2414;
+  --fabric: url('./tex/wood-dark.webp');
+  --panel: #4c3120;
+  --panel-border: #6a472e;
+  --panel-a: rgba(78, 50, 32, 0.74);
+  --ink: #f8e6c8;
+  --ink-2: #e2c8a2;
+  --ink-3: #bb9c76;
+  --thread-red-ink: #f59a80;
+  --thread-gold-ink: #f4c46c;
+  --thread-sage-ink: #bcd28e;
+  --thread-blue-ink: #a6cbe4;
+  --thread-card: #e08a6c;
+  --thread-win: #e8cda0;
+  --stitch: rgba(244, 208, 156, 0.34);
+  --stitch-soft: rgba(244, 208, 156, 0.2);
+  --primary: #b26a34;
+  --backdrop: rgba(12, 5, 0, 0.56);
+  --lift: 0 1px 0 rgba(255, 220, 170, 0.18) inset, 0 -2px 0 rgba(10, 4, 0, 0.4) inset, 0 3px 6px rgba(10, 4, 0, 0.5);
+  --shadow: 0 8px 26px rgba(10, 4, 0, 0.6), 0 2px 4px rgba(10, 4, 0, 0.4);
+  --seam: #1d0f06;
+}
+
+:root[data-look='plastic'] {
+  --page: #d4e4f2;
+  --fabric: url('./tex/plastic-light.webp');
+  --fabric-size: 112px;
+  --panel: #ffffff;
+  --panel-border: #cfdcec;
+  --panel-a: rgba(255, 255, 255, 0.97);
+  --ink: #1c2348;
+  --ink-2: #3e4770;
+  --ink-3: #6a7398;
+  --thread-red: #e82e34;
+  --thread-gold: #ffc418;
+  --sage: #26b060;
+  --thread-blue: #2074e6;
+  --thread-red-ink: #c41a26;
+  --thread-gold-ink: #8a5a00;
+  --thread-sage-ink: #0d7a3e;
+  --thread-blue-ink: #1558b8;
+  --thread-card: #d81e50;
+  --thread-win: #3e4770;
+  --stitch: rgba(30, 50, 120, 0.2);
+  --stitch-soft: transparent;
+  --primary: #1f6fe0;
+  --primary-ink: #ffffff;
+  --backdrop: rgba(20, 30, 80, 0.36);
+  --font-display: 'Fredoka Variable', 'Trebuchet MS', sans-serif;
+  --radius: 20px;
+  --hem: solid;
+  --lift: 0 2px 0 rgba(255, 255, 255, 0.95) inset, 0 -4px 0 rgba(30, 50, 120, 0.16) inset, 0 3px 6px rgba(30, 50, 120, 0.2);
+  --lift-press: 0 2px 0 rgba(30, 50, 120, 0.18) inset;
+  --shadow: 0 10px 28px rgba(30, 50, 120, 0.24), 0 2px 5px rgba(30, 50, 120, 0.14);
+  --glide: 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+  --seam: #ffffff;
+}
+:root[data-look='plastic'][data-theme='dark'] {
+  --page: #26294a;
+  --fabric: url('./tex/plastic-dark.webp');
+  --panel: #383c68;
+  --panel-border: #4a4f84;
+  --panel-a: rgba(56, 60, 104, 0.97);
+  --ink: #f5f6ff;
+  --ink-2: #d2d6f6;
+  --ink-3: #a6acd8;
+  --thread-red-ink: #ff9a98;
+  --thread-gold-ink: #ffd65c;
+  --thread-sage-ink: #7ee6a8;
+  --thread-blue-ink: #9cc6ff;
+  --thread-card: #ff7a9c;
+  --thread-win: #e6e8ff;
+  --stitch: rgba(220, 224, 255, 0.24);
+  --primary: #7a4cf0;
+  --backdrop: rgba(6, 6, 26, 0.56);
+  --lift: 0 2px 0 rgba(255, 255, 255, 0.16) inset, 0 -4px 0 rgba(6, 6, 30, 0.34) inset, 0 4px 8px rgba(6, 6, 30, 0.45);
+  --shadow: 0 10px 30px rgba(6, 6, 30, 0.6);
+  --seam: #15172e;
+}
+
+:root[data-look='paper'] {
+  --page: #f1ebdf;
+  --fabric: url('./tex/paper-light.webp');
+  --fabric-size: 256px;
+  --panel: #fffdf6;
+  --panel-border: #e2dac9;
+  --panel-a: rgba(255, 253, 246, 0.86);
+  --ink: #34323e;
+  --ink-2: #54515f;
+  --ink-3: #77737f;
+  --thread-red: #e4584a;
+  --thread-gold: #f2b83e;
+  --sage: #5ca074;
+  --thread-blue: #4a7ab6;
+  --thread-red-ink: #b93a30;
+  --thread-gold-ink: #8a5a08;
+  --thread-sage-ink: #387450;
+  --thread-blue-ink: #355f96;
+  --thread-card: #c63c50;
+  --thread-win: #55525f;
+  --stitch: rgba(74, 96, 150, 0.42);
+  --stitch-soft: rgba(74, 96, 150, 0.26);
+  --primary: #e0604f;
+  --primary-ink: #fffdf6;
+  --backdrop: rgba(52, 44, 44, 0.36);
+  --font-display: 'Patrick Hand', 'Comic Sans MS', cursive;
+  --radius: 4px;
+  --lift: 1px 2px 0 rgba(52, 38, 40, 0.13), 2px 4px 7px rgba(52, 38, 40, 0.15);
+  --lift-press: 0 1px 1px rgba(52, 38, 40, 0.2);
+  --shadow: 2px 3px 0 rgba(52, 38, 40, 0.1), 4px 10px 24px rgba(52, 38, 40, 0.2);
+  --glide: 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --seam: #fffdf6;
+}
+:root[data-look='paper'][data-theme='dark'] {
+  --page: #2d3b54;
+  --fabric: url('./tex/paper-dark.webp');
+  --panel: #3d4d6a;
+  --panel-border: #52648a;
+  --panel-a: rgba(62, 78, 107, 0.86);
+  --ink: #fbf5e6;
+  --ink-2: #dcdcdc;
+  --ink-3: #b0b9cc;
+  --thread-red-ink: #ffa396;
+  --thread-gold-ink: #ffd377;
+  --thread-sage-ink: #a2dcb6;
+  --thread-blue-ink: #a9cdfb;
+  --thread-card: #ff8a98;
+  --thread-win: #f4ecd8;
+  --stitch: rgba(251, 245, 230, 0.36);
+  --stitch-soft: rgba(251, 245, 230, 0.22);
+  --primary: #d9594a;
+  --backdrop: rgba(10, 16, 30, 0.55);
+  --lift: 1px 2px 0 rgba(8, 14, 28, 0.26), 2px 4px 8px rgba(8, 14, 28, 0.32);
+  --shadow: 3px 10px 28px rgba(8, 14, 28, 0.5);
+  --seam: #1c2740;
+}
+
+:root[data-look='metal'] {
+  --page: #c2c8ce;
+  --fabric: url('./tex/metal-light.webp');
+  --fabric-size: 512px;
+  --panel: #eceff2;
+  --panel-border: #aab2ba;
+  --panel-a: rgba(238, 241, 244, 0.78);
+  --ink: #1d2228;
+  --ink-2: #3c444d;
+  --ink-3: #5f6973;
+  --thread-red: #c4543a;
+  --thread-gold: #d9a63e;
+  --sage: #429274;
+  --thread-blue: #4270b2;
+  --thread-red-ink: #963018;
+  --thread-gold-ink: #6e4a04;
+  --thread-sage-ink: #1f654c;
+  --thread-blue-ink: #274f8a;
+  --thread-card: #842430;
+  --thread-win: #3c444d;
+  --stitch: rgba(40, 50, 62, 0.36);
+  --stitch-soft: rgba(40, 50, 62, 0.22);
+  --primary: #38424e;
+  --primary-ink: #f5f8fb;
+  --backdrop: rgba(14, 18, 24, 0.5);
+  --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --radius: 6px;
+  --hem: solid;
+  --lift: 0 1px 0 #fff inset, 0 -1px 0 rgba(20, 28, 38, 0.4) inset, 0 0 0 0.5px rgba(20, 28, 38, 0.45), 0 2px 4px rgba(20, 28, 38, 0.32);
+  --lift-press: 0 1px 3px rgba(20, 28, 38, 0.5) inset;
+  --shadow: 0 0 0 0.5px rgba(20, 28, 38, 0.4), 0 8px 24px rgba(20, 28, 38, 0.36);
+  --glide: 0.16s cubic-bezier(0.5, 0, 0.6, 1);
+  --seam: #59636e;
+}
+:root[data-look='metal'][data-theme='dark'] {
+  --page: #2b3036;
+  --fabric: url('./tex/metal-dark.webp');
+  --panel: #3c434b;
+  --panel-border: #565f69;
+  --panel-a: rgba(62, 69, 77, 0.76);
+  --ink: #f1f4f7;
+  --ink-2: #ccd3da;
+  --ink-3: #9da7b1;
+  --thread-red-ink: #f5a084;
+  --thread-gold-ink: #f0c670;
+  --thread-sage-ink: #8ed8bc;
+  --thread-blue-ink: #a2c4f2;
+  --thread-card: #e8808c;
+  --thread-win: #dce3ea;
+  --stitch: rgba(226, 236, 246, 0.28);
+  --stitch-soft: rgba(226, 236, 246, 0.16);
+  --primary: #b98a34;
+  --primary-ink: #17120a;
+  --backdrop: rgba(4, 6, 9, 0.62);
+  --lift: 0 1px 0 rgba(255, 255, 255, 0.26) inset, 0 -1px 0 rgba(0, 0, 0, 0.5) inset, 0 0 0 0.5px rgba(0, 0, 0, 0.6), 0 3px 6px rgba(0, 0, 0, 0.45);
+  --shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.6), 0 10px 28px rgba(0, 0, 0, 0.6);
+  --seam: #101317;
+}
+
+:root[data-look='water'] {
+  --page: #9edbe4;
+  --fabric: url('./tex/water-light.webp');
+  --fabric-size: 420px;
+  --panel: #edfbfd;
+  --panel-border: #b9e4ec;
+  --panel-a: rgba(240, 252, 254, 0.8);
+  --ink: #0b3450;
+  --ink-2: #23536f;
+  --ink-3: #44738c;
+  --thread-red: #f25858;
+  --thread-gold: #ffba38;
+  --sage: #28b480;
+  --thread-blue: #2c64d0;
+  --thread-red-ink: #b92a34;
+  --thread-gold-ink: #7c4e00;
+  --thread-sage-ink: #0c6a4a;
+  --thread-blue-ink: #1f4eae;
+  --thread-card: #0c5c8c;
+  --thread-win: #0c5c8c;
+  --stitch: rgba(255, 255, 255, 0.95);
+  --stitch-soft: rgba(255, 255, 255, 0.8);
+  --primary: #0d7ea6;
+  --primary-ink: #f2fdff;
+  --backdrop: rgba(4, 50, 80, 0.36);
+  --font-display: 'Comfortaa Variable', 'Trebuchet MS', sans-serif;
+  --radius: 26px;
+  --hem: solid;
+  --lift: 0 2px 5px rgba(255, 255, 255, 0.95) inset, 0 -5px 9px rgba(90, 190, 214, 0.28) inset, 0 4px 12px rgba(4, 80, 120, 0.2);
+  --lift-press: 0 2px 7px rgba(4, 80, 120, 0.26) inset;
+  --shadow: 0 2px 6px rgba(255, 255, 255, 0.8) inset, 0 10px 30px rgba(4, 80, 120, 0.26);
+  --glide: 0.42s cubic-bezier(0.3, 0.9, 0.3, 1);
+  --seam: rgba(255, 255, 255, 0.72);
+}
+:root[data-look='water'][data-theme='dark'] {
+  --page: #0d3350;
+  --fabric: url('./tex/water-dark.webp');
+  --panel: #164866;
+  --panel-border: #2a6888;
+  --panel-a: rgba(20, 70, 100, 0.74);
+  --ink: #e9fbff;
+  --ink-2: #bfe4f0;
+  --ink-3: #8dbfd2;
+  --thread-red-ink: #ffa3a0;
+  --thread-gold-ink: #ffd27a;
+  --thread-sage-ink: #86ecc4;
+  --thread-blue-ink: #a6c8ff;
+  --thread-card: #7ed4f4;
+  --thread-win: #d6f6ff;
+  --stitch: rgba(190, 240, 255, 0.36);
+  --stitch-soft: rgba(190, 240, 255, 0.22);
+  --primary: #1496bc;
+  --backdrop: rgba(0, 14, 30, 0.6);
+  --lift: 0 2px 5px rgba(190, 240, 255, 0.22) inset, 0 -5px 9px rgba(0, 14, 34, 0.3) inset, 0 4px 12px rgba(0, 14, 34, 0.42);
+  --shadow: 0 2px 6px rgba(190, 240, 255, 0.16) inset, 0 12px 32px rgba(0, 14, 34, 0.6);
+  --seam: rgba(4, 24, 42, 0.8);
+}
+
+/* ---------- lettering: each face sits differently ---------- */
+:root[data-look='paper'] :is(h1, h2, .label-name, .result-title, .status, .patch-label strong) {
+  font-weight: 400;
+  letter-spacing: 0;
+}
+:root[data-look='metal'] :is(h1, h2, .label-name, .patch-label strong) {
+  letter-spacing: 0.02em;
+}
+:root[data-look='metal'] .top h1 {
+  text-transform: uppercase;
+}
+:root[data-look='wood'] :is(h1, h2, .label-name, .patch-label strong) {
+  font-weight: 400;
+}
+
+/* ---------- boxes and buttons ---------- */
+:root[data-look='plastic'] :is(.btn, .icon-btn) {
+  border-radius: 16px;
+}
+:root[data-look='plastic'] :is(.label, .friends, .settings, .sheet, .result)::before {
+  border-color: transparent;
+}
+:root[data-look='plastic'] :is(.btn, .icon-btn):active:not(:disabled) {
+  transform: translateY(3px);
+}
+:root[data-look='plastic'] :is(.label, .label::after) {
+  border-radius: 12px;
+}
+:root[data-look='plastic'] .label {
+  box-shadow: var(--lift);
+}
+:root[data-look='plastic'] .room-tag {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
+}
+
+:root[data-look='paper'] :is(.btn, .icon-btn, .room-tag) {
+  /* no two cut the same */
+  border-radius: 5px 3px 6px 2px / 3px 6px 2px 5px;
+}
+:root[data-look='paper'] :is(.btn, .icon-btn)::before {
+  inset: 4px;
+  border-width: 1.2px;
+  border-radius: 9px 5px 10px 4px / 5px 10px 4px 9px;
+}
+:root[data-look='paper'] .icon-btn:nth-child(odd) {
+  rotate: -1.5deg;
+}
+:root[data-look='paper'] .icon-btn:nth-child(even) {
+  rotate: 1.5deg;
+}
+:root[data-look='paper'] .label {
+  border-radius: 2px;
+  box-shadow: var(--lift);
+}
+:root[data-look='paper'] .label::after {
+  display: none;
+}
+
+:root[data-look='metal'] :is(.btn, .icon-btn, .room-tag) {
+  border-radius: 6px;
+}
+:root[data-look='metal'] :is(.btn, .icon-btn, .label)::before {
+  border-width: 1px;
+  border-radius: 4px;
+}
+:root[data-look='metal'] .btn {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0) 48%, rgba(10, 16, 24, 0.13));
+}
+:root[data-look='metal'] :is(.label, .label::after) {
+  border-radius: 3px;
+}
+:root[data-look='metal'] .label {
+  box-shadow: var(--lift);
+}
+
+:root[data-look='wood'] :is(.btn, .icon-btn) {
+  border-radius: 10px;
+}
+:root[data-look='wood'] :is(.btn, .icon-btn)::before {
+  border-width: 1px;
+  border-radius: 7px;
+}
+:root[data-look='wood'] .btn {
+  background-image: linear-gradient(rgba(255, 250, 232, 0.2), rgba(80, 40, 10, 0.08)), var(--fabric);
+  background-size: auto, 512px;
+  background-blend-mode: normal, multiply;
+}
+:root[data-look='wood'] .btn.is-primary {
+  background-blend-mode: normal, soft-light;
+}
+:root[data-look='wood'] .label {
+  box-shadow: var(--lift);
+}
+
+:root[data-look='water'] :is(.btn, .icon-btn) {
+  border-radius: 999px;
+}
+:root[data-look='water'] :is(.btn, .icon-btn, .label)::before {
+  border-radius: 999px;
+  border-width: 1px;
+  mask: linear-gradient(170deg, #000 24%, transparent 52%);
+}
+:root[data-look='water'] .btn:not(.is-primary, .is-danger) {
+  background-color: color-mix(in srgb, var(--panel) 86%, transparent);
+}
+:root[data-look='water'] .btn.is-primary {
+  background-image: radial-gradient(120% 90% at 70% 110%, rgba(170, 244, 255, 0.55), transparent 60%);
+}
+:root[data-look='water'] :is(.label, .label::after) {
+  border-radius: 999px;
+}
+:root[data-look='water'] .label {
+  padding-inline: 22px;
+  box-shadow: var(--lift);
+}
+:root[data-look='water'] .room-tag {
+  border-radius: 999px;
+  border-color: rgba(255, 255, 255, 0.6);
+}
+
+/* ---------- the pool moves, and rings when touched ---------- */
+:root[data-look='water'] body::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: -420px;
+  background: var(--fabric) 0 0 / 610px;
+  opacity: 0.5;
+  pointer-events: none;
+  animation: look-drift 46s linear infinite;
+}
+@keyframes look-drift {
+  to {
+    transform: translate(420px, 210px);
+  }
+}
+.look-ripple {
+  position: fixed;
+  z-index: 200;
+  width: 150px;
+  height: 150px;
+  margin: -75px 0 0 -75px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 1px rgba(4, 80, 120, 0.12), inset 0 0 0 13px rgba(255, 255, 255, 0.12), inset 0 0 0 15px rgba(255, 255, 255, 0.4);
+  pointer-events: none;
+  animation: look-ring 0.75s cubic-bezier(0.1, 0.6, 0.4, 1) forwards;
+}
+@keyframes look-ring {
+  from {
+    transform: scale(0.08);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-look='water'] body::before {
+    animation: none;
+  }
+}
+
+/* ---------- home page ---------- */
+:root[data-look='wood'] .patch {
+  /* stained, so the wood still shows */
+  background-color: color-mix(in srgb, var(--cloth) 58%, #7d4c28);
+  background-image: url('./tex/wood-over.webp');
+  background-size: 512px;
+}
+:root[data-look='wood'] .patch::after {
+  border: 1.5px solid rgba(255, 236, 200, 0.4);
+}
+:root[data-look='plastic'] .patch {
+  background-image: linear-gradient(170deg, rgba(255, 255, 255, 0.24), transparent 45%);
+  background-size: auto;
+  border-radius: 20px;
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.4), inset 0 -6px 0 rgba(10, 16, 60, 0.2);
+  filter: saturate(1.45) brightness(1.1);
+}
+:root[data-look='plastic'] .patch img {
+  filter: saturate(0.75) brightness(0.95);
+}
+:root[data-look='plastic'] .patch::after {
+  display: none;
+}
+:root[data-look='paper'] .patch {
+  background-image: url('./tex/paper-over.webp');
+  background-size: 256px;
+  border-radius: 3px;
+  box-shadow: 1px 2px 4px rgba(52, 38, 40, 0.3);
+}
+:root[data-look='paper'] .patch::after {
+  border-width: 1.5px;
+  border-radius: 9px 5px 10px 4px / 5px 10px 4px 9px;
+}
+:root[data-look='metal'] .patch {
+  background-image: linear-gradient(155deg, rgba(255, 255, 255, 0.34), transparent 30%, rgba(8, 12, 18, 0.2) 48%, rgba(255, 255, 255, 0.2) 62%, rgba(8, 12, 18, 0.24)), url('./tex/metal-over.webp');
+  background-size: auto, 512px;
+  border-radius: 6px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+}
+:root[data-look='metal'] .patch::after {
+  border: 0;
+  /* four rivets */
+  background:
+    radial-gradient(circle at 4px 3px, #fff, #9aa4ae 34%, #3a434c 74%, transparent 78%) 0 0 / 9px 9px,
+    radial-gradient(circle at 4px 3px, #fff, #9aa4ae 34%, #3a434c 74%, transparent 78%) 100% 0 / 9px 9px,
+    radial-gradient(circle at 4px 3px, #fff, #9aa4ae 34%, #3a434c 74%, transparent 78%) 0 100% / 9px 9px,
+    radial-gradient(circle at 4px 3px, #fff, #9aa4ae 34%, #3a434c 74%, transparent 78%) 100% 100% / 9px 9px;
+  background-repeat: no-repeat;
+}
+:root[data-look='water'] .patch {
+  background-color: color-mix(in srgb, var(--cloth) 74%, #2fb4d6);
+  background-image: radial-gradient(90% 70% at 74% 100%, rgba(214, 252, 255, 0.5), transparent 70%), url('./tex/water-over.webp');
+  background-size: auto, 420px;
+  border-radius: 24px;
+  box-shadow: inset 0 3px 8px rgba(255, 255, 255, 0.6), inset 0 -4px 14px rgba(4, 50, 90, 0.2);
+}
+:root[data-look='water'] .patch::after {
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  border-radius: 18px;
+  mask: linear-gradient(165deg, #000 12%, transparent 34%);
+}
+:root:not([data-look='fabric']) .patch.is-ask {
+  background-color: var(--panel);
+  background-image: none;
+  filter: none;
+}
+
+/* ---------- things drawn by hand elsewhere ---------- */
+/* the menu's button: a gold piece of the same stuff */
+:root:not([data-look='fabric']) .menu-button > * {
+  visibility: hidden;
+}
+:root:not([data-look='fabric']) .menu-button {
+  scale: 0.8;
+  border-radius: 50%;
+  background-size: cover;
+  box-shadow: inset 0 1.5px 2px rgba(255, 255, 255, 0.6), inset 0 -2.5px 4px rgba(80, 40, 0, 0.35), 0 1.5px 3px rgba(20, 12, 6, 0.4);
+}
+:root[data-look='wood'] .menu-button {
+  background: radial-gradient(circle, transparent 38%, rgba(96, 50, 10, 0.5) 41%, transparent 47%), url('./tex/wood-over.webp') center / 110px, #dd9c3c;
+}
+:root[data-look='plastic'] .menu-button {
+  background: radial-gradient(circle at 34% 26%, #fff 0 8%, transparent 15%), radial-gradient(circle at 62% 72%, #ffdf66, #ffb800 70%);
+}
+:root[data-look='paper'] .menu-button {
+  background: url('./tex/paper-over.webp') center / 110px, #f2b83e;
+  border-radius: 48% 52% 46% 54% / 52% 47% 53% 48%;
+  box-shadow: 1px 2px 2px rgba(52, 38, 40, 0.38);
+}
+:root[data-look='metal'] .menu-button {
+  background: conic-gradient(from 20deg, #a87820, #ffeab0, #96691a, #d6a640, #fff0c0, #8c6014, #a87820);
+}
+:root[data-look='water'] .menu-button {
+  background: radial-gradient(ellipse 22% 13% at 32% 26%, #fff 70%, transparent), radial-gradient(circle at 66% 74%, #fff0b8, #ffbc3a 48%, #dc8a08);
+}
+/* whose turn it is: a strip, a pen squiggle or a wave in place of the thread */
+:root:is([data-look='wood'], [data-look='plastic'], [data-look='metal']) .lt-clip {
+  height: 5px;
+  border-radius: 3px;
+  background: linear-gradient(rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.2)), var(--lt);
+  mask: none;
+  -webkit-mask: none;
+}
+:root:is([data-look='wood'], [data-look='plastic'], [data-look='metal']) .lt-svg,
+:root:is([data-look='paper'], [data-look='water']) :is(.lt-shadow, .lt-twist) {
+  display: none;
+}
+:root:is([data-look='paper'], [data-look='water']) .lt-thread {
+  stroke-dasharray: none;
+  stroke-width: 2.4px;
+}
+:root:not([data-look='fabric']) .label::after {
+  display: none;
+}
+:root:not([data-look='fabric'], [data-look='wood']) .die {
+  background-image: linear-gradient(145deg, #fff, color-mix(in srgb, #fff 86%, var(--thread-blue)));
+}
+:root[data-look='wood'] .die {
+  background-image: linear-gradient(145deg, rgba(255, 246, 222, 0.7), rgba(232, 202, 152, 0.5)), url('./tex/wood-light.webp');
+}
+:root[data-look='metal'] .die {
+  border-radius: 8px;
+  background-image: linear-gradient(150deg, #fff, #cbd2d9 46%, #f3f6f8 54%, #aeb7c0);
+}
+:root[data-look='plastic'] .die::before {
+  display: none;
+}
+:root[data-look='paper'] .die {
+  border-radius: 5px;
+  box-shadow: var(--lift);
+}
+:root[data-look='water'] .die {
+  border-radius: 20px;
+}
+:root[data-look='wood'] .patch-tile {
+  color: #5a2412;
+  background: linear-gradient(145deg, #f6dfb4, #dcb67c);
+}
+:root[data-look='plastic'] .patch-tile {
+  color: #1c2348;
+  background: linear-gradient(170deg, #fff, #eef3fb);
+  border-radius: 0.22em;
+  box-shadow: inset 0 0.04em 0 #fff, inset 0 -0.08em 0 rgba(30, 50, 120, 0.22), 0 0.05em 0.09em rgba(30, 50, 120, 0.35);
+}
+:root[data-look='paper'] .patch-tile {
+  color: #34323e;
+  background: #fffdf6;
+  border-radius: 0.05em;
+  box-shadow: 0.02em 0.05em 0.1em rgba(52, 38, 40, 0.4);
+}
+:root[data-look='metal'] .patch-tile {
+  color: #1d2228;
+  background: linear-gradient(150deg, #fbfcfd, #c6cdd4 48%, #eef1f4 56%, #a9b2bb);
+  border-radius: 0.09em;
+  box-shadow: inset 0 0.03em 0 #fff, inset 0 -0.03em 0 rgba(0, 0, 0, 0.35), 0 0.05em 0.08em rgba(10, 16, 24, 0.5);
+}
+:root[data-look='water'] .patch-tile {
+  color: #0b3450;
+  background: radial-gradient(110% 100% at 72% 100%, #fff, #c3ecf4 62%, #96d6e6);
+  border-radius: 0.28em;
+  box-shadow: inset 0 0.05em 0.08em #fff, 0 0.05em 0.1em rgba(4, 80, 120, 0.4);
+}
+:root:not([data-look='fabric']) :is(.is-new, .is-picked, .letters .is-on) .patch-tile {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--thread-gold) 50%, #fff), color-mix(in srgb, var(--thread-gold) 84%, #fff));
+}
+:root:not([data-look='fabric']) .is-mine .patch-tile {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--sage) 22%, #fff), color-mix(in srgb, var(--sage) 46%, #fff));
+}
+:root:not([data-look='fabric']) .is-mine.is-bad .patch-tile {
+  background: linear-gradient(150deg, color-mix(in srgb, var(--thread-red) 20%, #fff), color-mix(in srgb, var(--thread-red) 42%, #fff));
+}
+
+/* ---------- the picker ---------- */
+.looks {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+.look {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.look i {
+  width: min(40px, 88%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: center / cover;
+  box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.55), inset 0 -3px 5px rgba(20, 12, 6, 0.28), 0 2px 5px rgba(20, 12, 6, 0.32);
+}
+.look[aria-checked='true'] {
+  color: var(--ink);
+}
+.look[aria-checked='true'] i {
+  outline: 3px solid var(--primary);
+  outline-offset: 2.5px;
+}
+.look:active i {
+  transform: scale(0.94);
+}
+.look[data-is='fabric'] i {
+  background-image: url('/textures/weave.webp');
+  background-color: #b9543a;
+  background-size: 90px;
+}
+.look[data-is='wood'] i {
+  background-image: url('./tex/wood-over.webp');
+  background-color: #a8693a;
+  background-size: 130px;
+}
+.look[data-is='plastic'] i {
+  background: radial-gradient(circle at 32% 26%, #fff 0 9%, transparent 16%), radial-gradient(circle at 60% 70%, #ff6a6a, #e01e2c 70%);
+}
+.look[data-is='paper'] i {
+  background-image: url('./tex/paper-over.webp');
+  background-color: #f2b83e;
+  background-size: 120px;
+  border-radius: 48% 52% 46% 54% / 52% 47% 53% 48%;
+  box-shadow: 1px 3px 4px rgba(52, 38, 40, 0.4);
+}
+.look[data-is='metal'] i {
+  background: conic-gradient(from 20deg, #8a949e, #fff, #77818b, #a9b2bb, #fff, #6d7781, #8a949e);
+}
+.look[data-is='water'] i {
+  background: radial-gradient(ellipse 22% 13% at 32% 26%, #fff 70%, transparent), radial-gradient(circle at 66% 74%, #c8f8ff, #35b4d6 45%, #0e6c9c);
+}
+.looks.is-big {
+  padding: 8px 6px 6px;
+}
+@media (min-width: 820px) {
+  .looks.is-big {
+    grid-column: 1 / -1;
+    justify-self: start;
+    grid-template-columns: repeat(6, 84px);
+  }
+}

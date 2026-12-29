@@ -1,0 +1,44 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "games-lab",
+  "main": "./server/index.ts",
+  // the experimental site: the same games in other materials (kit/look). Its own rooms.
+  "routes": [{ "pattern": "experimental.games.harunafaruk.com", "custom_domain": true }],
+  "workers_dev": true,
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    // missing files reach the Worker, which sends the 404 page itself (server/index.ts)
+    "not_found_handling": "none",
+    "binding": "ASSETS",
+    // pages go through the Worker so invite links get their own preview
+    "run_worker_first": ["/", "/sw.js", "/whot/", "/stitchfour/", "/fabricman/", "/ludo/", "/chess/", "/scribble/", "/patchwords/*", "/checkers/", "/snakes/", "/tictactoe/", "/dots/", "/ayo/", "/knowme/", "/memory/", "/daily/", "/jigsaw/", "/solitaire/", "/colour/", "/untangle/", "/chalk/", "/needle/", "/admin/*", "/parties/*", "/api/*"]
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "Group", "class_name": "Group" },
+      { "name": "Lobby", "class_name": "Lobby" },
+      { "name": "StitchRoom", "class_name": "StitchRoom" },
+      { "name": "WhotRoom", "class_name": "WhotRoom" },
+      { "name": "LudoRoom", "class_name": "LudoRoom" },
+      { "name": "ChessRoom", "class_name": "ChessRoom" },
+      { "name": "ScribbleRoom", "class_name": "ScribbleRoom" },
+      { "name": "CheckersRoom", "class_name": "CheckersRoom" },
+      { "name": "SnakesRoom", "class_name": "SnakesRoom" },
+      { "name": "TictactoeRoom", "class_name": "TictactoeRoom" },
+      { "name": "DotsRoom", "class_name": "DotsRoom" },
+      { "name": "AyoRoom", "class_name": "AyoRoom" },
+      { "name": "KnowmeRoom", "class_name": "KnowmeRoom" },
+      { "name": "MemoryRoom", "class_name": "MemoryRoom" },
+      { "name": "JigsawRoom", "class_name": "JigsawRoom" },
+      { "name": "ChalkRoom", "class_name": "ChalkRoom" },
+      { "name": "NeedleRoom", "class_name": "NeedleRoom" },
+      { "name": "FabricRoom", "class_name": "FabricRoom" },
+      { "name": "Handoff", "class_name": "Handoff" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Group", "Lobby", "StitchRoom", "WhotRoom", "LudoRoom", "ChessRoom", "ScribbleRoom", "CheckersRoom", "SnakesRoom", "TictactoeRoom", "DotsRoom", "AyoRoom", "KnowmeRoom", "MemoryRoom", "JigsawRoom", "ChalkRoom", "NeedleRoom", "FabricRoom", "Handoff"] }],
+  // no database here: the account allows no more. Notes go to the main site (server/lab.ts), visits aren't counted.
+  "services": [{ "binding": "MAIN", "service": "games" }],
+  "ratelimits": [{ "name": "FEEDBACK_LIMIT", "namespace_id": "1011", "simple": { "limit": 5, "period": 60 } }, { "name": "EVENT_LIMIT", "namespace_id": "1012", "simple": { "limit": 60, "period": 60 } }, { "name": "ADMIN_LIMIT", "namespace_id": "1013", "simple": { "limit": 5, "period": 60 } }],
+  "observability": { "enabled": true }
+}

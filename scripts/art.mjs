@@ -9,28 +9,37 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'p
 const pub = new URL('../public/', import.meta.url).pathname
 mkdirSync(`${pub}hub`, { recursive: true })
 
+// LOOK=wood: the same pictures in another material, for the experimental site (scripts/looks.mjs)
+const LOOK = process.env.LOOK
+if (LOOK) mkdirSync(new URL('../kit/look/art', import.meta.url).pathname, { recursive: true })
 const only = process.argv.slice(2)
 const wanted = (name) => !only.length || only.includes(name)
 
-const server = await createServer({ server: { port: 5199 }, logLevel: 'warn' })
+const PORT = Number(process.env.PORT ?? 5199)
+const server = await createServer({ server: { port: PORT, hmr: false, watch: null }, logLevel: 'warn' })
 await server.listen()
 const browser = await chromium.launch()
 const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1, colorScheme: 'light' })
 // pages are served from apps/, so the kit is reached by its place on disk
-await page.addInitScript((dir) => (window.KIT = dir), `/@fs${new URL('../kit', import.meta.url).pathname}`)
-await page.goto('http://localhost:5199/')
+await page.addInitScript(([dir, look]) => {
+  window.KIT = dir
+  window.LOOK = look ? `${look}-light` : 'light'
+  if (look) localStorage.setItem('games:look', look)
+}, [`/@fs${new URL('../kit', import.meta.url).pathname}`, LOOK])
+await page.goto(`http://localhost:${PORT}/`)
 
 const save = async (name, draw) => {
-  if (!wanted(name)) return
+  if (!wanted(name) || (LOOK && name === 'fabricman')) return
   const url = await page.evaluate(draw)
   const tight = await sharp(Buffer.from(url.split(',')[1], 'base64')).trim().toBuffer()
+  if (LOOK) return void (await sharp(tight).resize(480).webp({ quality: 74, alphaQuality: 80 }).toFile(new URL(`../kit/look/art/look-${LOOK}-${name}.webp`, import.meta.url).pathname))
   await sharp(tight).resize(720).webp({ quality: 80, alphaQuality: 90 }).toFile(`${pub}hub/${name}.webp`)
   await sharp(tight).resize(420).webp({ quality: 72, alphaQuality: 80 }).toFile(`${pub}hub/${name}-small.webp`) // what most phones get
   console.log('drew', name)
 }
 
 // the light linen's shadows alone, as see-through black: lay it over any colour to get dyed cloth
-{
+if (!LOOK) {
   const { data, info } = await sharp(`${pub}textures/linen-light.webp`).removeAlpha().greyscale().raw().toBuffer({ resolveWithObject: true })
   const rgba = Buffer.alloc(info.width * info.height * 4)
   for (let i = 0; i < info.width * info.height; i++) rgba[i * 4 + 3] = 255 - data[i * info.channels]
@@ -49,8 +58,8 @@ await save('whot', async () => {
   const hand = [null, id('star', 7), id('triangle', 14), id('cross', 11), id('circle', 8)]
   hand.forEach((card, i) => {
     const one = Object.assign(document.createElement('canvas'), { width: w, height: w * cards.CARD_RATIO })
-    if (card === null) cards.drawCardBack(one.getContext('2d'), w, PALETTE.light)
-    else cards.drawCardFace(one.getContext('2d'), card, w, PALETTE.light)
+    if (card === null) cards.drawCardBack(one.getContext('2d'), w, PALETTE[window.LOOK])
+    else cards.drawCardFace(one.getContext('2d'), card, w, PALETTE[window.LOOK])
     x.save()
     x.translate(700, 1120)
     x.rotate(((i - 2) * 12.5 * Math.PI) / 180)
@@ -67,7 +76,7 @@ await save('stitchfour', async () => {
   const { drawPiece } = await import('/stitchfour/src/render/pieces.ts')
   const { PALETTE } = await import('/stitchfour/src/render/palette.ts')
   // the winning belt is sewn in the game; here the pieces speak for themselves
-  const pal = PALETTE.light
+  const pal = PALETTE[window.LOOK]
   const c = Object.assign(document.createElement('canvas'), { width: 960, height: 720 })
   const x = c.getContext('2d')
   const s = 200
@@ -109,7 +118,7 @@ await save('chess', async () => {
   const x = c.getContext('2d')
   for (const [piece, left, top, size] of [[-6, 40, 40, 560], [5, 430, 10, 560], [-1, 20, 340, 400], [2, 290, 260, 480], [1, 660, 350, 390]]) {
     const one = Object.assign(document.createElement('canvas'), { width: size, height: size })
-    drawMan(one.getContext('2d'), piece, size, PALETTE.light)
+    drawMan(one.getContext('2d'), piece, size, PALETTE[window.LOOK])
     x.shadowColor = 'rgba(30,12,4,.45)'
     x.shadowBlur = 22
     x.shadowOffsetY = 9
@@ -122,7 +131,7 @@ await save('ludo', async () => {
   const { drawPiece } = await import(`${window.KIT}/render/buttons.ts`)
   const { cotton, satin } = await import(`${window.KIT}/render/cloth.ts`)
   const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
-  const pal = PALETTE.light
+  const pal = PALETTE[window.LOOK]
   const c = Object.assign(document.createElement('canvas'), { width: 1000, height: 760 })
   const x = c.getContext('2d')
   const put = (size, cx, cy, turn, draw) => {
@@ -154,7 +163,7 @@ await save('scribble', async () => {
   const { cotton, satin } = await import(`${window.KIT}/render/cloth.ts`)
   const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
   const { LETTERS } = await import('/scribble/shared/game.ts')
-  const pal = PALETTE.light
+  const pal = PALETTE[window.LOOK]
   const c = Object.assign(document.createElement('canvas'), { width: 1100, height: 800 })
   const x = c.getContext('2d')
   const s = 200
@@ -209,8 +218,8 @@ await save('checkers', async () => {
   const { drawMan } = await import('/checkers/src/render/men.ts')
   const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
   const { c, put } = window.sheet(1000, 760)
-  for (const [man, x, y] of [[-1, 230, 190], [1, 720, 180], [1, 240, 560], [-1, 770, 550]]) put(330, x, y, 0, (g, s) => drawMan(g, man, s, PALETTE.light))
-  put(470, 495, 380, 0, (g, s) => drawMan(g, 2, s, PALETTE.light))
+  for (const [man, x, y] of [[-1, 230, 190], [1, 720, 180], [1, 240, 560], [-1, 770, 550]]) put(330, x, y, 0, (g, s) => drawMan(g, man, s, PALETTE[window.LOOK]))
+  put(470, 495, 380, 0, (g, s) => drawMan(g, 2, s, PALETTE[window.LOOK]))
   return c.toDataURL()
 })
 
@@ -219,7 +228,7 @@ await save('tictactoe', async () => {
   const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
   const { drawStitches, rng } = await import(`${window.KIT}/render/thread.ts`)
   const { c, x, put } = window.sheet(1000, 760)
-  const pal = PALETTE.light
+  const pal = PALETTE[window.LOOK]
   // pale enough to stand out on dark cloth
   const seats = [[222, 92, 80], pal.seats[1], pal.seats[2], [132, 168, 212]]
   const lines = []
@@ -235,7 +244,7 @@ await save('snakes', async () => {
   const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
   const { rng } = await import(`${window.KIT}/render/thread.ts`)
   const { c, x, put } = window.sheet(1000, 760)
-  const pal = PALETTE.light
+  const pal = PALETTE[window.LOOK]
   drawLadder(x, [250, 705], [425, 50], 330, { ...pal, wood: pal.woodLight, woodDark: pal.wood }, rng(3))
   drawSnake(x, [640, 130], [880, 700], 330, pal, 1)
   put(230, 560, 600, 0, (g, s) => drawPiece(g, 1, pal, s))
@@ -246,7 +255,7 @@ await save('dots', async () => {
   const { drawBox, drawLine } = await import('/dots/src/render/art.ts')
   const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
   const { c, x, put } = window.sheet(1000, 760)
-  const pal = PALETTE.light
+  const pal = PALETTE[window.LOOK]
   const s = 235
   const [ox, oy] = [148, 30]
   const seats = [[214, 84, 74], pal.seats[1], pal.seats[2], [112, 146, 192]]
@@ -270,7 +279,7 @@ await save('ayo', async () => {
   const { drawPiece } = await import(`${window.KIT}/render/buttons.ts`)
   const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
   const { c, x, put } = window.sheet(1000, 760)
-  const pal = PALETTE.light
+  const pal = PALETTE[window.LOOK]
   ;[[60, 0], [360, 1], [660, 0]].forEach(([left, t], i) => drawPocket(x, { x: left, y: 60, w: 280, h: 620, r: 125 }, pal.seats[t], [126, 146, 160], pal, i + 2))
   for (const [tone, a, b] of [[0, 140, 560], [3, 255, 570], [1, 200, 465], [2, 445, 570], [0, 555, 560], [1, 440, 460], [3, 555, 455], [0, 500, 360], [2, 800, 580]]) put(130, a, b, 0, (g, s) => drawPiece(g, tone, pal, s))
   return c.toDataURL()
@@ -282,7 +291,7 @@ await save('knowme', async () => {
   const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
   await document.fonts.load('700 40px Lora')
   const { c, x } = window.sheet(1000, 760)
-  const pal = PALETTE.light
+  const pal = PALETTE[window.LOOK]
   // a speech bubble cut from cotton, sewn down, with one satin mark
   const bubble = (cx, cy, w, h, turn, color, mark, tail) => {
     const one = Object.assign(document.createElement('canvas'), { width: w, height: h + 90 })
@@ -325,7 +334,7 @@ await save('memory', async () => {
   const { drawFace, drawBack } = await import('/memory/src/render/art.ts')
   const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
   const { c, put } = window.sheet(1000, 760)
-  const card = (i, a, b, t) => put(330, a, b, t, (g, s) => (i < 0 ? drawBack(g, s, PALETTE.light) : drawFace(g, i, s, PALETTE.light)))
+  const card = (i, a, b, t) => put(330, a, b, t, (g, s) => (i < 0 ? drawBack(g, s, PALETTE[window.LOOK]) : drawFace(g, i, s, PALETTE[window.LOOK])))
   card(-1, 205, 200, -0.1)
   card(9, 800, 205, 0.08)
   card(3, 505, 190, 0.02)
@@ -340,7 +349,7 @@ await save('daily', async () => {
   const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
   await document.fonts.load('700 40px Lora')
   const { c, put } = window.sheet(1000, 760)
-  const row = (word, marks, y, tilt) => [...word].forEach((l, i) => put(212, 128 + i * 248 * 0.76 + (i % 2 ? 4 : 0), y + (i % 2 ? 9 : 0), tilt + (i - 2) * 0.012, (g, s) => drawTile(g, l, marks[i], s * 0.9, PALETTE.light)))
+  const row = (word, marks, y, tilt) => [...word].forEach((l, i) => put(212, 128 + i * 248 * 0.76 + (i % 2 ? 4 : 0), y + (i % 2 ? 9 : 0), tilt + (i - 2) * 0.012, (g, s) => drawTile(g, l, marks[i], s * 0.9, PALETTE[window.LOOK])))
   row('CLOTH', ['miss', 'near', 'right', 'miss', 'miss'], 150, -0.03)
   row('WOVEN', ['right', 'right', 'miss', 'miss', 'miss'], 370, 0.02)
   row('WOOLY', ['right', 'right', 'right', 'right', 'right'], 595, -0.015)
@@ -357,7 +366,7 @@ await save('jigsaw', async () => {
   const cuts = cutEdges(n, 11)
   const s = 238
   const box = s * (1 + 2 * PAD)
-  const piece = (p, x, y, t) => put(box, x, y, t, (g) => drawPuzzlePiece(g, img, p, n, cuts, s, 'light'))
+  const piece = (p, x, y, t) => put(box, x, y, t, (g) => drawPuzzlePiece(g, img, p, n, cuts, s, window.LOOK))
   for (const p of [5, 6, 9, 10]) piece(p, 330 + ((p % n) - 1) * s, 262 + (Math.floor(p / n) - 1) * s, 0)
   piece(7, 850, 300, 0.24)
   piece(14, 760, 625, -0.2)
@@ -373,8 +382,8 @@ await save('solitaire', async () => {
   const w = 300
   const card = (what, left, top, turn) => {
     const one = Object.assign(document.createElement('canvas'), { width: w, height: Math.round(w * CARD_RATIO) })
-    if (what < 0) drawBack(one.getContext('2d'), w, PALETTE.light)
-    else drawFace(one.getContext('2d'), what, w, PALETTE.light)
+    if (what < 0) drawBack(one.getContext('2d'), w, PALETTE[window.LOOK])
+    else drawFace(one.getContext('2d'), what, w, PALETTE[window.LOOK])
     x.save()
     x.translate(left, top)
     x.rotate(turn)
@@ -413,7 +422,7 @@ await save('colour', async () => {
     x.shadowColor = 'rgba(40,10,24,.45)'
     x.shadowBlur = 9
     x.shadowOffsetY = 3
-    x.drawImage(cross(tones[k], 'light', (r * 3 + i) % 4), 0, 0, CELL, CELL, px, py, s, s)
+    x.drawImage(cross(tones[k], window.LOOK, (r * 3 + i) % 4), 0, 0, CELL, CELL, px, py, s, s)
     x.shadowColor = 'transparent'
   }))
   return c.toDataURL()
@@ -428,8 +437,8 @@ await save('untangle', async () => {
   const pins = [[0.14, 0.12], [0.5, 0.1], [0.86, 0.14], [0.14, 0.62], [0.52, 0.64], [0.86, 0.6]]
   const threads = [[0, 1], [0, 3], [3, 4], [1, 5], [2, 4], [2, 5]]
   const S = 1000
-  drawThreads(x, pins, threads, tangled(pins, threads), S * 1, { ...PALETTE.light, seats: [[226, 84, 72], [226, 166, 47], [132, 180, 140], [112, 146, 192]] }, null)
-  pins.forEach(([a, b], i) => put(190, a * S, b * S, 0, (g, s) => drawPiece(g, i % 2 ? 3 : 1, PALETTE.light, s)))
+  drawThreads(x, pins, threads, tangled(pins, threads), S * 1, { ...PALETTE[window.LOOK], seats: [[226, 84, 72], [226, 166, 47], [132, 180, 140], [112, 146, 192]] }, null)
+  pins.forEach(([a, b], i) => put(190, a * S, b * S, 0, (g, s) => drawPiece(g, i % 2 ? 3 : 1, PALETTE[window.LOOK], s)))
   return c.toDataURL()
 })
 
@@ -466,13 +475,19 @@ await save('needle', async () => {
   const { PALETTE } = await import(`${window.KIT}/render/palette.ts`)
   const c = Object.assign(document.createElement('canvas'), { width: 1000, height: 760 })
   const x = c.getContext('2d')
-  const pal = { ...PALETTE.light, ink: [255, 240, 222], seats: PALETTE.light.seats.map(() => [250, 236, 214]) }
+  const pal = { ...PALETTE[window.LOOK], ink: [255, 240, 222], seats: PALETTE[window.LOOK].seats.map(() => [250, 236, 214]) }
   x.translate(60, -10)
-  drawPattern(x, 'heart', 800, pal, 'light', false)
+  drawPattern(x, 'heart', 800, pal, false)
   drawSewn(x, 'heart', HOLES.heart.slice(0, 17).map(() => null), 800, pal, 0.05)
   drawNeedle(x, 'heart', HOLES.heart[19], HOLES.heart[17], false, 1000 * 0.8, pal)
   return c.toDataURL()
 })
+
+if (LOOK) {
+  await browser.close()
+  await server.close()
+  process.exit(0)
+}
 
 // each new game's icon and share image, from the same art
 for (const [game, name, line, cloth] of [
@@ -497,7 +512,7 @@ for (const [game, name, line, cloth] of [
   if (!wanted(game)) continue
   await sharp(await sharp(`${pub}${game}/icon.svg`, { density: 144 }).png().toBuffer()).resize(192, 192).png({ palette: true }).toFile(`${pub}${game}/icon-192.png`)
   const share = await browser.newPage({ viewport: { width: 1200, height: 630 }, colorScheme: 'light' })
-  await share.goto('http://localhost:5199/')
+  await share.goto(`http://localhost:${PORT}/`)
   await share.evaluate(([game, name, line, cloth]) => {
     document.body.innerHTML = `<div style="position:fixed;inset:0;display:grid;grid-template-columns:1fr 560px;align-items:center;gap:36px;padding:48px" class="linen">
       <div><h1 style="font:700 ${name.length > 12 ? 76 : name.length > 8 ? 88 : 128}px/1 Lora;margin:0">${name}</h1><p style="font:500 32px/1.3 'Inter Variable';color:var(--ink-2);margin:26px 0 0">${line}<br>${{ knowme: 'For two people.', daily: 'The same one for everyone.', solitaire: 'Pick up where you left off.', colour: 'Come back to it any time.', untangle: 'Every level is harder.', chalk: 'For three to eight friends.', needle: 'For two people.' }[game] ?? 'Play alone or with friends.'}</p></div>

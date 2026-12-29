@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// `LAB=1`: the experimental site, where the games also come in wood, plastic, paper, metal and water (kit/look)
+const LAB = !!process.env.LAB
+
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
 // First thing in every page. If one of its files won't load (a deploy is still spreading, or the page is an
@@ -49,13 +52,28 @@ const gameFiles: Plugin = {
   },
 }
 
+/** The experimental site says so, stays out of search results, and knows its material before first paint. */
+const lab: Plugin = {
+  name: 'lab',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: (html) => ({
+      html: html.replace('<title>Fabric Games</title>', '<title>Fabric Games, experimental</title>'),
+      tags: [
+        { tag: 'meta', attrs: { name: 'robots', content: 'noindex' } },
+        { tag: 'script', children: `try{document.documentElement.dataset.look=localStorage.getItem('games:look')||'fabric'}catch(e){}`, injectTo: 'head-prepend' },
+      ],
+    }),
+  },
+}
+
 // One build, one page per game. Pages share chunks (React, fonts, linen) but never load each other's code.
 export default defineConfig({
   root: at('./apps'),
   publicDir: at('./public'),
   envDir: at('.'),
-  resolve: { alias: { '@kit': at('./kit') } },
-  build: { outDir: at('./dist'), emptyOutDir: true },
+  resolve: { alias: { '@kit': at('./kit'), '@look': at(LAB ? './kit/look/index.ts' : './kit/look/none.ts') } },
+  build: { outDir: at(LAB ? './dist-lab' : './dist'), emptyOutDir: true },
   environments: {
     client: {
       build: {
@@ -94,7 +112,8 @@ export default defineConfig({
     react(),
     gameFiles,
     { name: 'heal', transformIndexHtml: () => [{ tag: 'script', children: HEAL, injectTo: 'head-prepend' }] },
-    cloudflare({ configPath: at('./wrangler.jsonc') }),
+    ...(LAB ? [lab] : []),
+    cloudflare({ configPath: at(LAB ? './wrangler.lab.jsonc' : './wrangler.jsonc') }),
     VitePWA({
       registerType: 'prompt', // each page decides when to activate
       injectRegister: false,
@@ -118,7 +137,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,webp,woff2,mp3}'],
-        globIgnores: ['404.html', 'admin/**', 'assets/admin-*', 'pictures/!(*-small).webp'],
+        globIgnores: ['404.html', 'admin/**', 'assets/admin-*', 'pictures/!(*-small).webp', 'assets/look-*.webp'],
         navigateFallback: null, // every page is precached under its own address
         ignoreURLParametersMatching: [/./], // ?room=CODE is still the same page
         // the dictionary is big and only one game needs it: kept from the first time it's opened

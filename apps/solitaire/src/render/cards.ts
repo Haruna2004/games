@@ -27,7 +27,7 @@ export function pip(c: Ctx, s: number, x: number, y: number, r: number) {
 // the thread is the same on half the pack, and slow to draw
 const sheets = new Map<string, HTMLCanvasElement>()
 const sheet = (w: number, h: number, color: RGB, thread: number, pal: Palette) => {
-  const key = `${w}|${color}|${thread}|${pal.shadowAlpha}`
+  const key = `${pal.look}|${w}|${color}|${thread}|${pal.shadowAlpha}`
   if (!sheets.has(key)) sheets.set(key, satinSheet(w, h, color, thread, pal, 5))
   return sheets.get(key)!
 }
@@ -40,7 +40,7 @@ export function drawFace(ctx: Ctx, card: Card, w: number, pal: Palette) {
   const small = Math.max(1.4, w * 0.022)
   const big = Math.max(1.8, w * 0.032)
   const text = (c: Ctx, size: number, x: number, y: number, align: CanvasTextAlign) => {
-    c.font = `700 ${size}px Lora, Georgia, serif`
+    c.font = `700 ${size}px ${pal.font}`
     c.textAlign = align
     c.fillText(name, x, y)
     c.lineWidth = size * 0.03
@@ -52,7 +52,7 @@ export function drawFace(ctx: Ctx, card: Card, w: number, pal: Palette) {
     pip(c, suit(card), w * 0.79, w * 0.24, w * 0.13)
   }, color, small, pal, 5, sheet(w, h, color, small, pal))
   satin(ctx, w, h, (c) => pip(c, suit(card), w * 0.5, h * 0.66, w * (rank(card) > 9 ? 0.3 : 0.27)), color, big, pal, 5, sheet(w, h, color, big, pal))
-  if (rank(card) > 9) satin(ctx, w, h, (c) => ((c.font = `700 ${w * 0.32}px Lora, Georgia, serif`), (c.textAlign = 'center'), c.fillText(name, w * 0.5, h * 0.66 + w * 0.1)), pal.felt, small, pal, 5, sheet(w, h, pal.felt, small, pal))
+  if (rank(card) > 9) satin(ctx, w, h, (c) => ((c.font = `700 ${w * 0.32}px ${pal.font}`), (c.textAlign = 'center'), c.fillText(name, w * 0.5, h * 0.66 + w * 0.1)), pal.felt, small, pal, 5, sheet(w, h, pal.felt, small, pal))
 }
 
 export function drawBack(ctx: Ctx, w: number, pal: Palette) {

@@ -9,7 +9,7 @@
   top: 0;
   left: 0;
   pointer-events: none;
-  transition: transform 0.24s cubic-bezier(0.3, 0.8, 0.3, 1);
+  transition: transform var(--glide, 0.24s cubic-bezier(0.3, 0.8, 0.3, 1));
 }
 .man.is-held {
   z-index: 5;
@@ -45,7 +45,7 @@
 .mark.is-capture::after {
   inset: 4%;
   background: none;
-  border: 2.5px dashed var(--thread-card);
+  border: 2.5px var(--hem, dashed) var(--thread-card);
 }
 [data-theme='dark'] .mark.is-target::after {
   background: rgba(110, 24, 50, 0.8);

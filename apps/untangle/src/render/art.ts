@@ -12,6 +12,10 @@ export function drawThreads(ctx: Ctx, pins: Pin[], threads: Thread[], bad: boole
     const [a, b] = threads[i]
     const [x1, y1, x2, y2] = [pins[a][0] * S, pins[a][1] * S, pins[b][0] * S, pins[b][1] * S]
     const c: RGB = bad[i] ? pal.seats[0] : pal.seats[2]
+    if (pal.stuff) {
+      pal.stuff.line(ctx, [[x1, y1, x2, y2]], { color: held === a || held === b ? mix(c, pal.lightMix, 0.25) : c, width: w * 1.1, pal, whole: true })
+      continue
+    }
     const line = (width: number, color: string, dx = 0, dy = 0, dash: number[] = [], shift = 0) => {
       ctx.beginPath()
       ctx.moveTo(x1 + dx, y1 + dy)

@@ -11,6 +11,7 @@ import { handleEvent } from './events'
 import { handleFeedback } from './feedback'
 import { handleGroups } from './groups'
 import { handleHandoff } from './handoff'
+import { passNote } from './lab'
 import { moved } from './moved'
 import { sendReport } from './report'
 import { inviteCode, rewriteMeta } from './invite'
@@ -57,6 +58,7 @@ export default {
     const elsewhere = moved(url)
     if (elsewhere) return elsewhere
     if (url.pathname === '/api/event') return handleEvent(request, env)
+    if (url.pathname === '/api/feedback' && env.MAIN && request.method === 'POST') return passNote(request, env.MAIN)
     if (url.pathname === '/api/feedback') return handleFeedback(request, env, ctx)
     if (url.pathname === '/api/groups') return handleGroups(request, env)
     if (/^\/api\/handoff(\/|$)/.test(url.pathname)) return handleHandoff(request, env)

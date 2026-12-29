@@ -50,7 +50,7 @@ export function Board(p: Props) {
 
 function Thumb({ id, theme, sewn }: { id: PatternId; theme: Theme; sewn: boolean }) {
   const ref = useCanvas(150, 150, `${id}${theme}${sewn}`, (ctx) => {
-    drawPattern(ctx, id, 150, PALETTE[theme], theme, false)
+    drawPattern(ctx, id, 150, PALETTE[theme], false)
     if (sewn) drawSewn(ctx, id, HOLES[id].slice(1).map(() => null), 150, PALETTE[theme], 0.034)
   })
   return <canvas ref={ref} aria-hidden />
@@ -142,7 +142,7 @@ function Cloth({ view, theme, pattern, size, hands }: Props & { pattern: Pattern
   const S = l.size
   const pal = PALETTE[theme]
   const done = !!view.result
-  const cloth = useCanvas(l.width, l.height, `${theme}${done}`, (ctx) => drawSquareBoard(ctx, l, pal, theme, () => void (done || drawPattern(ctx, pattern, S, pal, theme))))
+  const cloth = useCanvas(l.width, l.height, `${theme}${done}`, (ctx) => drawSquareBoard(ctx, l, pal, () => void (done || drawPattern(ctx, pattern, S, pal))))
   const sewn = useCanvas(S, S, `${theme}${view.bends.length}`, (ctx) => drawSewn(ctx, pattern, view.bends, S, pal))
 
   const top = useRef<HTMLCanvasElement>(null)

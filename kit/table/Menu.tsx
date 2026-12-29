@@ -7,6 +7,7 @@ import { updateProfile } from '../lib/profile'
 import { canPromptInstall, isIOS, isStandalone, promptInstall } from '../lib/pwa'
 import type { GameId } from '../shared/games'
 import { NAME_MAX, cleanName } from '../shared/rooms'
+import { LookRow } from '../ui/LookRow'
 import { openFeedback } from '../ui/feedback'
 import { PatchesIcon } from '../ui/icons'
 import { Sheet } from '../ui/Sheet'
@@ -138,6 +139,7 @@ export function Menu({ title, game, levels, players, rules, settings, mode, solo
               ))}
             </div>
           </div>
+          <LookRow />
         </div>
       </Section>
 

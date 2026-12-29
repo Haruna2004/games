@@ -29,13 +29,13 @@ export function drawLudoBoard(ctx: Ctx, l: SquareBoard, theme: Theme, spin: numb
   const pal = PALETTE[theme]
   const s = l.size / 15
   const rand = rng(33)
-  const cream = theme === 'light' ? pal.felt : mix(pal.felt, pal.shadeMix, 0.16)
+  const cream = !pal.dark ? pal.felt : mix(pal.felt, pal.shadeMix, 0.16)
   const seam = mix(pal.ring, pal.shadeMix, 0.12)
   const colour = (corner: number) => pal.seats[(corner - spin + 8) % 4] // corner on screen -> whose
   const at = (c: Cell): Pt => [(c[0] + 0.5) * s, (c[1] + 0.5) * s]
   const cell = (c: Cell, col: readonly [number, number, number]) => patch(ctx, c[0] * s, c[1] * s, s, s, col, pal, rand)
 
-  drawSquareBoard(ctx, l, pal, theme, () => {
+  drawSquareBoard(ctx, l, pal, () => {
     for (let q = 0; q < 4; q++) {
       QUARTER.forEach((c, i) => cell(turn(c, q), i === 0 ? mix(colour(q), cream, 0.18) : cream))
       for (let i = 0; i < 5; i++) cell(turn([7, 13 - i], q), mix(colour(q), cream, 0.18))

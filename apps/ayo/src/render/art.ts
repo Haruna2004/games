@@ -37,8 +37,6 @@ export function layout(w: number, h: number): Layout {
   return { width, height, wood, hoop, inner, cell: wood / 0.4, pits, stores: [long(near + pit + label + gap), long(top)], seed: col * 0.35 }
 }
 
-const CLOTH: Record<Theme, RGB> = { light: [126, 146, 160], dark: [82, 98, 112] }
-
 /** A pocket: cloth sewn on round the sides and the bottom, open at the top. */
 export function drawPocket(ctx: Ctx, b: Box, thread: RGB, cloth: RGB, pal: Palette, seed: number) {
   const shape = () => {
@@ -104,11 +102,11 @@ export function drawBoard(ctx: Ctx, l: Layout, theme: Theme, nearSeat: number) {
   ctx.save()
   ctx.beginPath()
   rr(ctx, l.inner)
-  ctx.fillStyle = theme === 'light' ? 'rgba(255, 253, 246, 0.5)' : 'rgba(255, 226, 190, 0.06)'
+  ctx.fillStyle = pal.ground
   ctx.fill()
   ctx.restore()
   const thread = (side: number) => pal.seats[side ? 1 - nearSeat : nearSeat]
-  const cloth = CLOTH[theme]
+  const cloth = pal.pit
   l.pits.forEach((b, i) => drawPocket(ctx, b, thread(i < 6 ? 0 : 1), cloth, pal, i + 1))
   l.stores.forEach((b, i) => drawPocket(ctx, b, thread(i), mix(cloth, pal.shadeMix, 0.22), pal, i + 40))
   drawRimShadow(ctx, l, pal)

@@ -1,8 +1,13 @@
 // Colour palettes for the canvas renderer. Keep in sync with src/styles/theme.css.
-export type Theme = 'light' | 'dark'
+import { PALETTES } from '@look'
+import type { Palette as Kit, Theme } from '@kit/render/palette'
+import { css, mix } from '@kit/render/thread'
+
+export type { Theme }
 export type RGB = readonly [number, number, number]
 
 export interface Palette {
+  stuff?: Kit['stuff']
   // shading targets: never pure black / white
   shadeMix: RGB
   lightMix: RGB
@@ -31,7 +36,21 @@ export interface Palette {
   dimAlpha: number // opacity of non-winning pieces after a win
 }
 
-export const PALETTE: Record<Theme, Palette> = {
+/** The same board in another material (kit/look). */
+const cast = (p: Kit): Palette => ({
+  ...p,
+  tautTint: p.ground,
+  holeShade: css(p.shadeMix, p.dark ? 0.34 : 0.16),
+  holeShadow: css(p.shadeMix, p.dark ? 0.8 : 0.55),
+  holeRim: css(p.lightMix, p.dark ? 0.24 : 0.8),
+  p1: p.seats[0],
+  p2: p.seats[1],
+  win: mix(p.ring, p.dark ? p.lightMix : p.shadeMix, 0.5),
+  winScale: 1.1,
+  dimAlpha: p.dark ? 0.6 : 0.45,
+})
+
+export const PALETTE = {
   light: {
     shadeMix: [38, 24, 14],
     lightMix: [255, 252, 244],
@@ -81,5 +100,5 @@ export const PALETTE: Record<Theme, Palette> = {
     winScale: 1.1,
     dimAlpha: 0.6, // 0.45 turns gold muddy on brown
   },
-
-}
+  ...Object.fromEntries(Object.entries(PALETTES).map(([k, p]) => [k, cast(p)])),
+} as unknown as Record<Theme, Palette>

@@ -1,6 +1,6 @@
 // A square board stretched in the embroidery hoop: geometry, taut cloth and frame.
 import { drawFrame, drawRimShadow, rr, type Frame } from './hoop'
-import type { Palette, Theme } from './palette'
+import type { Palette } from './palette'
 import { css, rng, shadow, type Ctx } from './thread'
 
 // as a share of the playing area
@@ -31,11 +31,11 @@ export function fitSquare(w: number, h: number, max = 620): SquareBoard {
 }
 
 /** Cloth, whatever `draw` sews on it (in playing-area coordinates), then the frame on top. */
-export function drawSquareBoard(ctx: Ctx, l: SquareBoard, pal: Palette, theme: Theme, draw: () => void) {
+export function drawSquareBoard(ctx: Ctx, l: SquareBoard, pal: Palette, draw: () => void) {
   ctx.save()
   ctx.beginPath()
   rr(ctx, l.inner)
-  ctx.fillStyle = theme === 'light' ? 'rgba(255, 253, 246, 0.5)' : 'rgba(255, 226, 190, 0.06)'
+  ctx.fillStyle = pal.ground
   ctx.fill()
   ctx.clip()
   ctx.translate(l.x, l.y)
@@ -47,6 +47,7 @@ export function drawSquareBoard(ctx: Ctx, l: SquareBoard, pal: Palette, theme: T
 
 /** One sewn-on patch of cloth: soft edge shadow, weave and a light corner. */
 export function patch(ctx: Ctx, x: number, y: number, w: number, h: number, color: readonly [number, number, number], pal: Palette, rand: () => number, alpha = 1) {
+  if (pal.stuff) return pal.stuff.tile(ctx, x, y, w, h, color, pal, rand, alpha)
   ctx.save()
   shadow(ctx, css(pal.shadowInk, 0.28), Math.min(w, h) * 0.05, 0, Math.min(w, h) * 0.02)
   ctx.fillStyle = css(color, alpha)
