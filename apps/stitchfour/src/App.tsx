@@ -790,6 +790,7 @@ export default function App() {
                 transition={{ type: 'spring', stiffness: 360, damping: 30 }}
                 role="status"
               >
+                {isOnline && <div className="result-mine is-left">{bubbleFor(you)}</div>}
                 <div className="result-text">
                   <h2 className="result-title">{card.title}</h2>
                   <p className="result-sub">{card.sub}</p>
@@ -801,6 +802,7 @@ export default function App() {
                   <button type="button" className="btn is-primary" onClick={card.onPrimary} disabled={card.primaryOff} data-silent>
                     {card.primary}
                   </button>
+                  {isOnline && <ChatButton disabled={!room || !chat.people.length} onClick={() => setSheet({ id: 'reactions' })} />}
                 </div>
                 {friends && (
                   <button type="button" className="link-btn switch-game" onClick={() => setSheet({ id: 'online' })}>

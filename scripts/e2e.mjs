@@ -961,6 +961,64 @@ const tests = {
     await script
   },
 
+  async 'chat: still in reach, and seen, after someone wins'() {
+    const talk = async (game, from, to) => {
+      await Promise.all([from, to].map((p) => p.locator('.result').waitFor()))
+      await from.waitForTimeout(700)
+      await btn(from, 'Chat').click() // fails if anything covers it
+      await btn(from, 'Good game').click()
+      await Promise.all([from, to].map((p) => p.locator('.bubble', { hasText: 'Good game' }).waitFor()))
+      await from.waitForTimeout(250)
+      // on top of everything, and on the screen
+      const seen = await Promise.all([from, to].map((p) => p.locator('.bubble', { hasText: 'Good game' }).evaluate((e) => {
+        for (let n = e; n; n = n.parentElement) n.style.pointerEvents = 'auto' // some are see-through to taps
+        const r = e.getBoundingClientRect()
+        return r.left >= 0 && r.right <= innerWidth && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+      })))
+      await Promise.all([shot(from, `after-win-${game}`), shot(to, `after-win-${game}-them`)])
+      assert.deepEqual(seen, [true, true], game)
+    }
+    await Promise.all([
+      (async () => {
+        const [a, b] = await Promise.all([player('Bo'), player('Cleo', { dark: true })])
+        await together('chess', a, b)
+        const w = await Promise.any([a, b].map((p) => live(p).waitFor().then(() => p)))
+        await btn(w, 'Resign').click()
+        await btn(w, 'Sure?').click()
+        await talk('chess', a, b)
+      })(),
+      (async () => {
+        const [a, b] = await Promise.all([player('Dan'), player('Efe')])
+        const code = await newGroup(a)
+        await Promise.all([a, b].map((p) => p.goto(`${BASE}/stitchfour/?room=${code}`)))
+        const live = (p) => p.locator('.board-input.is-live')
+        const x = await Promise.any([a, b].map((p) => live(p).waitFor().then(() => p)))
+        const o = x === a ? b : a
+        for (const [p, c] of [[x, 0], [o, 1], [x, 0], [o, 1], [x, 0], [o, 1], [x, 0]]) {
+          await live(p).waitFor()
+          await p.waitForTimeout(400) // the last piece is still falling
+          await drop(p, c)
+        }
+        await talk('stitchfour', o, x)
+      })(),
+      (async () => {
+        const [a, b] = await Promise.all([player('Gbe'), player('Hana')])
+        const code = await newGroup(a)
+        await Promise.all([a, b].map((p) => p.goto(`${BASE}/whot/?room=${code}`)))
+        await Promise.any([a, b].map((p) => btn(p, 'Deal cards').click()))
+        for (let i = 0; i < 400 && !(await a.locator('.result').count()); i++)
+          for (const p of [a, b]) {
+            const card = p.locator('.card.is-live').first()
+            if (await card.count()) await card.click({ timeout: 400, force: true }).catch(() => {})
+            else await p.locator('.market').click({ timeout: 300, force: true }).catch(() => {})
+            const shape = p.locator('.shape-btn').first()
+            if (await shape.count()) await shape.click({ timeout: 500 }).catch(() => {})
+          }
+        await talk('whot', a, b)
+      })(),
+    ])
+  },
+
   async 'hold: a friend drops and comes back, then the game is ended with no loser'() {
     const [a, b] = await Promise.all([player('Kemi'), player('Leo')])
     await together('chess', a, b)

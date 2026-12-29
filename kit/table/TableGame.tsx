@@ -532,6 +532,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
     // --- labels: everyone else sits round the table, clockwise from you
     const shown = view ?? idle
     const viewer = isOnline ? you : mode === 'bot' ? 0 : over ? (result!.winner ?? 0) : shown.turn
+    const bubbleOf = (s: Seat) => chat.noteOf(s) ?? (bubbles[s] ? <ReactionBubble key={bubbles[s].at} text={bubbles[s].text} /> : null)
     const label = (s: Seat, side: 'left' | 'right', name: string, tag: string, more: { muted?: boolean; onClick?: () => void; hint?: string }) => (
       <NameLabel
         key={s}
@@ -547,7 +548,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
         total={rules.turnMs}
         onClick={more.onClick}
         ariaLabel={`${name}, ${tag}${more.onClick ? `. ${more.hint}` : ''}`}
-        bubble={chat.noteOf(s) ?? (bubbles[s] ? <ReactionBubble key={bubbles[s].at} text={bubbles[s].text} /> : null)}
+        bubble={isOnline && showCard && s === you ? null : bubbleOf(s)}
       />
     )
     const opponents = seats
@@ -612,6 +613,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
           transition={{ type: 'spring', stiffness: 360, damping: 30 }}
           role="status"
         >
+          {isOnline && <div className="result-mine is-left">{bubbleOf(you)}</div>}
           <div className="result-text">
             <h2 className="result-title">{end ? end.title : w === null ? "It's a draw" : w === me ? 'You win!' : `${nameOf(w)} wins!`}</h2>
             {sub && <p className="result-sub">{sub}</p>}
@@ -633,6 +635,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
             <button type="button" className="btn is-primary" onClick={first.run} disabled={first.off}>
               {first.label}
             </button>
+            {isOnline && <ChatButton disabled={!room || !chat.people.length} onClick={() => setSheet({ id: 'reactions' })} />}
           </div>
           {friends && (
             <button type="button" className="link-btn switch-game" onClick={() => setSheet({ id: 'online' })}>
@@ -789,7 +792,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
                   Update ready
                 </button>
               )}
-              {isOnline && <ChatButton disabled={!room || !chat.people.length} onClick={() => setSheet({ id: 'reactions' })} />}
+              {isOnline && !card && <ChatButton disabled={!room || !chat.people.length} onClick={() => setSheet({ id: 'reactions' })} />}
             </div>
           </div>
           {hold.card}

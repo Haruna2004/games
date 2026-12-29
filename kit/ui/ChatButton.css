@@ -31,3 +31,30 @@
 .room-tag:active {
   transform: translateY(1px);
 }
+
+/* after a game: in the result card, in the same corner as always */
+.result-btns:has(.chat-btn) {
+  grid-template-columns: minmax(84px, auto) 1fr 52px;
+}
+.result-btns .chat-btn {
+  width: 52px;
+  height: auto;
+  min-height: 46px;
+  color: var(--ink);
+}
+/* what you just said, above the card that covers your label */
+.result > .result-mine {
+  position: absolute;
+  left: 0;
+  bottom: 100%;
+}
+.result-mine .bubble {
+  bottom: 10px;
+}
+@media (max-width: 350px) {
+  .result-btns:has(.chat-btn) .btn {
+    white-space: normal;
+    line-height: 1.1;
+    font-size: 14px;
+  }
+}

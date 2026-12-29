@@ -652,6 +652,7 @@ export default function App() {
         transition={{ type: 'spring', stiffness: 360, damping: 30 }}
         role="status"
       >
+        {isOnline && <div className="result-mine is-left">{bubbleOf(you)}</div>}
         <div className="result-text">
           <h2 className="result-title">{result.reason === 'stopped' ? 'Game ended' : w === null ? "It's a draw" : w === me ? 'You win!' : `${nameOf(w)} wins!`}</h2>
           {sub && <p className="result-sub">{sub}</p>}
