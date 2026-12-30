@@ -796,6 +796,23 @@ const tests = {
     ])
   },
 
+  async 'Whot: played cards never stay behind to cover the pile'() {
+    const [a, b] = await Promise.all([player('Ada'), player('Ben')])
+    const code = Array.from({ length: 6 }, () => 'BCDFGHJKMNPQRTVWXY'[Math.floor(Math.random() * 18)]).join('')
+    for (const p of [a, b]) await p.goto(`${BASE}/whot/?room=${code}`)
+    await btn(a, 'Deal cards').click()
+    for (let i = 0; i < 24; i++) {
+      const up = await Promise.any([a, b].map((p) => p.waitForFunction(() => document.querySelector('.market:enabled')).then(() => p))).catch(() => null)
+      if (!up || (await btn(a, 'Play again').count())) break
+      const card = up.locator('.card.is-live:not([aria-label^=Whot])').first()
+      // fanned cards overlap, so go through the page rather than a point on it
+      await ((await card.count()) ? card : up.locator('.market')).dispatchEvent('click')
+      await up.waitForTimeout(150)
+      // on show: the last four played, and only the top one is named
+      for (const p of [a, b]) assert.ok((await p.locator('.card:not([aria-label])').count()) <= 3, `old cards left on the table after ${i + 1} moves`)
+    }
+  },
+
   async 'friends move from game to game and wins follow them'() {
     const [ada, ben] = await Promise.all([player('Ada'), player('Ben', { phone: false, dark: true })])
     const code = await newGroup(ada)

@@ -171,8 +171,10 @@ export default function App() {
   const group = useGroup(friends ? code : null, 'whot')
 
   // optimistic: your card lands at once; the next server state replaces it
-  const [pending, setPending] = useState<Action | null>(null)
-  useEffect(() => setPending(null), [room, online.link])
+  const [sent, setPending] = useState<{ a: Action; on: View | null } | null>(null)
+  // gone the moment a new state is here, never a render later: a card shown twice leaves its copy on the table for good
+  const pending = sent && sent.on === online.view ? sent.a : null
+  useEffect(() => setPending(null), [online.link])
   // no answer at all: give the turn back rather than leave the table locked
   useEffect(() => {
     if (!pending) return
@@ -514,7 +516,7 @@ export default function App() {
   const act = (a: Action) => {
     if (!canAct) return
     if (isOnline) {
-      setPending(a)
+      setPending({ a, on: online.view })
       online.act(a)
       if (a.t === 'play') playSound('drop', { rate: 1.1 })
     } else setGame((g) => apply(g, a))
