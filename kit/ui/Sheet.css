@@ -538,6 +538,20 @@ body.is-locked {
 }
 
 /* reactions */
+.type-message {
+  display: flex;
+  gap: 8px;
+}
+.type-message .text-input {
+  flex: 1;
+  min-width: 0;
+}
+.type-message .btn {
+  flex: none;
+  width: 52px;
+  min-height: 48px;
+  padding: 0;
+}
 .react-grid {
   display: flex;
   flex-wrap: wrap;

@@ -15,6 +15,7 @@ import { useTableRoom } from '../net/room'
 import { useGroup } from '../net/useGroup'
 import { GAMES, type MatchGameId, type OnlineGameId } from '../shared/games'
 import { randomCode } from '../shared/rooms'
+import { OWN_MS, readMs } from '../shared/chat'
 import { REACTIONS, TABLE_PARTIES, nextSeat, type Seat, type TableGameId, type TableState, type TableView } from '../shared/table'
 import { GroupPanel } from '../ui/GroupPanel'
 import { ChevronIcon, HelpIcon, MenuIcon, ShareIcon, UndoIcon, UpdateIcon } from '../ui/icons'
@@ -192,13 +193,13 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
     const showToast = useCallback((msg: string) => {
       const id = Date.now()
       setToast({ msg, id })
-      setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 2100)
+      setTimeout(() => setToast((t) => (t?.id === id ? null : t)), readMs(msg, 2100))
     }, [])
     const [bubbles, setBubbles] = useState<Record<Seat, { text: string; at: number }>>({})
-    const say = useCallback((seat: Seat, text: string) => {
+    const say = useCallback((seat: Seat, text: string, ms = readMs(text)) => {
       const at = performance.now()
       setBubbles((b) => ({ ...b, [seat]: { text, at } }))
-      setTimeout(() => setBubbles((b) => (b[seat]?.at === at ? Object.fromEntries(Object.entries(b).filter(([k]) => Number(k) !== seat)) : b)), 2200)
+      setTimeout(() => setBubbles((b) => (b[seat]?.at === at ? Object.fromEntries(Object.entries(b).filter(([k]) => Number(k) !== seat)) : b)), ms)
     }, [])
     const step = view ? `${gameKey}#${view.ply}` : null
     const heard = useRef<{ step: string; ply: number } | null>(null)
@@ -512,7 +513,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
     // --- reactions
     const here = (room?.seats ?? []).flatMap((s, seat) => (s && seat !== online.you ? [{ seat, name: s.name }] : []))
     const watch = useWatch(isOnline ? room : null, online.you, online.watch, !!room?.ready[you], showToast)
-    const chat = useChat(online, room?.code ?? null, isMatched, watching ? (online.watch ?? null) : you, [...here, ...watch.people], (seat, text) => (isWatcher(seat) ? showToast(`${watch.nameOf(seat)}: ${text}`) : say(seat, text)))
+    const chat = useChat(online, room?.code ?? null, isMatched, watching ? (online.watch ?? null) : you, [...here, ...watch.people], (seat, text) => (isWatcher(seat) ? showToast(`${watch.nameOf(seat)}: ${text}`) : say(seat, text, seat === you ? OWN_MS : undefined)))
 
     // --- status line
     let statusText = ''
@@ -544,7 +545,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
     // --- labels: everyone else sits round the table, clockwise from you
     const shown = view ?? idle
     const viewer = isOnline ? you : mode === 'bot' ? 0 : over ? (result!.winner ?? 0) : shown.turn
-    const bubbleOf = (s: Seat) => chat.noteOf(s) ?? (bubbles[s] ? <ReactionBubble key={bubbles[s].at} text={bubbles[s].text} /> : null)
+    const bubbleOf = (s: Seat) => chat.noteOf(s) ?? (bubbles[s]?.text ? <ReactionBubble key={bubbles[s].at} text={bubbles[s].text} /> : null)
     const label = (s: Seat, side: 'left' | 'right', name: string, tag: string, more: { muted?: boolean; onClick?: () => void; hint?: string }) => (
       <NameLabel
         key={s}

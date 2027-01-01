@@ -1,5 +1,5 @@
 // Pure abuse limits and shared validation helpers for the rooms.
-import { cleanPhrase, isReason, type ReportReason } from '../kit/shared/chat'
+import { TEXT_MAX, cleanPhrase, isReason, type ReportReason } from '../kit/shared/chat'
 import type { LobbyClientMsg } from '../kit/shared/rooms'
 
 export const MAX_MSG_BYTES = 1024
@@ -82,7 +82,8 @@ export function parseObject(text: string): Record<string, unknown> | null {
 
 // Quick messages and reports, the same in every room.
 export function parseReact(o: Record<string, unknown>): { t: 'react'; text: string } | null {
-  const text = isStr(o.text, 1) ? cleanPhrase(o.text) : ''
+  // emojis are several units each, and cleaning counts characters
+  const text = typeof o.text === 'string' && o.text.length <= TEXT_MAX * 4 ? cleanPhrase(o.text, TEXT_MAX) : ''
   return text ? { t: 'react', text } : null
 }
 export function parseReport(o: Record<string, unknown>): { t: 'report'; seat: number; name: string; why: ReportReason } | null {

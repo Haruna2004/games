@@ -150,6 +150,15 @@ export function MicIcon({ size = 22, className }: P) {
   )
 }
 
+export function SendIcon({ size = 22, className }: P) {
+  return (
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 19V6.4" strokeWidth="2" strokeDasharray="2.7 2.6" />
+      <path d="M6.4 11 12 5l5.6 6" strokeWidth="2.3" />
+    </svg>
+  )
+}
+
 export function PlayIcon({ size = 16, className }: P) {
   return (
     <svg className={className} width={size} height={size} viewBox="0 0 16 16" aria-hidden>

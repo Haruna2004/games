@@ -1250,8 +1250,10 @@ const tests = {
     // and can talk, though not over the players
     await btn(efe, 'Chat').click()
     assert.equal(await btn(efe, 'Record a voice note').count(), 0)
-    await btn(efe, 'Hurry up').click()
-    await ada.getByText('Efe: Hurry up').waitFor()
+    await efe.getByLabel('Message', { exact: true }).fill('I can see your face from here, just play the card and let us go home')
+    await btn(efe, 'Send').click()
+    await ada.getByText('Efe: I can see your face').waitFor()
+    await ada.waitForTimeout(400)
     await shot(ada, 'watch-chat')
     // someone walks out: whoever is next has the seat, and plays the next round
     await btn(ben, 'Menu').click()
@@ -1348,14 +1350,34 @@ const tests = {
     await btn(a, 'Send 🇳🇬').click()
     await b.locator('.bubble.is-emoji').waitFor()
 
+    // typed: pops up, then it's gone
+    const long = 'If you play that card again ehn, we are not friends till after the wedding'
+    await open(a)
+    assert(await btn(a, 'Send').isDisabled())
+    await a.getByLabel('Message', { exact: true }).fill(`  ${long}  `)
+    await a.waitForTimeout(300)
+    await shot(a, 'chat-type')
+    await a.getByLabel('Message', { exact: true }).press('Enter')
+    await b.locator('.bubble', { hasText: long }).waitFor()
+    await b.waitForTimeout(600)
+    await Promise.all([shot(a, 'chat-typed-mine'), shot(b, 'chat-typed')])
+    const box = await b.locator('.bubble').boundingBox()
+    assert(box.x >= 0 && box.x + box.width <= 390, `off the screen: ${box.x} + ${box.width}`)
+    await b.waitForTimeout(2200) // long enough to read
+    assert.equal(await b.locator('.bubble').count(), 1)
+    await b.locator('.bubble').waitFor({ state: 'detached' })
+
     // the same set in another game
     for (const [game, seatsReady] of [['stitchfour', '.board-input'], ['chess', '.squares']]) {
       const code = 'ABCDEFGHJKMNPQRSTUVWXYZ'.split('').sort(() => Math.random() - 0.5).slice(0, 6).join('')
       await Promise.all([a, b].map((p) => p.goto(`${BASE}/${game}/?room=${code}`)))
       await a.locator(seatsReady).first().waitFor()
       await open(a)
-      await btn(a, 'Abeg play!').click()
-      await b.locator('.bubble', { hasText: 'Abeg play!' }).waitFor()
+      await a.getByLabel('Message', { exact: true }).fill(long)
+      await btn(a, 'Send').click()
+      await b.locator('.bubble', { hasText: long }).waitFor()
+      await b.waitForTimeout(400)
+      await shot(b, `chat-typed-${game}`)
     }
 
     await open(b)

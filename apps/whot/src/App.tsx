@@ -23,6 +23,7 @@ import { Menu } from '@kit/table/Menu'
 import { MiniFan } from './ui/MiniFan'
 import { useChat } from '@kit/net/useChat'
 import { ChatButton, RoomTag } from '@kit/ui/ChatButton'
+import { OWN_MS, readMs } from '@kit/shared/chat'
 import { ChatSheet } from '@kit/ui/ChatSheet'
 import { isWatcher, useWatch } from '@kit/ui/useWatch'
 import { NameLabel, ReactionBubble } from '@kit/table/NameLabel'
@@ -242,10 +243,10 @@ export default function App() {
 
   // --- what just happened: sounds and callouts
   const [bubbles, setBubbles] = useState<Record<Seat, { text: string; at: number }>>({})
-  const say = useCallback((seat: Seat, text: string) => {
+  const say = useCallback((seat: Seat, text: string, ms = readMs(text)) => {
     const at = performance.now()
     setBubbles((b) => ({ ...b, [seat]: { text, at } }))
-    setTimeout(() => setBubbles((b) => (b[seat]?.at === at ? Object.fromEntries(Object.entries(b).filter(([k]) => Number(k) !== seat)) : b)), 2200)
+    setTimeout(() => setBubbles((b) => (b[seat]?.at === at ? Object.fromEntries(Object.entries(b).filter(([k]) => Number(k) !== seat)) : b)), ms)
   }, [])
   const step = view ? `${gameKey}#${view.ply}` : null
   const heard = useRef<string | null>(null)
@@ -325,7 +326,7 @@ export default function App() {
   const showToast = (msg: string) => {
     const id = Date.now()
     setToast({ msg, id })
-    setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 1900)
+    setTimeout(() => setToast((t) => (t?.id === id ? null : t)), readMs(msg, 1900))
   }
 
   useEffect(() => {
@@ -565,7 +566,7 @@ export default function App() {
   // --- reactions
   const here = (room?.seats ?? []).flatMap((s, seat) => (s && seat !== online.you ? [{ seat, name: s.name }] : []))
   const watch = useWatch(isOnline ? room : null, online.you, online.watch, !!room?.ready[you], showToast)
-  const chat = useChat(online, room?.code ?? null, isMatched, watching ? (online.watch ?? null) : you, [...here, ...watch.people], (seat, text) => (isWatcher(seat) ? showToast(`${watch.nameOf(seat)}: ${text}`) : say(seat, text)))
+  const chat = useChat(online, room?.code ?? null, isMatched, watching ? (online.watch ?? null) : you, [...here, ...watch.people], (seat, text) => (isWatcher(seat) ? showToast(`${watch.nameOf(seat)}: ${text}`) : say(seat, text, seat === you ? OWN_MS : undefined)))
 
   // --- status line
   let statusText = ''
@@ -594,7 +595,7 @@ export default function App() {
 
   // --- labels: everyone else sits round the table, clockwise from you
   const viewer = view?.seat ?? you
-  const bubbleOf = (s: Seat) => chat.noteOf(s) ?? (bubbles[s] ? <ReactionBubble key={bubbles[s].at} text={bubbles[s].text} /> : null)
+  const bubbleOf = (s: Seat) => chat.noteOf(s) ?? (bubbles[s]?.text ? <ReactionBubble key={bubbles[s].at} text={bubbles[s].text} /> : null)
   const cardsTag = (n: number) => (n === 1 ? 'Last card' : `${n} cards`)
   const opponents = [1, 2, 3]
     .map((i) => (viewer + i) % MAX_SEATS)

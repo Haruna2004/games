@@ -2,9 +2,9 @@
 import { useState, type FormEvent } from 'react'
 import type { Person } from '../net/useChat'
 import { getProfile, updateProfile } from '../lib/profile'
-import { EMOJI_SLOTS, PHRASE_MAX, PHRASE_SLOTS, REPORT_REASONS, cleanQuick, firstEmoji, quickOf, type Quick, type ReportReason } from '../shared/chat'
+import { EMOJI_SLOTS, PHRASE_MAX, PHRASE_SLOTS, REPORT_REASONS, TEXT_MAX, cleanPhrase, cleanQuick, firstEmoji, quickOf, type Quick, type ReportReason } from '../shared/chat'
 import { canRecord } from '../lib/voice'
-import { MicIcon } from './icons'
+import { MicIcon, SendIcon } from './icons'
 import { Sheet } from './Sheet'
 import { VoiceRecorder } from './VoiceRecorder'
 
@@ -76,7 +76,8 @@ export function ChatSheet({ defaults, cooling, people, onSend, onVoice, isMuted,
       </Sheet>
     )
   return (
-    <Sheet title="Send a reaction" onClose={onClose}>
+    <Sheet title="Say something" onClose={onClose}>
+      <TypeMessage cooling={cooling} onSend={onSend} />
       <div className="react-grid">
         {quick.phrases.map((t) => (
           <button key={t} type="button" className="react-chip" disabled={cooling} onClick={() => onSend(t)}>
@@ -112,6 +113,25 @@ export function ChatSheet({ defaults, cooling, people, onSend, onVoice, isMuted,
         )}
       </div>
     </Sheet>
+  )
+}
+
+/** Your own words. They pop up over the table and go away: nothing is kept. */
+function TypeMessage({ cooling, onSend }: { cooling: boolean; onSend: (text: string) => void }) {
+  const [text, setText] = useState('')
+  const clean = cleanPhrase(text, TEXT_MAX)
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (clean && !cooling) onSend(clean)
+  }
+  return (
+    <form className="type-message" onSubmit={submit}>
+      {/* with a real keyboard you can type at once; on a phone the keyboard waits for a tap */}
+      <input className="text-input" value={text} maxLength={TEXT_MAX} onChange={(e) => setText(e.target.value)} placeholder="Type a message" autoComplete="off" enterKeyHint="send" aria-label="Message" data-autofocus={matchMedia('(pointer: fine)').matches || undefined} />
+      <button type="submit" className="btn is-primary" disabled={!clean || cooling} aria-label="Send" data-silent>
+        <SendIcon />
+      </button>
+    </form>
   )
 }
 

@@ -5,6 +5,7 @@ import { getProfile } from '../lib/profile'
 import { playSound } from '../lib/sound'
 import { playVoice } from '../lib/voice'
 import type { ReportReason } from '../shared/chat'
+import { WATCH_SEAT } from '../shared/watch'
 import { voiceSeconds } from '../shared/voice'
 import { VoiceBubble } from '../ui/VoiceBubble'
 
@@ -64,6 +65,7 @@ export function useChat(room: Room, code: string | null, strangers: boolean, you
       // storage blocked: it lasts until the page closes
     }
     if (!on) return
+    if (p.seat < WATCH_SEAT) onHear(p.seat, '') // takes down what they just said
     queue.current = queue.current.filter(([s]) => s !== p.seat)
     if (playing === p.seat) stop.current?.()
     setNotes((n) => Object.fromEntries(Object.entries(n).filter(([s]) => Number(s) !== p.seat)))

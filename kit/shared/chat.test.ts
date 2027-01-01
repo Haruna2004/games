@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { REACTIONS } from './table'
-import { cleanPhrase, cleanQuick, firstEmoji, isEmoji, quickOf } from './chat'
+import { TEXT_MAX, cleanPhrase, cleanQuick, firstEmoji, isEmoji, quickOf, readMs } from './chat'
 
 it('keeps real text in any language, one short line', () => {
   expect(cleanPhrase('  Abeg \n play!  ')).toBe('Abeg play!')
@@ -22,4 +22,10 @@ it('knows an emoji', () => {
 it('tidies a set', () => {
   expect(cleanQuick({ phrases: ['Hi', ' Hi ', '', 'Yo'], emojis: ['🔥🔥', '🔥', 'no', '❤️'] })).toEqual({ phrases: ['Hi', 'Yo'], emojis: ['🔥', '❤️'] })
   expect(quickOf(REACTIONS).emojis).toHaveLength(5)
+})
+
+it('a typed message can be longer, and stays up longer', () => {
+  expect(cleanPhrase('x'.repeat(200), TEXT_MAX)).toHaveLength(TEXT_MAX)
+  expect(readMs('Hurry up')).toBe(2200)
+  expect(readMs('x'.repeat(TEXT_MAX))).toBeGreaterThan(5000)
 })

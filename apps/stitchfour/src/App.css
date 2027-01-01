@@ -388,7 +388,12 @@
   font-family: var(--font-display);
   font-weight: 600;
   font-size: 15px;
-  white-space: nowrap;
+  width: max-content;
+  max-width: min(232px, 62vw); /* a typed message takes a few lines */
+  line-height: 1.3;
+  text-align: left;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   color: var(--ink);
   background-color: var(--panel);
   background-image: linear-gradient(var(--panel-a), var(--panel-a)), var(--fabric);
@@ -402,6 +407,9 @@
 .is-right .bubble {
   right: 6px;
   transform-origin: calc(100% - 18px) 100%;
+}
+.bubble[role='status'] {
+  pointer-events: none; /* the cards under it can still be played */
 }
 .bubble::before {
   content: '';
@@ -444,6 +452,13 @@
   top: -6px;
   bottom: auto;
   box-shadow: none;
+}
+.opp .bubble {
+  left: 50%;
+  translate: -50% 0;
+}
+.opp .bubble::after {
+  left: calc(50% - 6px);
 }
 
 /* mode chip */
@@ -597,7 +612,7 @@
   position: absolute;
   inset: 3px;
   border: 1.2px var(--hem, dashed) var(--stitch);
-  border-radius: 999px;
+  border-radius: 18px;
 }
 
 /* --- tighter phones --- */

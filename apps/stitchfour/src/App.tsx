@@ -24,6 +24,7 @@ import { getPieceSprite } from './render/pieces'
 import { Menu } from './ui/Menu'
 import { useChat } from '@kit/net/useChat'
 import { ChatButton, RoomTag } from '@kit/ui/ChatButton'
+import { OWN_MS, readMs } from '@kit/shared/chat'
 import { ChatSheet } from '@kit/ui/ChatSheet'
 import { isWatcher, useWatch } from '@kit/ui/useWatch'
 import { NameLabel, ReactionBubble } from './ui/NameLabel'
@@ -291,7 +292,7 @@ export default function App() {
   const showToast = (msg: string) => {
     const id = Date.now()
     setToast({ msg, id })
-    setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 1900)
+    setTimeout(() => setToast((t) => (t?.id === id ? null : t)), readMs(msg, 1900))
   }
 
   useEffect(() => {
@@ -512,15 +513,15 @@ export default function App() {
   }, [room?.status])
 
   // --- reactions
-  const [bubble, setBubble] = useState<{ from: number; text: string; at: number } | null>(null)
+  const [bubbles, setBubbles] = useState<Record<number, { text: string; at: number }>>({})
+  const say = (from: number, text: string, ms = readMs(text)) => {
+    const at = performance.now()
+    setBubbles((b) => ({ ...b, [from]: { text, at } }))
+    setTimeout(() => setBubbles((b) => (b[from]?.at === at ? Object.fromEntries(Object.entries(b).filter(([k]) => Number(k) !== from)) : b)), ms)
+  }
   const here = ([1, 2] as const).flatMap((seat) => (room?.seats[seat] && seat !== online.you ? [{ seat, name: room.seats[seat].name }] : []))
   const watch = useWatch(isOnline ? room : null, online.you, online.watch, !!room?.rematch[you], showToast)
-  const chat = useChat(online, room?.code ?? null, isMatched, watching ? (online.watch ?? null) : you, [...here, ...watch.people], (from, text) => (isWatcher(from) ? showToast(`${watch.nameOf(from)}: ${text}`) : setBubble({ from, text, at: Date.now() })))
-  useEffect(() => {
-    if (!bubble) return
-    const t = setTimeout(() => setBubble(null), 2500)
-    return () => clearTimeout(t)
-  }, [bubble])
+  const chat = useChat(online, room?.code ?? null, isMatched, watching ? (online.watch ?? null) : you, [...here, ...watch.people], (from, text) => (isWatcher(from) ? showToast(`${watch.nameOf(from)}: ${text}`) : say(from, text, from === online.you ? OWN_MS : undefined)))
 
   // --- status line
   let statusText: string
@@ -570,7 +571,7 @@ export default function App() {
   const activeFor = (p: Player) =>
     outcome ? outcome.winner === p : isOnline ? room?.status === 'playing' && state.turn === p : state.turn === p
   const bubbleFor = (p: Player) =>
-    isOnline ? (chat.noteOf(p) ?? (bubble?.from === p ? <ReactionBubble key={bubble.at} text={bubble.text} /> : null)) : null
+    isOnline ? (chat.noteOf(p) ?? (bubbles[p]?.text ? <ReactionBubble key={bubbles[p].at} text={bubbles[p].text} /> : null)) : null
 
   const colour = (p: Player) => (p === 1 ? 'Red' : 'Gold')
   const left =
