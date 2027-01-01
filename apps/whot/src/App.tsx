@@ -24,6 +24,7 @@ import { MiniFan } from './ui/MiniFan'
 import { useChat } from '@kit/net/useChat'
 import { ChatButton, RoomTag } from '@kit/ui/ChatButton'
 import { ChatSheet } from '@kit/ui/ChatSheet'
+import { isWatcher, useWatch } from '@kit/ui/useWatch'
 import { NameLabel, ReactionBubble } from '@kit/table/NameLabel'
 import { MatchSearch, MatchedWaiting } from '@kit/ui/MatchSearch'
 import { GroupPanel } from '@kit/ui/GroupPanel'
@@ -160,7 +161,9 @@ export default function App() {
   // --- online game
   const online = useOnlineRoom(isOnline ? code : null, settings.name, settings.clientId)
   const room = online.room
-  const you: Seat = isOnline ? (online.you ?? 0) : 0
+  const watching = isOnline && !!room && online.you === null
+  // watching: the table is seen from the first seat that's taken
+  const you: Seat = watching ? Math.max(0, room!.seats.findIndex(Boolean)) : isOnline ? (online.you ?? 0) : 0
   const isMatched = isOnline && (room ? room.anonymous : matched) // anonymous, server-assigned names, no renames
   // names outlive their seats, so "Ada wins" still reads right after Ada leaves
   const seatNames = useRef<string[]>([])
@@ -198,11 +201,18 @@ export default function App() {
 
   const result = view?.result ?? null
   const over = !!result
-  const me: Seat | null = mode === 'local' ? null : you
+  const me: Seat | null = mode === 'local' || watching ? null : you
   const gameKey = isOnline ? `o:${code}:${room?.round ?? 0}` : `l:${round}`
-  const inGame = !!view && view.active[isOnline ? you : 0]
+  const inGame = !watching && !!view && view.active[isOnline ? you : 0]
   const nameOf = (s: Seat) =>
     mode === 'local' ? names[s] : s === me ? 'You' : mode === 'bot' ? BOTS[s] : (seatNames.current[s] ?? 'Someone')
+
+  // seats can change hands while the result is still up, so it goes by who sat there during the round
+  const sat = useRef<{ round: number; me: Seat | null; names: string[] } | null>(null)
+  if (isOnline && room?.status === 'playing') sat.current = { round: room.round, me, names: room.seats.map((s, i) => s?.name ?? sat.current?.names[i] ?? '') }
+  const then = isOnline && over && sat.current?.round === room?.round ? sat.current : null
+  const wasMe = then ? then.me : me
+  const wasName = (s: Seat) => (then ? (s === then.me ? 'You' : then.names[s] || 'Someone') : nameOf(s))
 
   // --- the computers move
   useEffect(() => {
@@ -267,7 +277,7 @@ export default function App() {
   // so each game counts once. Refs guard against effect re-runs (StrictMode, re-renders).
   const gameLevel = mode === 'bot' ? { level } : {}
   const started = useRef<{ key: string; at: number } | null>(null)
-  const reporter = !isOnline || view?.active.indexOf(true) === you
+  const reporter = !isOnline || (!watching && view?.active.indexOf(true) === you)
   const startKey = view && !over && reporter && (isOnline ? view.ply === 0 : view.ply > 0) ? gameKey : null
   useEffect(() => {
     if (!startKey || started.current?.key === startKey) return
@@ -288,14 +298,14 @@ export default function App() {
       track('game_end', {
         mode,
         ...gameLevel,
-        outcome: w === null ? 'draw' : mode === 'local' ? (['p1', 'p2', 'p3', 'p4'] as const)[w] : w === me ? 'win' : 'loss',
+        outcome: w === null ? 'draw' : mode === 'local' ? (['p1', 'p2', 'p3', 'p4'] as const)[w] : w === wasMe ? 'win' : 'loss',
         reason: result.reason,
         moves: view.ply,
         durationSec: (Date.now() - started.current.at) / 1000,
       })
-    setTimeout(() => playOutcome(w, me), 350)
-    if (mode === 'local' || (isOnline && !inGame)) return
-    recordResult(mode === 'bot' ? 'bot' : 'online', w === null ? 'draw' : w === me ? 'win' : 'loss', level)
+    setTimeout(() => playOutcome(w, wasMe), 350)
+    if (mode === 'local' || watching || (isOnline && !inGame)) return
+    recordResult(mode === 'bot' ? 'bot' : 'online', w === null ? 'draw' : w === wasMe ? 'win' : 'loss', level)
     // only depends on the game ending
   }, [overKey])
 
@@ -333,6 +343,7 @@ export default function App() {
     say: online.hold,
     toast: showToast,
     noPause: !inGame,
+    watching,
     onLeave: () => goHome(),
   })
 
@@ -469,7 +480,7 @@ export default function App() {
     guard(
       () => {
         if (!friends) exitOnline()
-        else if (inProgress) online.leave()
+        else if (inProgress || watching) online.leave()
         close()
         setTimeout(() => location.assign(friends ? `/?room=${code}` : '/'), 60) // let the goodbye reach the server
       },
@@ -510,7 +521,7 @@ export default function App() {
   // --- your turn
   const coverKey = `${gameKey}:${view?.seat}`
   const faceUp = mode !== 'local' || over || shownTo === coverKey
-  const yourTurn = !!view && !over && !pending && view.turn === view.seat && view.active[view.seat!]
+  const yourTurn = !watching && !!view && !over && !pending && view.turn === view.seat && view.active[view.seat!]
   const canAct = yourTurn && faceUp && (!isOnline || (room?.status === 'playing' && online.link === 'open' && !hold.stopped))
 
   const act = (a: Action) => {
@@ -552,8 +563,9 @@ export default function App() {
   }, [room?.status])
 
   // --- reactions
-  const here = (room?.seats ?? []).flatMap((s, seat) => (s && seat !== you ? [{ seat, name: s.name }] : []))
-  const chat = useChat(online, room?.code ?? null, isMatched, you, here, say)
+  const here = (room?.seats ?? []).flatMap((s, seat) => (s && seat !== online.you ? [{ seat, name: s.name }] : []))
+  const watch = useWatch(isOnline ? room : null, online.you, online.watch, !!room?.ready[you], showToast)
+  const chat = useChat(online, room?.code ?? null, isMatched, watching ? (online.watch ?? null) : you, [...here, ...watch.people], (seat, text) => (isWatcher(seat) ? showToast(`${watch.nameOf(seat)}: ${text}`) : say(seat, text)))
 
   // --- status line
   let statusText = ''
@@ -570,7 +582,7 @@ export default function App() {
   else if (result) {
     const w = result.winner
     statusSeat = w
-    statusText = result.reason === 'stopped' ? 'Game ended' : w === null ? 'Draw' : w === me ? 'You win!' : `${nameOf(w)} wins!`
+    statusText = result.reason === 'stopped' ? 'Game ended' : w === null ? 'Draw' : w === wasMe ? 'You win!' : `${wasName(w)} wins!`
   } else if (isOnline && online.link !== 'open') statusText = 'Reconnecting…'
   else if (hold.status) statusText = hold.status
   else if (view) {
@@ -616,7 +628,7 @@ export default function App() {
   const mine =
     mode === 'local'
       ? { name: names[viewer], onClick: () => setSheet({ id: 'rename', who: viewer }) }
-      : isMatched
+      : isMatched || watching
         ? { name: room?.seats[you]?.name ?? '…', onClick: undefined }
         : { name: settings.name, onClick: () => setSheet({ id: 'rename', who: 'me' }) }
   const wins = isOnline && !isMatched ? room?.wins : undefined
@@ -637,13 +649,13 @@ export default function App() {
       freshGame()
     }
     const wants = room?.seats.findIndex((s, i) => s && i !== you && ready[i]) ?? -1
-    const sub = !isOnline ? why : !others ? (isMatched ? 'Your opponent left' : 'Everyone else left the room') : asked ? 'Waiting for the others…' : wants >= 0 ? `${nameOf(wants)} wants another` : why || 'Another round?'
+    const sub = !isOnline ? why : watch.next ?? (!others ? (isMatched ? 'Your opponent left' : 'Everyone else left the room') : asked ? 'Waiting for the others…' : wants >= 0 ? `${nameOf(wants)} wants another` : why || 'Another round?')
     const playAgain = { label: asked ? 'Waiting…' : 'Play again', off: isOnline && (asked || !others), run: isOnline ? again : () => newRound() }
     const [first, second] = !isOnline
       ? [playAgain, mode === 'bot' ? { label: 'Difficulty', off: false, run: () => setSheet({ id: 'difficulty' }) } : { label: 'Change mode', off: false, run: () => setSheet({ id: 'mode' }) }]
       : isMatched
         ? [{ label: 'Find another player', off: false, run: () => findAnother() }, { ...playAgain, label: asked ? 'Waiting…' : 'Rematch' }]
-        : [playAgain, { label: 'Leave', off: false, run: () => switchMode('bot') }]
+        : [watching || watch.out ? null : playAgain, { label: 'Leave', off: false, run: () => switchMode('bot') }]
     handOverlay = (
       <motion.div
         key="result"
@@ -656,13 +668,13 @@ export default function App() {
       >
         {isOnline && <div className="result-mine is-left">{bubbleOf(you)}</div>}
         <div className="result-text">
-          <h2 className="result-title">{result.reason === 'stopped' ? 'Game ended' : w === null ? "It's a draw" : w === me ? 'You win!' : `${nameOf(w)} wins!`}</h2>
+          <h2 className="result-title">{result.reason === 'stopped' ? 'Game ended' : w === null ? "It's a draw" : w === wasMe ? 'You win!' : `${wasName(w)} wins!`}</h2>
           {sub && <p className="result-sub">{sub}</p>}
         </div>
         <ul className="totals" aria-label="Points left in hand">
           {table.map((s) => (
             <li key={s} className={s === w ? 'is-winner' : undefined}>
-              <span>{nameOf(s)}</span> <strong>{result.totals[s]}</strong>
+              <span>{wasName(s)}</span> <strong>{result.totals[s]}</strong>
               {wins && <small>{wins[s] === 1 ? '1 win' : `${wins[s]} wins`}</small>}
             </li>
           ))}
@@ -671,9 +683,11 @@ export default function App() {
           <button type="button" className="btn" onClick={second.run} disabled={second.off}>
             {second.label}
           </button>
-          <button type="button" className="btn is-primary" onClick={first.run} disabled={first.off}>
-            {first.label}
-          </button>
+          {first && (
+            <button type="button" className="btn is-primary" onClick={first.run} disabled={first.off}>
+              {first.label}
+            </button>
+          )}
         </div>
         {friends && (
           <button type="button" className="link-btn switch-game" onClick={() => setSheet({ id: 'online' })}>
@@ -689,7 +703,7 @@ export default function App() {
         <span>Tap to see your cards</span>
       </motion.button>
     )
-  } else if (isOnline && room?.status === 'playing' && !inGame) {
+  } else if (isOnline && room?.status === 'playing' && !inGame && !watching) {
     handOverlay = (
       <motion.div key="next" className="cover linen-panel" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
         <strong>You're in the next round</strong>
@@ -697,6 +711,14 @@ export default function App() {
       </motion.div>
     )
   }
+
+  if (watching && view && !over)
+    handOverlay = (
+      <motion.div key="watch" className="cover linen-panel" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <strong>{watch.place}</strong>
+        <span>Seats open up after each round.</span>
+      </motion.div>
+    )
 
   // --- overlay over the table for online setup states
   let overlay: ReactNode = null
@@ -729,7 +751,7 @@ export default function App() {
       overlay = <MatchedWaiting key={code} onFindAnother={findAnother} />
     } else if (room.status === 'waiting' && code) {
       const here = room.seats.filter((s) => s?.connected).length
-      const host = room.host === you
+      const host = !watching && room.host === you
       overlay = (
         <>
           <p className="overlay-kicker">{here < 2 ? 'Waiting for friends' : `${here} at the table`}</p>
@@ -799,7 +821,7 @@ export default function App() {
         <div className="bottom">
           <NameLabel
             side="left"
-            tag={mode === 'local' ? (view ? cardsTag(view.hand.length) : '') : view && inGame && !over ? cardsTag(view.hand.length) : 'You'}
+            tag={mode === 'local' ? (view ? cardsTag(view.hand.length) : '') : view && watching && !over && view.active[viewer] ? cardsTag(view.counts[viewer]) : view && inGame && !over ? cardsTag(view.hand.length) : watching ? 'Ready' : 'You'}
             name={mine.name}
             tone={viewer}
             active={!!view && (over ? result!.winner === viewer : view.turn === viewer)}
@@ -834,6 +856,7 @@ export default function App() {
                 Update ready
               </button>
             )}
+            {watch.chip}
             {isOnline && <ChatButton disabled={!room || !chat.people.length} onClick={() => setSheet({ id: 'reactions' })} />}
           </div>
         </div>
@@ -945,7 +968,7 @@ export default function App() {
             }}
           />
         )}
-        {sheet?.id === 'reactions' && <ChatSheet key="reactions" defaults={REACTIONS} cooling={chat.cooling} people={chat.people} onSend={(t) => chat.send(t) && close()} onVoice={(c) => (chat.sendVoice(c), close())} isMuted={chat.isMuted} onMute={chat.setMute} onReport={chat.report} onClose={close} />}
+        {sheet?.id === 'reactions' && <ChatSheet key="reactions" defaults={REACTIONS} cooling={chat.cooling} people={chat.people} onSend={(t) => chat.send(t) && close()} onVoice={watching ? undefined : (c) => (chat.sendVoice(c), close())} isMuted={chat.isMuted} onMute={chat.setMute} onReport={chat.report} onClose={close} />}
       </AnimatePresence>
 
       <motion.div

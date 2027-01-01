@@ -10,10 +10,11 @@ export interface TableRoom<A, V> {
   link: 'connecting' | 'open' | 'closed' | 'offline'
   room: RoomState | null
   view: V | null // your side of the table; null before the first game
-  you: Seat | null
+  you: Seat | null // null while watching
+  watch?: number // your number in the line
   error: string | null
   clockSkew: number // server now - local now, for the turn timer
-  lastReaction: { from: Seat; text: string; at: number } | null
+  lastReaction: { from: number; text: string; at: number } | null
   lastVoice: { from: number; clip: Uint8Array; at: number } | null
   start: () => void
   act: (a: A) => void
@@ -101,6 +102,7 @@ export function useTableRoom<S extends TableState, A, V extends TableView>(party
     link, error, clockSkew, lastReaction, lastVoice, view,
     room: got?.room ?? null,
     you: got?.you ?? null,
+    watch: got?.watch,
     start: () => send({ t: 'start' }),
     act: (a) => {
       if (!view) return

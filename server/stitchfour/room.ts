@@ -16,12 +16,15 @@ import { RoomChat } from '../chat'
 import { endsEvenly, holdAlarm, mayAct, said, settle, sooner, tooSlow, type Players } from '../hold'
 import type { HoldSay } from '../../kit/shared/hold'
 import { GroupReporter } from '../group'
+import { IDLE_MS, SEAT_GRACE_MS, enter, follow, goBack, graceOver, prune, publicLine, takeNext, waitingIn, whoGoes, type LineState, type Waiting } from '../queue'
+import { WATCH_SEAT } from '../../kit/shared/watch'
 import { dueActions, nextAlarm, type ClockState } from './schedule'
 
 interface SeatRecord {
   clientId: string
   name: string
   goneSince: number | null // set while disconnected
+  since?: number // when they sat down
 }
 
 interface Stored {
@@ -29,9 +32,12 @@ interface Stored {
   owners: { 1: SeatRecord | null; 2: SeatRecord | null }
   lastActive: number // epoch ms of the last connect or valid message
   names: AssignedNames // matched rooms: server-picked names for seat 1 and 2
+  line?: Waiting[] // friends waiting for a seat
+  played?: Player[] // who the last round was between, if they're still in their seats
+  dealAt?: number | null // over, and friends are waiting: when a winner who says nothing gives up the seat
 }
 
-type ConnState = { seat: Player | null }
+type ConnState = Omit<LineState, 'seat'> & { seat: Player | null }
 
 // One Durable Object per room code. It is the source of truth: it validates
 // every move, runs the turn clock and handles forfeits via alarms.
@@ -58,6 +64,8 @@ export class StitchRoom extends Server<Env> {
         rematch: { 1: false, 2: false },
         round: 1,
         anonymous: false,
+        watchers: [],
+        out: [],
         score: emptyScore(),
       },
       owners: { 1: null, 2: null },
@@ -74,6 +82,8 @@ export class StitchRoom extends Server<Env> {
     this.data.room.hold ??= null // rooms stored before games could stand still
     this.data.room.ask ??= null
     this.data.room.score ??= emptyScore() // rooms stored before scores existed
+    this.data.room.watchers ??= [] // rooms stored before anyone could watch
+    this.data.room.out ??= []
   }
 
   onConnect(conn: Connection<ConnState>) {
@@ -114,6 +124,8 @@ export class StitchRoom extends Server<Env> {
     if (!msg) return this.badMsg(conn)
     this.data.lastActive = now
     const seat = conn.state?.seat ?? null
+    const from = seat ?? conn.state?.watch // friends who are watching chat too
+    const who = from === undefined ? null : this.person(from)
 
     switch (msg.t) {
       case 'hello':
@@ -123,18 +135,21 @@ export class StitchRoom extends Server<Env> {
         if (seat) await this.move(conn, seat, msg.col, msg.ply)
         return
       case 'react':
-        if (!seat || !this.data.owners[seat]) return
-        this.broadcastMsg({ t: 'react', from: seat, text: msg.text })
-        return this.chat.said(seat, this.data.owners[seat], msg.text)
+        if (!from || !who) return
+        this.broadcastMsg({ t: 'react', from, text: msg.text })
+        return this.chat.said(from, who, msg.text)
       case 'report':
-        if (!seat || !this.data.owners[seat]) return
-        return this.chat.report('stitchfour', this.data.owners[seat], msg.seat, msg.seat === 1 || msg.seat === 2 ? this.data.owners[msg.seat] : null, msg.name, msg.why)
+        if (!who) return
+        return this.chat.report('stitchfour', who, msg.seat, this.person(msg.seat), msg.name, msg.why)
       case 'rename':
         if (seat) {
           const name = renameTo(this.data.names, msg.name) // matched rooms ignore renames
           if (!name) return
           this.data.owners[seat]!.name = name
           this.data.room.seats[seat] = { ...this.data.room.seats[seat]!, name }
+          await this.commit()
+        } else if (who) {
+          who.name = renameTo(null, msg.name) ?? who.name
           await this.commit()
         }
         return
@@ -146,6 +161,11 @@ export class StitchRoom extends Server<Env> {
         return
       case 'leave':
         if (seat) await this.leave(seat)
+        else if (who) {
+          this.data.line = this.data.line?.filter((w) => w !== who)
+          conn.setState({ seat: null })
+          await this.commit()
+        }
         return
     }
   }
@@ -161,7 +181,7 @@ export class StitchRoom extends Server<Env> {
       owner.goneSince = now
       this.data.room.seats[seat] = { name: owner.name, connected: false }
       await this.commit(conn.id)
-    } else if (this.liveCount(conn.id) === 0) {
+    } else if (this.leftLine(conn, now) || this.liveCount(conn.id) === 0) {
       await this.commit(conn.id) // last socket gone: arm the cleanup alarm
     }
   }
@@ -178,7 +198,7 @@ export class StitchRoom extends Server<Env> {
       const turn = fromMoves(room.moves, room.starter).turn
       if (this.data.names) this.finish(other(turn), 'timeout')
       else tooSlow(room, turn, TURN_MS, now)
-    }
+    } else if (this.data.dealAt && now >= this.data.dealAt) this.swap([1, 2])
     await this.commit() // reschedules any remaining alarm
   }
 
@@ -201,7 +221,78 @@ export class StitchRoom extends Server<Env> {
   /** Nobody is connected in this seat (and no game is waiting for them). */
   isFree(seat: Player) {
     const owner = this.data.owners[seat]
-    return !owner || (owner.goneSince !== null && this.data.room.status !== 'playing' && !this.data.names)
+    return !owner || (graceOver(owner.goneSince, Date.now()) && this.data.room.status !== 'playing' && !this.data.names)
+  }
+
+  person(seat: number): { clientId: string; name: string } | null {
+    if (seat >= WATCH_SEAT) return this.data.line?.find((w) => w.seat === seat) ?? null
+    return seat === 1 || seat === 2 ? this.data.owners[seat] : null
+  }
+
+  /** Someone watching has gone, from every tab. */
+  leftLine(conn: Connection<ConnState>, now: number) {
+    const w = this.data.line?.find((x) => x.seat === conn.state?.watch)
+    if (!w) return false
+    for (const c of this.getConnections<ConnState>()) if (c.id !== conn.id && c.state?.watch === w.seat) return false
+    w.gone = now
+    return true
+  }
+
+  /** The first one waiting sits down. After a round they're ready, and the other's result stays up. */
+  sit(seat: Player, w: Waiting) {
+    const { owners, room } = this.data
+    owners[seat] = { clientId: w.clientId, name: w.name, goneSince: null, since: Date.now() }
+    room.seats[seat] = { name: w.name, connected: true }
+    room.score = emptyScore() // new pairing, fresh score
+    this.data.played = this.data.played?.filter((s) => s !== seat)
+    if (room.status === 'over') room.rematch[seat] = true
+    follow(this.getConnections<ConnState>(), (s) => s.watch === w.seat, { seat })
+  }
+
+  /** These seats go to the line, as far as it goes. */
+  swap(out: Player[]) {
+    const { owners, room } = this.data
+    const line = (this.data.line ??= [])
+    for (const seat of out.filter((s) => !room.rematch[s] && owners[s]).slice(0, waitingIn(line).length)) {
+      const o = owners[seat]!
+      const back = goBack(line, { clientId: o.clientId, name: o.name, gone: o.goneSince })
+      follow(this.getConnections<ConnState>(), (s) => s.seat === seat, { seat: null, watch: back.seat })
+      this.sit(seat, takeNext(line)!)
+    }
+  }
+
+  /** Before every save: free seats go to the line, and the next round starts if it can. The winner stays. */
+  admit() {
+    const d = this.data
+    const { room } = d
+    if (d.names) return
+    const line = (d.line = prune(d.line ?? [], Date.now()))
+    for (const seat of [1, 2] as Player[]) if (this.isFree(seat) && waitingIn(line).length) this.sit(seat, takeNext(line)!)
+    const here = ([1, 2] as Player[]).filter((s) => room.seats[s]?.connected)
+    const out = () => (room.status === 'over' ? (whoGoes((d.played ?? []).filter((s) => here.includes(s)), room.result?.winner || null, (s) => d.owners[s as Player]?.since ?? 0, waitingIn(line).length).filter((s) => !room.rematch[s as Player]) as Player[]) : [])
+    if (out().length && here.every((s) => room.rematch[s] || out().includes(s))) this.swap(out())
+    if (room.status === 'over' && room.rematch[1] && room.rematch[2]) {
+      this.clearBoard()
+      room.status = 'waiting'
+    }
+    if (room.status === 'waiting' && room.seats[1]?.connected && room.seats[2]?.connected) {
+      room.status = 'playing'
+      room.turnDeadline = Date.now() + TURN_MS
+      d.played = [1, 2]
+    }
+    room.out = out()
+    room.watchers = publicLine(line)
+    const said = Number(room.rematch[1]) + Number(room.rematch[2])
+    const late = room.status === 'over' && room.watchers.length > 0 && said + Math.min(room.watchers.length, here.length - said) >= 2
+    d.dealAt = late ? (d.dealAt ?? Date.now() + IDLE_MS) : null
+  }
+
+  /** When a seat left empty goes to the line, or a quiet winner's does. */
+  nextAt(): number | null {
+    const { owners, line, room, dealAt } = this.data
+    const gone = !waitingIn(line ?? []).length || room.status === 'playing' ? [] : [owners[1], owners[2]].flatMap((o) => (o?.goneSince ? [o.goneSince + SEAT_GRACE_MS] : []))
+    const times = dealAt ? [...gone, dealAt] : gone
+    return times.length ? Math.min(...times) : null
   }
 
   /** Clear away a finished game so the next two can start fresh. */
@@ -218,18 +309,24 @@ export class StitchRoom extends Server<Env> {
   async hello(conn: Connection<ConnState>, clientId: string, requested: string) {
     const { owners, room } = this.data
     // friends back from another game
-    if (room.status === 'over' && !this.data.names && this.isFree(1) && this.isFree(2)) this.clearBoard()
+    if (room.status === 'over' && !this.data.names && !room.seats[1]?.connected && !room.seats[2]?.connected) this.clearBoard()
     let seat: Player | null = owners[1]?.clientId === clientId ? 1 : owners[2]?.clientId === clientId ? 2 : null
     if (!seat) {
-      seat = !owners[1] ? 1 : !owners[2] ? 2 : this.isFree(1) ? 1 : this.isFree(2) ? 2 : null
-      if (!seat) {
+      if (!this.data.names) {
+        const w = enter((this.data.line ??= []), { clientId, name: helloName(null, 0, requested) })
+        if (w) {
+          conn.setState({ seat: null, watch: w.seat })
+          return this.commit() // gives out the free seats
+        }
+      }
+      seat = !owners[1] ? 1 : !owners[2] ? 2 : null
+      if (!seat || !this.data.names) {
         this.send(conn, { t: 'error', code: 'full', message: 'This room already has two players' })
         conn.close(1000, 'Room full')
         return
       }
       owners[seat] = { clientId, name: '', goneSince: null }
       room.score = emptyScore() // new pairing, fresh score
-      if (room.status === 'over' && !this.data.names) this.clearBoard()
     }
     const name = helloName(this.data.names, seat - 1, requested)
     owners[seat]!.goneSince = null
@@ -261,9 +358,9 @@ export class StitchRoom extends Server<Env> {
 
   async rematch(seat: Player) {
     const { room } = this.data
-    if (room.status !== 'over') return
+    if (room.status !== 'over' || room.out.includes(seat)) return
     room.rematch[seat] = true
-    if (room.rematch[1] && room.rematch[2]) {
+    if (this.data.names && room.rematch[1] && room.rematch[2]) {
       room.round += 1
       room.starter = other(room.starter)
       room.moves = []
@@ -303,6 +400,7 @@ export class StitchRoom extends Server<Env> {
     room.result = { winner, reason }
     room.turnDeadline = null
     room.rematch = { 1: false, 2: false }
+    this.data.dealAt = null
     if (room.anonymous || reason === 'stopped') return
     room.score = addResult(room.score, winner)
     if (winner) this.group.won(this.data.owners[winner]?.clientId)
@@ -340,9 +438,10 @@ export class StitchRoom extends Server<Env> {
   }
 
   async commit(closingId?: string) {
+    this.admit()
     settle(this.data.room, this.players(), Date.now())
     await this.ctx.storage.put('data', this.data)
-    const at = sooner(nextAlarm(this.clock(closingId)), holdAlarm(this.data.room))
+    const at = sooner(sooner(nextAlarm(this.clock(closingId)), holdAlarm(this.data.room)), this.nextAt())
     if (at !== null) await this.ctx.storage.setAlarm(at)
     else await this.ctx.storage.deleteAlarm()
     if (!this.data.room.anonymous) this.group.sync(this.ctx, this.env, this.name, this.data.room.status === 'playing')
@@ -354,7 +453,7 @@ export class StitchRoom extends Server<Env> {
   }
 
   sendState(conn: Connection<ConnState>) {
-    this.send(conn, { t: 'state', room: this.data.room, you: conn.state?.seat ?? null, now: Date.now() })
+    this.send(conn, { t: 'state', room: this.data.room, you: conn.state?.seat ?? null, watch: conn.state?.watch, now: Date.now() })
   }
 
   send(conn: Connection, msg: ServerMsg) {

@@ -3,8 +3,9 @@ import { DECK, SHAPES, type Shape } from '../../apps/whot/shared/game'
 import type { ClientMsg } from '../../apps/whot/shared/protocol'
 import { isInt, isStr, parseObject, parseReact, parseReport } from '../limits'
 import { parseHold } from '../hold'
+import { WATCH_MAX } from '../../kit/shared/watch'
 
-export const MAX_CONNECTIONS = 10 // 4 players plus a few reconnecting sockets
+export const MAX_CONNECTIONS = 10 + WATCH_MAX * 2 // 4 players and everyone watching, plus reconnecting sockets
 const MAX_PLY = 1000
 
 // Strictly validates a decoded message; returns null when malformed.

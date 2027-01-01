@@ -1,7 +1,7 @@
 import { Server, type Connection } from 'partyserver'
 import type { OnlineGameId } from '../../kit/shared/games'
 import { normalizeCode } from '../../kit/shared/rooms'
-import { REDEAL_MS, nextSeat, type RoomState, type Rules, type Seat, type ServerMsg, type TableState, type TableView } from '../../kit/shared/table'
+import { nextSeat, type RoomState, type Rules, type Seat, type ServerMsg, type TableState, type TableView } from '../../kit/shared/table'
 import { CALM, LIVE, MAX_MSG_BYTES, byteSize, check, createLimiter, type Limiter } from '../limits'
 import { maxConnections, parseClientMsg } from './messages'
 import { helloName, renameTo, validPair, type AssignedNames } from '../anon'
@@ -9,17 +9,11 @@ import { RoomChat } from '../chat'
 import { endsEvenly, holdAlarm, mayAct, said, settle, sooner, tooSlow, type Players } from '../hold'
 import type { HoldSay, HoldState } from '../../kit/shared/hold'
 import { GroupReporter } from '../group'
+import { Line, type LineState, type Seats } from '../queue'
 import { dueActions, nextAlarm, type ClockState } from '../whot/schedule'
 
-interface Owner {
-  clientId: string
-  name: string
-  goneSince: number | null // set while disconnected
-}
-
-interface Stored<S> extends HoldState {
+interface Stored<S extends TableState> extends HoldState, Seats {
   game: S | null // may hold secrets: never sent whole
-  owners: (Owner | null)[]
   status: RoomState['status']
   turnDeadline: number | null
   clockKey?: string // live games: which part of the game the deadline is for
@@ -33,7 +27,7 @@ interface Stored<S> extends HoldState {
   lastActive: number // epoch ms of the last connect or valid message
 }
 
-type ConnState = { seat: Seat | null; seen?: number }
+type ConnState = LineState & { seen?: number }
 
 const SAVE_MS = 3000 // live games: small moves are written down this often
 
@@ -48,10 +42,15 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
   limiters = new Map<string, Limiter>() // best effort: lost on hibernation
   chat = new RoomChat(this.ctx.storage, this.env)
   private reporter: GroupReporter | null = null
+  private waiting: Line | null = null
   private saving: ReturnType<typeof setTimeout> | null = null
 
   get group() {
     return (this.reporter ??= new GroupReporter(this.game))
+  }
+
+  get line() {
+    return (this.waiting ??= new Line(this, this.game))
   }
 
   get min() {
@@ -131,8 +130,9 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
       if (seat === null) await this.hello(conn, msg.clientId, msg.name)
       return
     }
+    if (seat === null) return this.line.message(conn, msg)
     // a seat can be given up from another tab, or taken over while its owner was away
-    if (seat === null || !this.data.owners[seat]) return
+    if (!this.data.owners[seat]) return
 
     switch (msg.t) {
       case 'start':
@@ -144,7 +144,7 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
         this.broadcast(JSON.stringify({ t: 'react', from: seat, text: msg.text } satisfies ServerMsg<V>))
         return this.chat.said(seat, this.data.owners[seat]!, msg.text)
       case 'report':
-        return this.chat.report(this.game, this.data.owners[seat]!, msg.seat, this.data.owners[msg.seat] ?? null, msg.name, msg.why)
+        return this.chat.report(this.game, this.data.owners[seat]!, msg.seat, this.line.person(msg.seat), msg.name, msg.why)
       case 'rename': {
         const name = renameTo(this.data.names, msg.name) // matched rooms ignore renames
         if (!name) return
@@ -152,10 +152,9 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
         return this.commit()
       }
       case 'rematch':
-        if (this.data.status !== 'over') return
+        if (this.data.status !== 'over' || this.line.out().includes(seat)) return
         this.data.ready[seat] = true
-        this.dealIfReady()
-        return this.commit()
+        return this.commit() // deals, if that was everyone
       case 'hold':
         return this.holdSaid(seat, msg.say)
       case 'leave':
@@ -171,10 +170,9 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
     const seat = conn.state?.seat ?? null
     const owner = seat === null ? null : this.data.owners[seat]
     if (seat !== null && owner && !this.seatLive(seat, conn.id)) {
-      owner.goneSince = now
-      this.dealIfReady() // the others may only have been waiting for this player
+      owner.goneSince = now // the others may only have been waiting for this player: saving deals
       await this.commit(conn.id)
-    } else if (this.liveCount(conn.id) === 0) {
+    } else if (this.line.closed(conn, now) || this.liveCount(conn.id) === 0) {
       await this.commit(conn.id) // last socket gone: arm the cleanup alarm
     }
   }
@@ -184,7 +182,7 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
     if (due.cleanup) return this.cleanup()
     if (due.forfeit !== null) this.drop(due.forfeit)
     else if (due.timeout) this.timeout()
-    else if (due.deal) this.startRound(this.connected().filter((s) => this.data.ready[s]))
+    else if (due.deal) this.line.dealLate()
     await this.commit() // reschedules any remaining alarm
   }
 
@@ -214,7 +212,9 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
     }
     let seat = d.owners.findIndex((o) => o?.clientId === clientId)
     if (seat < 0) {
-      seat = this.freeSeat()
+      // friends get in line, and saving gives out the free seats
+      if (!d.names && this.line.enter(conn, clientId, requested)) return this.commit()
+      seat = d.names ? this.line.freeSeat(Date.now()) : -1
       if (seat < 0) {
         this.send(conn, { t: 'error', code: 'full', message: 'This room is full' })
         return conn.close(1000, 'Room full')
@@ -228,16 +228,17 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
     owner.goneSince = null
     owner.name = helloName(d.names, seat, requested)
     conn.setState({ seat })
-    if (d.status === 'playing' && this.rules.join && !d.game!.active[seat]) this.advance(this.rules.join(d.game!, seat))
+    this.seated(seat)
     if (d.status === 'waiting' && d.names && this.connected().length === 2) return this.deal()
     await this.commit()
   }
 
-  /** An empty seat, or one whose owner wandered off and isn't in the current game. */
-  freeSeat(): number {
-    const { owners, cap } = this.data
-    const empty = owners.findIndex((o, i) => i < cap && !o)
-    return empty >= 0 ? empty : owners.findIndex((o, i) => i < cap && o!.goneSince !== null && !this.inGame(i))
+  /** Some games let people in halfway. */
+  seated(seat: Seat) {
+    const d = this.data
+    if (d.status !== 'playing' || !this.rules.join || d.game!.active[seat]) return
+    this.advance(this.rules.join(d.game!, seat))
+    d.played = [...new Set([...(d.played ?? []), seat])]
   }
 
   async act(conn: Connection<ConnState>, seat: Seat, ply: number, action: A) {
@@ -302,22 +303,10 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
     this.drop(seat)
     this.data.owners[seat] = null
     this.data.ready[seat] = false
-    this.dealIfReady()
     await this.commit()
   }
 
   // --- game flow ---
-
-  /** Everyone wants another: deal. Only some do: give the rest a moment, then deal without them. */
-  dealIfReady() {
-    const d = this.data
-    if (d.status !== 'over') return
-    const here = this.connected()
-    const ready = here.filter((s) => d.ready[s])
-    if (ready.length < this.min) d.dealAt = null
-    else if (ready.length === here.length) this.startRound(here)
-    else d.dealAt ??= Date.now() + REDEAL_MS
-  }
 
   async deal() {
     const here = this.connected()
@@ -330,6 +319,7 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
     const active = this.perSeat(false).map((_, i) => here.includes(i))
     const starter = d.game ? nextSeat(active, d.game.starter) : here[0]
     d.round += 1
+    d.played = here.slice()
     d.ready = this.perSeat(false)
     d.strikes = this.perSeat(0)
     d.status = 'playing'
@@ -402,9 +392,10 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
   }
 
   async commit(closingId?: string) {
+    this.line.admit()
     settle(this.data, this.players(), Date.now())
     await this.ctx.storage.put('data', this.data)
-    const at = sooner(nextAlarm(this.clock(closingId)), holdAlarm(this.data))
+    const at = sooner(sooner(nextAlarm(this.clock(closingId)), holdAlarm(this.data)), this.line.nextAt())
     if (at !== null) await this.ctx.storage.setAlarm(at)
     else await this.ctx.storage.deleteAlarm()
     if (!this.data.names) this.group.sync(this.ctx, this.env, this.name, this.data.status === 'playing')
@@ -426,14 +417,16 @@ export abstract class TableRoom<S extends TableState, A, V extends TableView> ex
       round: d.round,
       anonymous: !!d.names,
       wins: d.wins,
+      ...this.line.state(),
     }
   }
 
   sendState(conn: Connection<ConnState>) {
     const seat = conn.state?.seat ?? null
-    if (seat === null) return // not seated yet: nothing to see
+    const watch = conn.state?.watch
+    if (seat === null && watch === undefined) return // hasn't said hello yet
     const { game } = this.data
-    this.send(conn, { t: 'state', room: this.publicRoom(), view: game && this.rules.view(game, seat), you: seat, now: Date.now(), seen: conn.state?.seen })
+    this.send(conn, { t: 'state', room: this.publicRoom(), view: game && this.rules.view(game, seat), you: seat, watch, now: Date.now(), seen: conn.state?.seen })
   }
 
   send(conn: Connection, msg: ServerMsg<V>) {

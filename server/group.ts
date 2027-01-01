@@ -1,11 +1,11 @@
 import { Server, getServerByName, type Connection } from 'partyserver'
 import type { OnlineGameId } from '../kit/shared/games'
-import type { GroupServerMsg, Place } from '../kit/shared/group'
+import { GROUP_MAX, type GroupServerMsg, type Place } from '../kit/shared/group'
 import { cleanName, normalizeCode, randomCode } from '../kit/shared/rooms'
 import { arrive, freshGroup, join, keepFor, parseGroupMsg, pick, publicGroup, remove, report, type GroupData, type Places } from './groupRules'
 import { MAX_MSG_BYTES, byteSize, check, createLimiter, type Limiter } from './limits'
 
-const MAX_CONNECTIONS = 24 // 8 people, plus old pages still closing
+const MAX_CONNECTIONS = GROUP_MAX * 3 // everyone, plus old pages still closing
 
 type ConnState = { id: number; at: Place; since: number }
 

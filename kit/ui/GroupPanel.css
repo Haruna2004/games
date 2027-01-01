@@ -4,8 +4,10 @@
   font-size: 18px;
 }
 .group-people {
+  max-height: min(34dvh, 240px); /* a big group scrolls */
   margin: 0;
   padding: 0;
+  overflow-y: auto;
   list-style: none;
 }
 .group-people li {

@@ -2,6 +2,7 @@
 export * from '../../../kit/shared/rooms'
 import type { ReportReason } from '../../../kit/shared/chat'
 import type { HoldMsg, HoldState } from '../../../kit/shared/hold'
+import type { WatchState } from '../../../kit/shared/watch'
 import type { Player } from './game'
 
 export const PARTY = 'stitch-room' // kebab-case of the StitchRoom binding
@@ -27,7 +28,7 @@ export interface Seat {
   connected: boolean
 }
 
-export interface RoomState extends HoldState {
+export interface RoomState extends HoldState, WatchState {
   code: string
   seats: { 1: Seat | null; 2: Seat | null }
   moves: number[]
@@ -64,6 +65,6 @@ export type ClientMsg =
   | HoldMsg
 
 export type ServerMsg =
-  | { t: 'state'; room: RoomState; you: Player | null; now: number }
-  | { t: 'react'; from: Player; text: string }
+  | { t: 'state'; room: RoomState; you: Player | null; watch?: number; now: number }
+  | { t: 'react'; from: number; text: string } // a seat, or a watcher's number
   | { t: 'error'; code: 'full' | 'bad-move' | 'bad-msg'; message: string }

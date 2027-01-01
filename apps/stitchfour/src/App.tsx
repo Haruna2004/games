@@ -25,6 +25,7 @@ import { Menu } from './ui/Menu'
 import { useChat } from '@kit/net/useChat'
 import { ChatButton, RoomTag } from '@kit/ui/ChatButton'
 import { ChatSheet } from '@kit/ui/ChatSheet'
+import { isWatcher, useWatch } from '@kit/ui/useWatch'
 import { NameLabel, ReactionBubble } from './ui/NameLabel'
 import { MatchSearch, MatchedWaiting } from '@kit/ui/MatchSearch'
 import { GroupPanel } from '@kit/ui/GroupPanel'
@@ -141,13 +142,19 @@ export default function App() {
   // --- online game
   const online = useOnlineRoom(isOnline ? code : null, settings.name, settings.clientId)
   const room = online.room
-  const you: Player = online.you ?? 1
+  const watching = isOnline && !!room && online.you === null
+  const you: Player = online.you ?? 1 // watching: seen from the first seat
   const opp = other(you)
   const oppSeat = room?.seats[opp] ?? null
   // matched games: anonymous, server-assigned names on both labels, no renames
   const isMatched = isOnline && (room ? room.anonymous : matched)
   const oppName = oppSeat?.name ?? (isMatched ? 'Your opponent' : 'Friend')
-  const myName = isMatched ? (room?.seats[you]?.name ?? '…') : settings.name
+  const myName = isMatched || watching ? (room?.seats[you]?.name ?? '…') : settings.name
+  // seats can change hands while the result is still up, so it goes by who sat there during the round
+  const sat = useRef<{ round: number; me: Player | null; names: Record<Player, string> } | null>(null)
+  if (isOnline && room?.status === 'playing') sat.current = { round: room.round, me: online.you, names: { 1: room.seats[1]?.name ?? '', 2: room.seats[2]?.name ?? '' } }
+  const then = room?.status === 'over' && sat.current?.round === room.round ? sat.current : null
+  const winnerName = (w: Player) => (then?.names[w] || room?.seats[w]?.name) ?? oppName
   // friends stay together from game to game
   const friends = isOnline && !!room && !room.anonymous
   const group = useGroup(friends ? code : null, 'stitchfour')
@@ -172,7 +179,7 @@ export default function App() {
     : isOnline && room?.result
       ? room.result
       : { winner: state.winner, reason: state.draw ? 'draw' : 'four' }
-  const me: Player | null = mode === 'bot' ? 1 : isOnline ? you : null
+  const me: Player | null = mode === 'bot' ? 1 : isOnline ? (then ? then.me : online.you) : null
   const thinking = mode === 'bot' && !over && game.turn === 2
 
   // --- the Computer moves
@@ -230,7 +237,7 @@ export default function App() {
   // so each game counts once. Refs guard against effect re-runs (StrictMode, re-renders).
   const gameLevel = mode === 'bot' ? { level } : {}
   const started = useRef<{ key: string; at: number } | null>(null)
-  const startKey = isOnline ? (you === 1 && room?.status === 'playing' && room.moves.length === 0 ? `o:${code}:${room.round}` : null) : game.moves.length > 0 ? `l:${round}` : null
+  const startKey = isOnline ? (online.you === 1 && room?.status === 'playing' && room.moves.length === 0 ? `o:${code}:${room.round}` : null) : game.moves.length > 0 ? `l:${round}` : null
   useEffect(() => {
     if (!startKey || started.current?.key === startKey) return
     started.current = { key: startKey, at: Date.now() }
@@ -250,7 +257,7 @@ export default function App() {
   }
   // a game with 2+ moves left or replaced before it finished
   const abandon = () => {
-    const moves = isOnline ? (you === 1 && room?.status === 'playing' ? room.moves.length : 0) : isOver(game) ? 0 : game.moves.length
+    const moves = isOnline ? (online.you === 1 && room?.status === 'playing' ? room.moves.length : 0) : isOver(game) ? 0 : game.moves.length
     if (moves >= 2) track('game_abandon', { mode, ...gameLevel, moves })
   }
   useEffect(() => {
@@ -261,7 +268,7 @@ export default function App() {
     trackEnd(outcome)
     const quick = outcome.reason === 'timeout' || outcome.reason === 'forfeit'
     if (quick) playOutcome(outcome, me)
-    if (mode === 'local') return
+    if (mode === 'local' || watching) return
     const res = outcome.winner === 0 ? 'draw' : outcome.winner === me ? 'win' : 'loss'
     recordResult(mode === 'bot' ? 'bot' : 'online', res, level)
     // only depends on the game ending
@@ -298,9 +305,10 @@ export default function App() {
     you,
     inGame: 2,
     clockSkew: online.clockSkew,
-    nameOf: (s) => (s === you ? 'You' : oppName),
+    nameOf: (s) => (s === online.you ? 'You' : (room?.seats[s as Player]?.name ?? oppName)),
     say: online.hold,
     toast: showToast,
+    watching,
     onLeave: () => goHome(),
   })
 
@@ -313,7 +321,7 @@ export default function App() {
 
   // --- app updates: never reload mid-game
   const update = useUpdateStatus()
-  const gameBusy = isOnline ? room?.status === 'playing' : game.moves.length > 0 && !isOver(game)
+  const gameBusy = isOnline ? room?.status === 'playing' && !watching : game.moves.length > 0 && !isOver(game)
   useEffect(() => setGameInProgress(gameBusy), [gameBusy])
   const tapUpdate = () => {
     if (!gameBusy) return applyUpdate('patch')
@@ -329,7 +337,7 @@ export default function App() {
     })
   }
 
-  const inProgress = isOnline ? room?.status === 'playing' : game.moves.length >= 2 && !isOver(game)
+  const inProgress = isOnline ? room?.status === 'playing' && !watching : game.moves.length >= 2 && !isOver(game)
   const guard = (action: () => void, local?: Pick<ConfirmInfo, 'title' | 'ok'>) => {
     if (!inProgress) return action()
     const go = () => {
@@ -436,7 +444,7 @@ export default function App() {
     guard(
       () => {
         if (!friends) exitOnline()
-        else if (inProgress) online.leave()
+        else if (inProgress || watching) online.leave()
         close()
         setTimeout(() => location.assign(friends ? `/?room=${code}` : '/'), 60) // let the goodbye reach the server
       },
@@ -505,8 +513,9 @@ export default function App() {
 
   // --- reactions
   const [bubble, setBubble] = useState<{ from: number; text: string; at: number } | null>(null)
-  const here = ([1, 2] as const).flatMap((seat) => (room?.seats[seat] && seat !== you ? [{ seat, name: room.seats[seat].name }] : []))
-  const chat = useChat(online, room?.code ?? null, isMatched, you, here, (from, text) => setBubble({ from, text, at: Date.now() }))
+  const here = ([1, 2] as const).flatMap((seat) => (room?.seats[seat] && seat !== online.you ? [{ seat, name: room.seats[seat].name }] : []))
+  const watch = useWatch(isOnline ? room : null, online.you, online.watch, !!room?.rematch[you], showToast)
+  const chat = useChat(online, room?.code ?? null, isMatched, watching ? (online.watch ?? null) : you, [...here, ...watch.people], (from, text) => (isWatcher(from) ? showToast(`${watch.nameOf(from)}: ${text}`) : setBubble({ from, text, at: Date.now() })))
   useEffect(() => {
     if (!bubble) return
     const t = setTimeout(() => setBubble(null), 2500)
@@ -537,7 +546,7 @@ export default function App() {
     const w = outcome.winner
     statusPlayer = w || null
     statusText =
-      outcome.reason === 'stopped' ? 'Game ended' : w === 0 ? 'Draw' : w === me ? 'You win!' : mode === 'bot' ? 'Computer wins' : mode === 'local' ? `${names[w]} wins!` : `${oppName} wins`
+      outcome.reason === 'stopped' ? 'Game ended' : w === 0 ? 'Draw' : w === me ? 'You win!' : mode === 'bot' ? 'Computer wins' : mode === 'local' ? `${names[w]} wins!` : `${winnerName(w)} wins`
   } else if (isOnline && online.link !== 'open') {
     statusText = 'Reconnecting…'
   } else if (hold.status) {
@@ -545,7 +554,7 @@ export default function App() {
     statusPlayer = null
   } else {
     const t = state.turn
-    statusText = mode === 'bot' ? (t === 1 ? 'Your turn' : "Computer's turn") : mode === 'local' ? `${names[t]}'s turn` : t === you ? 'Your turn' : `${oppName}'s turn`
+    statusText = mode === 'bot' ? (t === 1 ? 'Your turn' : "Computer's turn") : mode === 'local' ? `${names[t]}'s turn` : t === online.you ? 'Your turn' : `${room?.seats[t]?.name ?? oppName}'s turn`
   }
   const deadline = isOnline && room?.status === 'playing' && room.turnDeadline ? room.turnDeadline - online.clockSkew : devDeadline
 
@@ -555,7 +564,7 @@ export default function App() {
       ? game.turn === 1
       : mode === 'local'
         ? true
-        : room?.status === 'playing' && online.link === 'open' && !hold.stopped && onlineState.turn === you && !pending)
+        : !watching && room?.status === 'playing' && online.link === 'open' && !hold.stopped && onlineState.turn === you && !pending)
 
   // --- labels
   const activeFor = (p: Player) =>
@@ -567,8 +576,8 @@ export default function App() {
   const left =
     mode === 'local'
       ? { name: names[1], player: 1 as Player, onClick: () => setSheet({ id: 'rename', who: 1 }), aria: `Rename ${names[1]}` }
-      : isMatched
-        ? { name: myName, player: you, onClick: undefined, aria: `You, ${myName}. A random name for this match` }
+      : isMatched || watching
+        ? { name: myName, player: you, onClick: undefined, aria: watching ? myName : `You, ${myName}. A random name for this match` }
         : { name: settings.name, player: isOnline ? you : (1 as Player), onClick: () => setSheet({ id: 'rename', who: 'me' }), aria: `You, ${settings.name}. Change your name` }
   const right =
     mode === 'local'
@@ -596,7 +605,7 @@ export default function App() {
       ? {
           text: `${tally[you]}\u2009–\u2009${tally[opp]}`,
           draws: tally.draws,
-          aria: `Score: you ${tally[you]}, ${oppSeat?.name ?? 'friend'} ${tally[opp]}${tally.draws ? `, ${tally.draws} drawn` : ''}`,
+          aria: `Score: ${watching ? myName : 'you'} ${tally[you]}, ${oppSeat?.name ?? 'friend'} ${tally[opp]}${tally.draws ? `, ${tally.draws} drawn` : ''}`,
         }
       : null
 
@@ -606,7 +615,7 @@ export default function App() {
   let card: {
     title: string
     sub: string
-    primary: string
+    primary: string | null
     primaryOff?: boolean
     onPrimary: () => void
     secondary: string
@@ -649,14 +658,14 @@ export default function App() {
             ? 'Game ended'
             : w === 0
             ? "It's a draw"
-            : w === you
+            : w === me
               ? `You win${why || '!'}`
-              : outcome.reason === 'timeout'
+              : outcome.reason === 'timeout' && me !== null
                 ? 'Out of time'
-                : outcome.reason === 'forfeit'
+                : outcome.reason === 'forfeit' && me !== null
                   ? 'Game forfeited'
-                  : `${oppName} wins`,
-        sub: !oppSeat
+                  : `${winnerName(w)} wins`,
+        sub: watch.next ? watch.next.replace('Play again', 'Rematch') : !oppSeat
           ? `${oppName} left the ${isMatched ? 'game' : 'room'}`
           : mine
             ? `Waiting for ${isMatched ? oppName : 'friend'}…`
@@ -671,7 +680,7 @@ export default function App() {
       card = isMatched
         ? // a stranger: finding someone new comes first, a rematch needs both to agree
           { ...opts, primary: 'Find another player', onPrimary: findAnother, secondary: mine ? 'Waiting…' : 'Rematch', secondaryOff: mine || !oppSeat, onSecondary: askRematch }
-        : { ...opts, primary: mine ? 'Waiting…' : 'Rematch', primaryOff: mine || !oppSeat, onPrimary: askRematch, secondary: 'Leave', onSecondary: () => switchMode('bot') }
+        : { ...opts, primary: watching || watch.out ? null : mine ? 'Waiting…' : 'Rematch', primaryOff: mine || !oppSeat, onPrimary: askRematch, secondary: 'Leave', onSecondary: () => switchMode('bot') }
     }
   }
 
@@ -799,9 +808,11 @@ export default function App() {
                   <button type="button" className="btn" onClick={card.onSecondary} disabled={card.secondaryOff}>
                     {card.secondary}
                   </button>
-                  <button type="button" className="btn is-primary" onClick={card.onPrimary} disabled={card.primaryOff} data-silent>
-                    {card.primary}
-                  </button>
+                  {card.primary && (
+                    <button type="button" className="btn is-primary" onClick={card.onPrimary} disabled={card.primaryOff} data-silent>
+                      {card.primary}
+                    </button>
+                  )}
                   {isOnline && <ChatButton disabled={!room || !chat.people.length} onClick={() => setSheet({ id: 'reactions' })} />}
                 </div>
                 {friends && (
@@ -849,6 +860,7 @@ export default function App() {
                     </span>
                   ) : null}
                 <div className="chip-row">
+                  {watch.chip}
                   {isOnline ? (
                     <ChatButton disabled={!room || !chat.people.length} onClick={() => setSheet({ id: 'reactions' })} />
                   ) : (
@@ -970,7 +982,7 @@ export default function App() {
             }}
           />
         )}
-        {sheet?.id === 'reactions' && <ChatSheet key="reactions" defaults={REACTIONS} cooling={chat.cooling} people={chat.people} onSend={(t) => chat.send(t) && close()} onVoice={(c) => (chat.sendVoice(c), close())} isMuted={chat.isMuted} onMute={chat.setMute} onReport={chat.report} onClose={close} />}
+        {sheet?.id === 'reactions' && <ChatSheet key="reactions" defaults={REACTIONS} cooling={chat.cooling} people={chat.people} onSend={(t) => chat.send(t) && close()} onVoice={watching ? undefined : (c) => (chat.sendVoice(c), close())} isMuted={chat.isMuted} onMute={chat.setMute} onReport={chat.report} onClose={close} />}
       </AnimatePresence>
 
       <motion.div

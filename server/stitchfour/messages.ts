@@ -3,8 +3,9 @@ import { COLS, ROWS } from '../../apps/stitchfour/shared/game'
 import type { ClientMsg } from '../../apps/stitchfour/shared/protocol'
 import { isInt, isStr, parseObject, parseReact, parseReport } from '../limits'
 import { parseHold } from '../hold'
+import { WATCH_MAX } from '../../kit/shared/watch'
 
-export const MAX_CONNECTIONS = 6 // 2 players plus a few reconnecting sockets
+export const MAX_CONNECTIONS = 6 + WATCH_MAX * 2 // 2 players and everyone watching, plus reconnecting sockets
 
 // Strictly validates a decoded message; returns null when malformed.
 export function parseClientMsg(text: string): ClientMsg | null {

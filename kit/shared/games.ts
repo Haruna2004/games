@@ -46,3 +46,6 @@ export function seatsLabel(g: GameId): string {
   const s: GameInfo['seats'] = GAMES[g].seats
   return !s ? 'Solo' : s.min === s.max ? `${s.max} players` : `${s.min} to ${s.max} players`
 }
+
+/** When there are more friends than seats. */
+export const turnsLabel = (g: GameId) => `${GAMES[g].seats?.max} at a time, take turns`

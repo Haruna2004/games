@@ -1,4 +1,5 @@
 import { AWAY_MS, COUNT_MS, WAIT_MS } from '../../../kit/shared/hold'
+import { placeInLine } from '../../../kit/shared/watch'
 import './styles.css'
 import { openFeedback } from '@kit/ui/feedback'
 import { Game, PENALTIES, STEP, type GameEvent } from './game/game'
@@ -194,9 +195,10 @@ function updateOnlineHud(force: boolean) {
   const them = v.players[me === 0 ? 1 : 0]
   if (!you || !them) return
   if (force) {
-    scoreBox.querySelector('.label')!.textContent = 'You'
+    scoreBox.querySelector('.label')!.textContent = online!.watching ? seatName(me) : 'You'
     bestBox.querySelector('.label')!.textContent = friendName()
-    levelEl.textContent = `Room ${online!.code}`
+    const line = online!.room?.watchers ?? []
+    levelEl.textContent = online!.watching ? `Watching. ${placeInLine(line.findIndex((w) => w.seat === online!.watch))}` : line.length ? `${line.length} watching` : `Room ${online!.code}`
   }
   if (force || you.score !== shownScore) {
     shownScore = you.score
@@ -218,7 +220,8 @@ function updateOnlineHud(force: boolean) {
 }
 
 /** Your friend's name. Set as text, or through `esc` in markup. */
-const friendName = () => online?.room?.seats[online.you === 0 ? 1 : 0]?.name || 'Friend'
+const seatName = (seat: Seat) => online?.room?.seats[seat]?.name || 'Friend'
+const friendName = () => seatName(online?.you === 0 ? 1 : 0)
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)
 
 function paintRow(cv: HTMLCanvasElement, imgs: HTMLCanvasElement[], rightAlign: boolean) {
@@ -423,6 +426,7 @@ function leaveRoom(notice?: string, keepGroup = false) {
   online?.close(true)
   online = null
   lastRoom = null
+  played = null
   roomCardKey = ''
   group?.close() // your place in it is kept
   if (!keepGroup) forgetGroup()
@@ -448,7 +452,7 @@ function onRoom(room: RoomInfo) {
   const was = lastRoom?.status
   lastRoom = room
   // one of the two reports each round; a refresh mid-round isn't a new one
-  if (online?.you === 0 && was && was !== room.status) {
+  if (online?.you === 0 && !online.watching && was && was !== room.status) {
     if (room.status === 'playing') {
       runAt = Date.now()
       track('game_start', { mode: 'online' })
@@ -459,6 +463,8 @@ function onRoom(room: RoomInfo) {
     }
   }
   if (room.status === 'playing' && was !== 'playing') {
+    played = [seatName(0), seatName(1)]
+    playedAs = online?.watching ? null : online!.you
     void keepAwake(true)
     sfxStart()
   }
@@ -469,6 +475,10 @@ function onRoom(room: RoomInfo) {
   roomUi()
   updateHud(true)
 }
+
+/** Who the round was between, and your part in it: seats can change hands while the result is up. */
+let played: [string, string] | null = null
+let playedAs: Seat | null = null
 
 /** The card for the room's state: waiting for a friend, or the round's result. */
 let roomCardKey = ''
@@ -491,13 +501,14 @@ function roomUi() {
   }
   const since = Date.now() - holdSeen
   if (hold?.why === 'pause') key = hold.goAt ? `count:${Math.max(1, Math.ceil((COUNT_MS - since) / 1000))}` : 'paused'
-  else if (hold && hold.seat !== me && since >= AWAY_MS && Date.now() >= quietTill) key = 'away'
+  else if (hold && hold.seat !== me && since >= AWAY_MS && Date.now() >= quietTill && !online.watching) key = 'away'
+  else if (online.watching) key = 'none'
   else if (ask && ask.from !== me) key = 'ask'
   if (hold || ask) {
     // see above
   } else if (!room) key = `connecting:${online.status}`
   else if (room.status === 'waiting') key = `waiting:${!!room.seats[them]}:${online.status}`
-  else if (room.status === 'over') key = `over:${room.tally}:${room.rematch}:${!!room.seats[them]}:${room.seats[them]?.connected}`
+  else if (room.status === 'over') key = `over:${room.tally}:${room.rematch}:${!!room.seats[them]}:${room.seats[them]?.connected}:${room.out}:${room.watchers.map((w) => w.seat)}:${online.watch}`
   if (key === roomCardKey && card) return
   roomCardKey = key
   if (key === 'none') {
@@ -565,12 +576,22 @@ function roomUi() {
     const r = room.result
     const gone = !room.seats[them]?.connected
     const friend = esc(friendName())
+    const meThen = played ? playedAs : online.watching ? null : me
+    const line = room.watchers
+    const place = line.findIndex((w) => w.seat === online!.watch)
+    const mineOut = online.watching ? -1 : room.out.indexOf(me)
+    const coming = room.out.length ? esc(line[0]?.name ?? '') : ''
+    const next = online.watching
+      ? place < room.out.length ? "You're up next." : `${placeInLine(place - room.out.length)}.`
+      : mineOut >= 0 ? `${esc(line[mineOut].name)} plays next. You're back in line.`
+        : coming ? `${coming} plays next. ${room.rematch[me] ? '' : 'Tap Rematch to stay.'}` : ''
+    const winner = r?.winner === null || r?.winner === undefined ? '' : esc(played?.[r.winner] || seatName(r.winner))
     const title = r?.reason === 'stopped' ? 'Game ended' : r?.reason === 'forfeit'
-      ? r.winner === me ? 'You win' : 'Forfeited'
-      : r?.winner === null ? "It's a draw" : r?.winner === me ? 'You win!' : `${friend} wins`
+      ? r.winner === meThen ? 'You win' : meThen === null ? `${winner} wins` : 'Forfeited'
+      : r?.winner === null ? "It's a draw" : r?.winner === meThen ? 'You win!' : `${winner} wins`
     const [w0, w1, draws] = room.tally
     const tally = `${me === 0 ? w0 : w1} – ${me === 0 ? w1 : w0}${draws ? `, ${draws} ${draws === 1 ? 'draw' : 'draws'}` : ''}`
-    const sub = gone
+    const sub = next ? next : gone
       ? 'Your friend left.'
       : room.rematch[me]
         ? `Waiting for ${friend}…`
@@ -585,11 +606,12 @@ function roomUi() {
       <p><b>Score ${tally}</b> · ${sub}</p>
       <div class="row">
         <button class="btn" id="leave">Leave</button>
-        <button class="btn primary" id="rematch" ${room.rematch[me] || gone ? 'disabled' : ''}>${room.rematch[me] ? 'Waiting…' : 'Rematch'}</button>
+        ${online.watching || mineOut >= 0 ? '' : `<button class="btn primary" id="rematch" ${room.rematch[me] || gone ? 'disabled' : ''}>${room.rematch[me] ? 'Waiting…' : 'Rematch'}</button>`}
       </div>
       <a class="btn quiet" href="/">All games</a>`
     renderer.el.append(card)
-    card.querySelector<HTMLButtonElement>('#rematch')!.onclick = () => {
+    const again = card.querySelector<HTMLButtonElement>('#rematch')
+    if (again) again.onclick = () => {
       sfxTap()
       online?.rematch()
     }
@@ -617,7 +639,7 @@ function onlineEvent(e: GameEvent, mine: boolean) {
       }
       break
     case 'caught':
-      if (e.who === online!.you) {
+      if (e.who === online!.you && !online!.watching) {
         sfxEatMoth(3)
         haptic([20, 30, 20])
       }
@@ -687,7 +709,7 @@ function openSheet() {
     <div class="install"></div>
     <div class="row">
       ${running ? '<button class="btn" id="quit">End game</button>' : ''}
-      ${online?.room?.status === 'playing' && !online.room.hold ? `<button class="btn" id="ask-pause" ${online.room.ask?.from === online.you ? 'disabled>Asked…' : '>Pause'}</button>` : ''}
+      ${online?.room?.status === 'playing' && !online.watching && !online.room.hold ? `<button class="btn" id="ask-pause" ${online.room.ask?.from === online.you ? 'disabled>Asked…' : '>Pause'}</button>` : ''}
       ${online ? '<button class="btn" id="leave-room">Leave game</button>' : running ? '' : '<a class="btn" href="/">All games</a>'}
       <button class="btn primary" id="resume">${running ? 'Resume' : 'Close'}</button>
     </div>`
@@ -1013,4 +1035,4 @@ requestAnimationFrame((t) => {
   last = t
   requestAnimationFrame(frame)
 })
-setupPWA(() => inRun() || online?.room?.status === 'playing')
+setupPWA(() => inRun() || (online?.room?.status === 'playing' && !online.watching))

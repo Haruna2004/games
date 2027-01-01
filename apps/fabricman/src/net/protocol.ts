@@ -3,6 +3,7 @@
 import type { Game, GameEvent, MothMode, Phase } from '../game/game'
 import type { BonusKind, Difficulty } from '../game/levels'
 import type { HoldMsg, HoldState } from '../../../../kit/shared/hold'
+import type { WatchState } from '../../../../kit/shared/watch'
 import type { Dir } from '../game/maze'
 
 export const ROOM_PATH = '/parties/fabric-room/' // + code, upgraded to a WebSocket
@@ -12,7 +13,7 @@ export const ELSEWHERE = 'Opened elsewhere' // close reason: the seat moved to a
 export type Seat = 0 | 1
 export type RoomStatus = 'waiting' | 'playing' | 'over'
 
-export interface RoomInfo extends HoldState {
+export interface RoomInfo extends HoldState, WatchState {
   code: string
   status: RoomStatus
   /** Who is in each seat right now. */
@@ -40,7 +41,7 @@ export type ClientMsg =
   | { t: 'ping'; at: number }
 
 export type ServerMsg =
-  | { t: 'room'; room: RoomInfo; you: Seat }
+  | { t: 'room'; room: RoomInfo; you: Seat | null; watch?: number } // you: null while watching
   | { t: 's'; snap: Snap }
   | { t: 'pong'; at: number; tick: number }
   | { t: 'error'; code: 'full'; message: string }

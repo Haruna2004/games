@@ -1,5 +1,5 @@
 // Pure group logic: who's in, what they're playing, who has won what.
-import { GAMES, isOnlineGame, type OnlineGameId } from '../kit/shared/games'
+import { isOnlineGame, type OnlineGameId } from '../kit/shared/games'
 import { GROUPS_MAX, GROUP_MAX, MEMBERS_MAX, cleanTitle, type GroupClientMsg, type GroupState, type Place } from '../kit/shared/group'
 import { cleanName, normalizeCode } from '../kit/shared/rooms'
 import { isInt, isStr, parseObject } from './limits'
@@ -62,10 +62,9 @@ export function arrive(d: GroupData, at: Place, others: Places, now: number) {
   d.playing = false
 }
 
-/** Moves the group to a game. False if a round is on, or there are too many people for it. */
+/** Moves the group to a game. False if a round is on. Whoever doesn't fit at the table watches. */
 export function pick(d: GroupData, game: OnlineGameId, places: Places, now: number): boolean {
   if (game !== d.game && isPlaying(d, places)) return false
-  if (places.size > GAMES[game].seats.max) return false
   if (game !== d.game) d.playing = false
   d.game = game
   d.pickedAt = now

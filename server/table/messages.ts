@@ -2,8 +2,9 @@
 import type { ClientMsg } from '../../kit/shared/table'
 import { isInt, isStr, parseObject, parseReact, parseReport } from '../limits'
 import { parseHold } from '../hold'
+import { WATCH_MAX } from '../../kit/shared/watch'
 
-export const maxConnections = (seats: number) => seats * 2 + 2 // everyone, plus reconnecting sockets
+export const maxConnections = (seats: number) => (seats + WATCH_MAX) * 2 + 2 // everyone, plus reconnecting sockets
 const MAX_PLY = 1_000_000
 
 export function parseClientMsg<A>(text: string, parseAction: (o: unknown) => A | null): ClientMsg<A> | null {

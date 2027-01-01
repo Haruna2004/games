@@ -12,10 +12,11 @@ export interface OnlineRoom {
   link: Link
   room: RoomState | null
   view: View | null // your side of the table; null before the first deal
-  you: Seat | null
+  you: Seat | null // null while watching
+  watch?: number // your number in the line
   error: string | null
   clockSkew: number // server now - local now, for the turn timer
-  lastReaction: { from: Seat; text: string; at: number } | null
+  lastReaction: { from: number; text: string; at: number } | null
   lastVoice: { from: number; clip: Uint8Array; at: number } | null
   start: () => void
   act: (a: Action) => void
@@ -34,6 +35,7 @@ export function useOnlineRoom(code: string | null, name: string, clientId: strin
   const [room, setRoom] = useState<RoomState | null>(null)
   const [view, setView] = useState<View | null>(null)
   const [you, setYou] = useState<Seat | null>(null)
+  const [watch, setWatch] = useState<number>()
   const [error, setError] = useState<string | null>(null)
   const [clockSkew, setSkew] = useState(0)
   const [lastReaction, setReaction] = useState<OnlineRoom['lastReaction']>(null)
@@ -76,6 +78,7 @@ export function useOnlineRoom(code: string | null, name: string, clientId: strin
         setRoom(m.room)
         setView(m.view)
         setYou(m.you)
+        setWatch(m.watch)
         setSkew(m.now - Date.now())
       } else if (m.t === 'react') {
         setReaction({ from: m.from, text: m.text, at: Date.now() })
@@ -101,6 +104,7 @@ export function useOnlineRoom(code: string | null, name: string, clientId: strin
     room,
     view,
     you,
+    watch,
     error,
     clockSkew,
     lastReaction,

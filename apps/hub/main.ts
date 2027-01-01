@@ -9,7 +9,7 @@ import { initAnalytics, track } from '@kit/lib/analytics'
 import { setupBeacon } from '@kit/lib/beacon'
 import { getProfile, updateProfile, type ThemePref } from '@kit/lib/profile'
 import { connectGroup, forgetGroup, gameUrl, groupLink, peekGroups, rememberGroup, rememberedGroup, savedGroups, type GroupConnection } from '@kit/net/group'
-import { GAMES, GAME_IDS, isOnlineGame, seatsLabel, type GameId, type GameInfo } from '@kit/shared/games'
+import { GAMES, GAME_IDS, isOnlineGame, seatsLabel, turnsLabel, type GameId, type GameInfo } from '@kit/shared/games'
 import { TITLE_MAX, cleanTitle, type GroupPeek, type GroupState } from '@kit/shared/group'
 import { CODE_LENGTH, NAME_MAX, cleanName, normalizeCode, randomCode } from '@kit/shared/rooms'
 import { h } from '@kit/lib/dom'
@@ -211,9 +211,8 @@ function blocked(game: GameId): string | null {
   if (!code || !isOnlineGame(game)) return null
   if (!group || !linked) return navigator.onLine ? 'Connecting…' : "You're offline"
   const now = inGame()
-  if (now === game) return seated(game) >= GAMES[game].seats.max ? 'Full right now' : null
+  if (now === game) return null
   if (now && group.playing) return `Friends are mid-game in ${GAMES[now].name}`
-  if (here() > GAMES[game].seats.max) return `Only ${seatsLabel(game)}`
   return null
 }
 
@@ -279,7 +278,7 @@ function renderFriends() {
       ))),
     h('div', { class: 'btn-row' },
       h('button', { class: `btn${here() < 2 ? ' is-primary' : ''}`, type: 'button', onclick: share }, 'Share link'),
-      now && !blocked(now) ? h('button', { class: 'btn is-primary', type: 'button', onclick: () => open(now) }, `Join ${GAMES[now].name}`) : null,
+      now && !blocked(now) ? h('button', { class: 'btn is-primary', type: 'button', onclick: () => open(now) }, seated(now) >= GAMES[now].seats.max ? 'Watch' : `Join ${GAMES[now].name}`) : null,
     ),
     kept
       ? h('div', { class: 'friends-foot' },
@@ -349,7 +348,8 @@ function render() {
   renderFriends()
   for (const [g, { el, note }] of patches) {
     const why = blocked(g)
-    note.textContent = why ?? ((GAMES[g] as GameInfo).solo && !code ? `Solo or ${seatsLabel(g)}` : seatsLabel(g))
+    const many = code && isOnlineGame(g) && here() > GAMES[g].seats.max
+    note.textContent = why ?? (many ? turnsLabel(g) : undefined) ?? ((GAMES[g] as GameInfo).solo && !code ? `Solo or ${seatsLabel(g)}` : seatsLabel(g))
     el.classList.toggle('is-off', !!why)
     el.setAttribute('aria-disabled', String(!!why))
   }

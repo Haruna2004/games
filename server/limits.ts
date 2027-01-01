@@ -86,7 +86,7 @@ export function parseReact(o: Record<string, unknown>): { t: 'react'; text: stri
   return text ? { t: 'react', text } : null
 }
 export function parseReport(o: Record<string, unknown>): { t: 'report'; seat: number; name: string; why: ReportReason } | null {
-  return isInt(o.seat, 0, 7) && isStr(o.name, 1) && isReason(o.why) ? { t: 'report', seat: o.seat, name: o.name, why: o.why } : null
+  return isInt(o.seat, 0, 99) && isStr(o.name, 1) && isReason(o.why) ? { t: 'report', seat: o.seat, name: o.name, why: o.why } : null
 }
 
 // Lobby messages (server/lobby.ts).

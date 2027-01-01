@@ -12,6 +12,7 @@ interface Props {
   say: (what: HoldSay) => void
   toast: (msg: string) => void
   noPause?: boolean
+  watching?: boolean // sees it, has no say in it
   onLeave: () => void
 }
 
@@ -25,7 +26,7 @@ export interface HoldUI {
   button: { label: string; off?: boolean; run: () => void } | null
 }
 
-export function useHold({ room, you, inGame, clockSkew, nameOf, say, toast, noPause, onLeave }: Props): HoldUI {
+export function useHold({ room, you, inGame, clockSkew, nameOf, say, toast, noPause, watching, onLeave }: Props): HoldUI {
   const playing = room?.status === 'playing' && !room.anonymous
   const hold = playing ? room.hold : null
   const ask = playing ? room.ask : null
@@ -51,6 +52,7 @@ export function useHold({ room, you, inGame, clockSkew, nameOf, say, toast, noPa
 
   const none: HoldUI = { stopped: false, paused: false, status: null, card: null, button: null }
   if (!playing) return none
+  if (watching) return { ...none, stopped: !!hold, paused: hold?.why === 'pause', status: hold && (hold.why === 'pause' ? 'Paused' : hold.why === 'slow' ? `${nameOf(hold.seat)} ran out of time` : `Waiting for ${nameOf(hold.seat)}…`) }
   const card = (title: string, text: string, buttons: ReactNode, more?: ReactNode) => (
     <div className="hold" role="alertdialog" aria-label={title}>
       <div className="hold-card linen-panel">

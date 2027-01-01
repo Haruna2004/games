@@ -1179,21 +1179,35 @@ const tests = {
     await shot(ada, 'fabricman-waiting')
     await ben.goto(`${BASE}/fabricman/?room=${code}`)
     await on()
-    // a third has no seat
+    // a third watches, and takes the loser's seat
     const cy = await player('Cy')
     await cy.goto(`${BASE}/fabricman/?room=${code}`)
-    await cy.getByText('already has two players').waitFor()
+    await cy.getByText("Watching. You're next").waitFor()
+    await ada.getByText('1 watching').waitFor()
+    await cy.waitForTimeout(3500)
+    await shot(cy, 'fabricman-watching')
+    await btn(ben, 'Pause and menu').click()
+    await btn(ben, 'Leave game').click()
+    await cy.waitForTimeout(1500)
+    await shot(cy, 'fabricman-watch-result')
+    await cy.getByRole('heading', { name: /^Ada.* wins$/ }).waitFor()
+    await btn(ada, 'Rematch').click()
+    await cy.getByText('Ready?').waitFor()
+    await cy.waitForTimeout(400)
+    await shot(cy, 'fabricman-seated')
   },
 
-  async 'three friends: Whot yes, Stitch Four no; late friend can join'() {
+  async 'three friends: a game for two takes turns; late friend can join'() {
     const [a, b, c] = await Promise.all([player('Cy'), player('Di'), player('Ed')])
     const code = await newGroup(a)
     await Promise.all([b.goto(`${BASE}/?room=${code}`), c.goto(`${BASE}/?room=${code}`)])
     await a.locator('.people li').nth(2).waitFor()
-    await a.getByText('Only 2 players').first().waitFor()
-    await a.locator('[data-game=stitchfour]').click({ force: true })
-    await a.waitForTimeout(500)
-    assert.equal(new URL(a.url()).pathname, '/')
+    await a.getByText('2 at a time, take turns').first().waitFor()
+    await a.locator('[data-game=stitchfour]').click()
+    await Promise.all([a, b, c].map((p) => at(p, 'stitchfour')))
+    await Promise.any([a, b, c].map((p) => p.getByText('Watching').waitFor()))
+    await Promise.all([a, b, c].map((p) => p.goto(`${BASE}/?room=${code}`)))
+    await a.getByText('Everyone here?').waitFor()
     await b.locator('[data-game=whot]').click()
     await Promise.all([a, b, c].map((p) => at(p, 'whot')))
     await Promise.any([a, b, c].map((p) => p.getByText('3 at the table').waitFor()))
@@ -1213,6 +1227,94 @@ const tests = {
     await d.waitForTimeout(1200)
     await btn(a, 'Menu').waitFor()
     assert.equal(await d.getByText('at the table').count(), 0)
+  },
+
+  async 'more friends than seats: they watch, chat, and take turns'() {
+    const all = await Promise.all(['Ada', 'Ben', 'Cora', 'Dayo', 'Efe', 'Femi'].map((n, i) => player(n, { dark: i === 5 })))
+    const code = Array.from({ length: 6 }, () => 'BCDFGHJKMNPQRTVWXY'[Math.floor(Math.random() * 18)]).join('')
+    const [ada, ben, , , efe, femi] = all
+    for (const p of all) {
+      await p.goto(`${BASE}/whot/?room=${code}`)
+      await p.getByText(/at the table|Waiting for|You're next|in line/).first().waitFor()
+    }
+    await efe.getByText("You're next").first().waitFor()
+    await femi.getByText('2nd in line').first().waitFor()
+    await ada.getByText('2 watching').waitFor()
+    await btn(ada, 'Deal cards').click()
+    await ada.locator('.market').waitFor()
+    await efe.waitForTimeout(900)
+    await Promise.all([shot(ada, 'watch-player'), shot(efe, 'watch-whot'), shot(femi, 'watch-whot-dark')])
+    // they see the table, but not one hand
+    assert.equal(await efe.locator('.card').count(), 1)
+    assert.equal(await efe.locator('.card.is-live').count(), 0)
+    // and can talk, though not over the players
+    await btn(efe, 'Chat').click()
+    assert.equal(await btn(efe, 'Record a voice note').count(), 0)
+    await btn(efe, 'Hurry up').click()
+    await ada.getByText('Efe: Hurry up').waitFor()
+    await shot(ada, 'watch-chat')
+    // someone walks out: whoever is next has the seat, and plays the next round
+    await btn(ben, 'Menu').click()
+    await btn(ben, 'All games', false).click()
+    await btn(ben, 'Leave game').click()
+    await efe.getByText("You're in the next round").waitFor()
+    await femi.getByText("You're next").first().waitFor()
+
+    // two seats: the winner stays, and everyone gets a turn
+    await ben.context().close()
+    all.splice(1, 1)
+    await Promise.all(all.map((p) => p.goto(`${BASE}/?room=${code}`)))
+    await ada.getByText('Everyone here?').waitFor()
+    await ada.locator('[data-game=tictactoe]').click()
+    await Promise.all(all.map((p) => at(p, 'tictactoe')))
+    await Promise.any(all.map((p) => btn(p, 'Start game').click()))
+    await Promise.any(all.map((p) => p.getByText('3rd in line').waitFor()))
+    await ada.waitForTimeout(500)
+    const line = (await Promise.all(all.map(async (p) => [(await p.locator('.watch-chip.is-me').allTextContents())[0] ?? '', p]))).sort((a, b) => a[0].localeCompare(b[0]))
+    const two = line.slice(0, 2).map((l) => l[1]) // no place in the line: they play
+    const third = line.at(-1)[1] // "You're next" sorts last
+    const name = await third.evaluate(() => JSON.parse(localStorage.getItem('games:profile')).name)
+    for (const i of [0, 3, 1, 4, 2]) {
+      const mover = await Promise.any(two.map((p) => p.locator('.ttt.is-live').waitFor().then(() => p)))
+      await mover.locator(`.ttt [data-i="${i}"]`).click()
+      await mover.waitForTimeout(250)
+    }
+    const winner = await Promise.any(two.map((p) => p.getByRole('heading', { name: 'You win!' }).waitFor().then(() => p)))
+    const loser = two.find((p) => p !== winner)
+    await loser.getByText(`${name} plays next. You're back in line.`).waitFor()
+    await winner.getByText(`${name} plays next`).waitFor()
+    await third.getByText("You're up next").waitFor()
+    assert.equal(await btn(loser, 'Play again').count(), 0)
+    await loser.waitForTimeout(500)
+    await Promise.all([shot(winner, 'watch-winner'), shot(loser, 'watch-loser'), shot(third, 'watch-result')])
+    await btn(winner, 'Play again').click()
+    await third.getByText("You're in", { exact: true }).waitFor()
+    await loser.locator('.watch-chip.is-me', { hasText: '3rd in line' }).waitFor()
+    await shot(loser, 'watch-board')
+  },
+
+  async 'Stitch Four: a third watches, the winner stays'() {
+    const all = await Promise.all(['Ada', 'Ben', 'Cora'].map((n) => player(n)))
+    const code = Array.from({ length: 6 }, () => 'BCDFGHJKMNPQRTVWXY'[Math.floor(Math.random() * 18)]).join('')
+    const [ada, ben, cora] = all
+    for (const p of all) {
+      await p.goto(`${BASE}/stitchfour/?room=${code}`)
+      await p.getByText(/Waiting|'s turn|Your turn/).first().waitFor()
+    }
+    await cora.locator('.watch-chip.is-me', { hasText: "You're next" }).waitFor()
+    await ada.getByText('1 watching').waitFor()
+    await shot(cora, 'watch-stitchfour')
+    // Ada walks out: Ben wins, Cora has the seat
+    await btn(ada, 'Menu').click()
+    await btn(ada, 'All games', false).click()
+    await btn(ada, 'Leave game').click()
+    await ben.getByRole('heading', { name: /^You win/ }).waitFor()
+    await cora.getByRole('heading', { name: 'Ben wins' }).waitFor()
+    await cora.waitForTimeout(500)
+    await shot(cora, 'watch-stitchfour-result')
+    await btn(ben, 'Rematch').click()
+    await Promise.any([ben, cora].map((p) => p.getByText('Your turn').first().waitFor()))
+    assert.equal(await cora.locator('.watch-chip').count(), 0)
   },
 
   async 'chat: your own phrases and emojis, in every game; a reported player goes quiet'() {

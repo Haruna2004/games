@@ -3,6 +3,7 @@
 import type { ReportReason } from './chat'
 import type { REASONS } from './events'
 import type { HoldMsg, HoldState } from './hold'
+import type { WatchState } from './watch'
 
 export type Seat = number // 0-based
 
@@ -82,7 +83,7 @@ export interface SeatInfo {
 }
 
 /** What everyone in the room may know. The game itself travels as each player's own view. */
-export interface RoomState extends HoldState {
+export interface RoomState extends HoldState, WatchState {
   code: string
   seats: (SeatInfo | null)[]
   cap: number // seats in use: 2 for matched rooms
@@ -107,9 +108,9 @@ export type ClientMsg<A> =
   | HoldMsg
 
 export type ServerMsg<V, A = unknown> =
-  | { t: 'state'; room: RoomState; view: V | null; you: Seat | null; now: number; seen?: number } // seen: your last action it includes (live games)
+  | { t: 'state'; room: RoomState; view: V | null; you: Seat | null; watch?: number; now: number; seen?: number } // seen: your last action it includes (live games)
   | { t: 'did'; seat: Seat; a: A }
-  | { t: 'react'; from: Seat; text: string }
+  | { t: 'react'; from: number; text: string } // a seat, or a watcher's number
   | { t: 'error'; code: 'full' | 'bad-msg'; message: string }
 
 export const REACTIONS = ['Hurry up', 'Nice one', 'Oops', 'Good game', 'Wahala!', '❤️', '😂', '😮', '🔥', '🙄'] as const

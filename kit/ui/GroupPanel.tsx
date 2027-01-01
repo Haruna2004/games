@@ -1,5 +1,5 @@
 // Who's in the group, their wins across every game, and what else they could play.
-import { GAMES, ONLINE_GAMES, seatsLabel, type OnlineGameId } from '../shared/games'
+import { GAMES, ONLINE_GAMES, turnsLabel, type OnlineGameId } from '../shared/games'
 import type { GroupLink } from '../net/useGroup'
 import './GroupPanel.css'
 
@@ -29,11 +29,11 @@ export function GroupPanel({ link, game, onPick }: { link: GroupLink; game: Onli
         {ONLINE_GAMES.filter((g) => g !== game).map((g) => {
           const tooMany = here > GAMES[g].seats.max
           return (
-            <button key={g} type="button" className="choice group-game" disabled={group.playing || tooMany} onClick={() => onPick(g)}>
+            <button key={g} type="button" className="choice group-game" disabled={group.playing} onClick={() => onPick(g)}>
               <img src={`/${g}/icon.svg`} width={38} height={38} alt="" />
               <span className="choice-text">
                 <span className="choice-label">{GAMES[g].name}</span>
-                {tooMany && <span className="choice-blurb">Only {seatsLabel(g)}</span>}
+                {tooMany && <span className="choice-blurb">{turnsLabel(g)}</span>}
               </span>
             </button>
           )

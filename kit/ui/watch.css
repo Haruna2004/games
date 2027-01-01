@@ -1,0 +1,22 @@
+.watch-chip {
+  flex: none;
+  color: var(--ink-3);
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.watch-chip.is-me {
+  display: grid;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: right;
+}
+.watch-chip small {
+  color: var(--ink-3);
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+}

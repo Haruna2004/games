@@ -24,7 +24,7 @@ const later = (f: () => void) => (FAKE_LAG ? setTimeout(f, FAKE_LAG) : f())
 export type NetStatus = 'connecting' | 'open' | 'closed'
 
 export interface OnlineHooks {
-  room(room: RoomInfo, you: Seat): void
+  room(room: RoomInfo): void
   event(e: GameEvent, mine: boolean): void
   error(code: string, message: string): void
   status(s: NetStatus): void
@@ -45,7 +45,10 @@ export class Online {
   readonly view = new Game()
   /** Our predicted copy of the game: only our own hero moves here. */
   private sim = new Game()
+  /** Your seat. While watching, the first one: nobody's hero is predicted. */
   you: Seat = 0
+  watching = false
+  watch: number | undefined // your number in the line
   room: RoomInfo | null = null
   status: NetStatus = 'connecting'
 
@@ -156,12 +159,15 @@ export class Online {
     }
     switch (m.t) {
       case 'room': {
-        const seatChanged = m.you !== this.you
-        this.you = m.you
+        const you = m.you ?? 0
+        const seatChanged = you !== this.you || this.watching !== (m.you === null)
+        this.you = you
+        this.watching = m.you === null
+        this.watch = m.watch
         this.room = m.room
-        this.view.redSeat = this.sim.redSeat = m.you
+        this.view.redSeat = this.sim.redSeat = you
         if (seatChanged) this.inputs = []
-        this.hooks.room(m.room, m.you)
+        this.hooks.room(m.room)
         break
       }
       case 'pong': {
@@ -183,7 +189,7 @@ export class Online {
 
   steer(d: Dir) {
     const p = this.sim.players[this.you]
-    if (!p || !this.sim.alive(p) || this.room?.hold) return
+    if (this.watching || !p || !this.sim.alive(p) || this.room?.hold) return
     p.hero.want = d
     this.inputs.push({ seq: ++this.seq, d, tick: this.tick + 1 })
     this.send({ t: 'dir', d, seq: this.seq })
@@ -223,7 +229,7 @@ export class Online {
     this.sim.spec = level(1, this.room?.difficulty ?? 'relaxed')
     for (const e of s.ev) {
       // our own pellets already clicked when we predicted them
-      const mine = 'who' in e && e.who === this.you
+      const mine = !this.watching && 'who' in e && e.who === this.you
       if (e.type === 'pellet' && mine) continue
       this.hooks.event(e, mine)
     }
@@ -234,6 +240,11 @@ export class Online {
   private reconcile(s: Snap, first: boolean) {
     const me = s.heroes[this.you]
     if (!me) return
+    if (this.watching) {
+      applyHero(this.sim, this.you, me)
+      this.tick = s.tick
+      return
+    }
     const ack = me[13]
     this.inputs = this.inputs.filter((i) => i.seq > ack)
     if (this.room?.hold) {
@@ -297,7 +308,7 @@ export class Online {
     const target = Math.floor(exact)
     const h = this.sim.players[this.you].hero
     if (target - this.tick > 30) this.tick = target - 1 // came back from the background
-    while (this.tick < target && !this.room?.hold) {
+    while (this.tick < target && !this.room?.hold && !this.watching) {
       this.tick++
       for (const i of this.inputs) if (i.tick === this.tick) h.want = i.d
       this.prev = { x: h.x, y: h.y }
@@ -342,7 +353,7 @@ export class Online {
     })
     v.players.forEach((p, i) => {
       const hero = p.hero
-      if (i === this.you && this.sim.alive(this.sim.players[i]) && s.phase === 2) {
+      if (i === this.you && !this.watching && this.sim.alive(this.sim.players[i]) && s.phase === 2) {
         const d = this.drawn()
         hero.x = hero.px = d.x
         hero.y = hero.py = d.y
@@ -354,9 +365,10 @@ export class Online {
       }
       // the rival (and ourselves while unravelling or between rounds)
       const ha = a.s.heroes[i]
-      const hb = (i === this.you ? s : b.s).heroes[i]
+      const own = i === this.you && !this.watching
+      const hb = (own ? s : b.s).heroes[i]
       if (!ha || !hb) return
-      const src = i === this.you ? { x: hb[0], y: hb[1] } : { x: lerp(ha[0], hb[0], true), y: lerp(ha[1], hb[1]) }
+      const src = own ? { x: hb[0], y: hb[1] } : { x: lerp(ha[0], hb[0], true), y: lerp(ha[1], hb[1]) }
       hero.x = hero.px = src.x
       hero.y = hero.py = src.y
       hero.dir = hb[2] as Dir

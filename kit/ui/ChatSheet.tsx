@@ -13,7 +13,7 @@ interface Props {
   cooling: boolean
   people: Person[]
   onSend: (text: string) => void
-  onVoice: (clip: Uint8Array<ArrayBuffer>) => void
+  onVoice?: (clip: Uint8Array<ArrayBuffer>) => void // left out while watching
   isMuted: (p: Person) => boolean
   onMute: (p: Person, on: boolean) => void
   onReport: (p: Person, why: ReportReason) => void
@@ -40,7 +40,7 @@ export function ChatSheet({ defaults, cooling, people, onSend, onVoice, isMuted,
         onClose={onClose}
       />
     )
-  if (page === 'voice')
+  if (page === 'voice' && onVoice)
     return (
       <Sheet title="Voice note" onClose={onClose} compact>
         <VoiceRecorder onSend={onVoice} onCancel={(why = '') => (setProblem(why), setPage('send'))} />
@@ -91,7 +91,7 @@ export function ChatSheet({ defaults, cooling, people, onSend, onVoice, isMuted,
           </button>
         ))}
       </div>
-      {canRecord() && (
+      {onVoice && canRecord() && (
         <button type="button" className="btn voice-start" disabled={cooling} onClick={() => setPage('voice')} data-silent>
           <MicIcon /> Record a voice note
         </button>

@@ -27,6 +27,7 @@ import { Menu } from './Menu'
 import { useChat } from '../net/useChat'
 import { ChatButton, RoomTag } from '../ui/ChatButton'
 import { ChatSheet } from '../ui/ChatSheet'
+import { isWatcher, useWatch } from '../ui/useWatch'
 import { NameLabel, ReactionBubble } from './NameLabel'
 import { openSession } from './session'
 import { TurnStatus } from './TurnStatus'
@@ -113,7 +114,9 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
     // --- online game
     const online = useTableRoom<S, A, V>(TABLE_PARTIES[def.id as TableGameId], isOnline ? code : null, settings.name, settings.clientId, rules)
     const room = online.room
-    const you: Seat = isOnline ? (online.you ?? 0) : 0
+    const watching = isOnline && !!room && online.you === null
+    // watching: the table is seen from the first seat that's taken
+    const you: Seat = watching ? Math.max(0, room!.seats.findIndex(Boolean)) : isOnline ? (online.you ?? 0) : 0
     const isMatched = isOnline && (room ? room.anonymous : matched) // server-assigned names, no renames
     // names outlive their seats, so "Ada wins" still reads right after Ada leaves
     const [seatNames, setSeatNames] = useState<string[]>([])
@@ -142,13 +145,20 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
 
     const result = view?.result ?? null
     const over = !!result
-    const me: Seat | null = mode === 'local' ? null : you
+    const me: Seat | null = mode === 'local' || watching ? null : you
     const alone = mode === 'bot' && (!def.bots || (!!def.alone && settings.players.bot === 1))
     const plain = alone || !!def.together // nobody beats anybody
     const gameKey = isOnline ? `o:${code}:${room?.round ?? 0}` : `l:${round}`
-    const inGame = !!view && view.active[you]
+    const inGame = !watching && !!view && view.active[you]
     const nameOf = (s: Seat) =>
       mode === 'local' ? names[s] : s === me ? 'You' : mode === 'bot' ? def.bots![s - 1] : (room?.seats[s]?.name ?? seatNames[s] ?? 'Someone')
+
+    // seats can change hands while the result is still up, so it goes by who sat there during the round
+    const sat = useRef<{ round: number; me: Seat | null; names: string[] } | null>(null)
+    if (isOnline && room?.status === 'playing') sat.current = { round: room.round, me, names: room.seats.map((s, i) => s?.name ?? sat.current?.names[i] ?? '') }
+    const then = isOnline && over && sat.current?.round === room?.round ? sat.current : null
+    const wasMe = then ? then.me : me
+    const wasName = (s: Seat) => (then ? (s === then.me ? 'You' : then.names[s] || 'Someone') : nameOf(s))
 
     // --- the computers move
     useEffect(() => {
@@ -216,7 +226,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
     const playMode = alone ? 'solo' : mode
     const gameLevel = mode === 'bot' && !alone && def.levels ? { level } : {}
     const started = useRef<{ key: string; at: number } | null>(null)
-    const reporter = !isOnline || view?.active.indexOf(true) === you
+    const reporter = !isOnline || (!watching && view?.active.indexOf(true) === you)
     const startKey = view && !over && reporter && (isOnline ? view.ply === 0 : view.ply > 0) ? gameKey : null
     useEffect(() => {
       if (!startKey || started.current?.key === startKey) return
@@ -236,14 +246,14 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
         track('game_end', {
           mode: playMode,
           ...gameLevel,
-          outcome: plain ? 'done' : w === null ? 'draw' : mode === 'local' ? (['p1', 'p2', 'p3', 'p4'] as const)[w] : w === me ? 'win' : 'loss',
+          outcome: plain ? 'done' : w === null ? 'draw' : mode === 'local' ? (['p1', 'p2', 'p3', 'p4'] as const)[w] : w === wasMe ? 'win' : 'loss',
           reason: result.reason,
           moves: view.ply,
           durationSec: (Date.now() - started.current.at) / 1000,
         })
-      setTimeout(() => playOutcome(w, def.together ? null : me, plain), 350)
-      if (mode === 'local' || plain || (isOnline && !inGame && w !== me)) return
-      recordResult(mode === 'bot' ? 'bot' : 'online', w === null ? 'draw' : w === me ? 'win' : 'loss', def.levels ? level : 'medium')
+      setTimeout(() => playOutcome(w, def.together ? null : wasMe, plain), 350)
+      if (mode === 'local' || watching || plain || (isOnline && !inGame && w !== wasMe)) return
+      recordResult(mode === 'bot' ? 'bot' : 'online', w === null ? 'draw' : w === wasMe ? 'win' : 'loss', def.levels ? level : 'medium')
       // only depends on the game ending
     }, [overKey])
 
@@ -273,6 +283,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
       say: online.hold,
       toast: showToast,
       noPause: rules.noPause || !inGame,
+      watching,
       onLeave: () => goHome(),
     })
 
@@ -423,7 +434,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
       guard(
         () => {
           if (!friends) exitOnline()
-          else if (inProgress) online.leave()
+          else if (inProgress || watching) online.leave()
           close()
           setTimeout(() => location.assign(friends ? `/?room=${code}` : '/'), 60) // let the goodbye reach the server
         },
@@ -464,7 +475,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
     // --- your turn
     const coverKey = `${gameKey}:${view?.seat}`
     const covered = !!def.secret && mode === 'local' && !over && shownTo !== coverKey
-    const yourTurn = !!view && !over && !pending && (rules.live ? view.seat === null || view.active[view.seat] : view.turn === view.seat && view.active[view.seat])
+    const yourTurn = !watching && !!view && !over && !pending && (rules.live ? view.seat === null || view.active[view.seat] : view.turn === view.seat && view.active[view.seat])
     const canAct = yourTurn && !covered && (!isOnline || (room?.status === 'playing' && online.link === 'open' && !hold.stopped))
 
     const act = (a: A, seat?: Seat) => {
@@ -499,8 +510,9 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
     }, [room?.status])
 
     // --- reactions
-    const here = (room?.seats ?? []).flatMap((s, seat) => (s && seat !== you ? [{ seat, name: s.name }] : []))
-    const chat = useChat(online, room?.code ?? null, isMatched, you, here, say)
+    const here = (room?.seats ?? []).flatMap((s, seat) => (s && seat !== online.you ? [{ seat, name: s.name }] : []))
+    const watch = useWatch(isOnline ? room : null, online.you, online.watch, !!room?.ready[you], showToast)
+    const chat = useChat(online, room?.code ?? null, isMatched, watching ? (online.watch ?? null) : you, [...here, ...watch.people], (seat, text) => (isWatcher(seat) ? showToast(`${watch.nameOf(seat)}: ${text}`) : say(seat, text)))
 
     // --- status line
     let statusText = ''
@@ -518,7 +530,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
     else if (result) {
       const w = result.winner
       statusSeat = w
-      statusText = result.reason === 'stopped' ? 'Game ended' : plain ? def.finish!(view!, showToast).title : w === null ? 'Draw' : w === me ? 'You win!' : `${nameOf(w)} wins!`
+      statusText = result.reason === 'stopped' ? 'Game ended' : plain ? def.finish!(view!, showToast).title : w === null ? 'Draw' : w === wasMe ? 'You win!' : `${wasName(w)} wins!`
     } else if (isOnline && online.link !== 'open') statusText = 'Reconnecting…'
     else if (hold.status) statusText = hold.status
     else if (view) {
@@ -568,12 +580,12 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
           </div>
         )
       })
-    const myTag = view && (inGame || !isOnline) && room?.status !== 'waiting' ? def.tag(view, viewer) : 'You'
+    const myTag = watching && !(view?.active[viewer] && room?.status !== 'waiting') ? (room?.status === 'waiting' ? 'Ready' : 'Next round') : view && (inGame || watching || !isOnline) && room?.status !== 'waiting' ? def.tag(view, viewer) : 'You'
     const myLabel =
       mode === 'local'
         ? label(viewer, 'left', names[viewer], myTag, { onClick: () => setSheet({ id: 'rename', who: viewer }), hint: 'Rename' })
-        : isMatched
-          ? label(viewer, 'left', room?.seats[you]?.name ?? '…', myTag, {})
+        : isMatched || watching
+          ? label(viewer, 'left', room?.seats[you]?.name ?? '…', watching && room?.seats[you]?.connected === false ? 'Away' : myTag, {})
           : label(viewer, 'left', settings.name, myTag, { onClick: () => setSheet({ id: 'rename', who: 'me' }), hint: 'Change name' })
 
     const chip = def.modes?.[mode]?.label ?? (alone ? 'Alone' : mode === 'bot' ? 'vs Computer' : mode === 'local' ? 'Pass & play' : '')
@@ -584,7 +596,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
       const w = result.winner
       const stopped = result.reason === 'stopped'
       const end = stopped ? { title: 'Game ended', text: 'Nobody won this one', button: undefined } : plain ? def.finish!(view, showToast) : null
-      const why = end ? end.text : def.reason(view, nameOf)
+      const why = end ? end.text : def.reason(view, wasName)
       const totals = alone ? undefined : def.totals?.(view)
       const wins = isOnline && !isMatched && !def.together ? room?.wins : undefined
       const ready = room?.ready ?? []
@@ -596,13 +608,13 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
         freshGame()
       }
       const wants = room?.seats.findIndex((s, i) => s && i !== you && ready[i]) ?? -1
-      const sub = !isOnline ? why : !others ? (isMatched ? 'Your opponent left' : 'Everyone else left the room') : asked ? 'Waiting for the others…' : wants >= 0 ? `${nameOf(wants)} wants another` : why || 'Another round?'
+      const sub = !isOnline ? why : watch.next ?? (!others ? (isMatched ? 'Your opponent left' : 'Everyone else left the room') : asked ? 'Waiting for the others…' : wants >= 0 ? `${nameOf(wants)} wants another` : why || 'Another round?')
       const playAgain = { label: asked ? 'Waiting…' : (end?.button?.label ?? 'Play again'), off: isOnline && (asked || !others), run: isOnline ? again : (end?.button?.run ?? (() => newRound())) }
       const [first, second] = !isOnline
         ? [playAgain, oneMode ? { label: 'All games', off: false, run: () => goHome() } : mode === 'bot' && !def.bots ? { label: 'Play together', off: false, run: () => setSheet({ id: 'online' }) } : mode === 'bot' ? { label: def.levels && !def.alone ? 'Difficulty' : 'Players', off: false, run: () => setSheet({ id: 'difficulty' }) } : { label: 'Change mode', off: false, run: () => setSheet({ id: 'mode' }) }]
         : isMatched
           ? [{ label: 'Find another player', off: false, run: () => findAnother() }, { ...playAgain, label: asked ? 'Waiting…' : 'Rematch' }]
-          : [playAgain, { label: 'Leave', off: false, run: () => switchMode(HOME) }]
+          : [watching || watch.out ? null : playAgain, { label: 'Leave', off: false, run: () => switchMode(HOME) }]
       card = (
         <motion.div
           key="result"
@@ -615,14 +627,14 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
         >
           {isOnline && <div className="result-mine is-left">{bubbleOf(you)}</div>}
           <div className="result-text">
-            <h2 className="result-title">{end ? end.title : w === null ? "It's a draw" : w === me ? 'You win!' : `${nameOf(w)} wins!`}</h2>
+            <h2 className="result-title">{end ? end.title : w === null ? "It's a draw" : w === wasMe ? 'You win!' : `${wasName(w)} wins!`}</h2>
             {sub && <p className="result-sub">{sub}</p>}
           </div>
           {(totals || (wins && result.winner !== null)) && (
             <ul className="totals" aria-label={totals ? 'Scores' : 'Games won'}>
               {(totals ?? seats.filter((s) => room?.seats[s]).map((seat) => ({ seat, n: wins![seat] }))).map(({ seat, n }) => (
                 <li key={seat} className={seat === w ? 'is-winner' : undefined}>
-                  <span>{nameOf(seat)}</span> <strong>{n}</strong>
+                  <span>{totals ? wasName(seat) : nameOf(seat)}</span> <strong>{n}</strong>
                   {(!totals || wins) && <small>{totals ? (wins![seat] === 1 ? '1 win' : `${wins![seat]} wins`) : n === 1 ? 'win' : 'wins'}</small>}
                 </li>
               ))}
@@ -632,9 +644,11 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
             <button type="button" className="btn" onClick={second.run} disabled={second.off}>
               {second.label}
             </button>
-            <button type="button" className="btn is-primary" onClick={first.run} disabled={first.off}>
-              {first.label}
-            </button>
+            {first && (
+              <button type="button" className="btn is-primary" onClick={first.run} disabled={first.off}>
+                {first.label}
+              </button>
+            )}
             {isOnline && <ChatButton disabled={!room || !chat.people.length} onClick={() => setSheet({ id: 'reactions' })} />}
           </div>
           {friends && (
@@ -655,7 +669,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
           <span>Tap when you're ready</span>
         </button>
       )
-    else if (isOnline && room?.status === 'playing' && !inGame)
+    else if (isOnline && room?.status === 'playing' && !inGame && !watching)
       cover = (
         <div className="cover linen-panel">
           <strong>You're in the next round</strong>
@@ -704,7 +718,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
         overlay = <MatchedWaiting key={code} onFindAnother={findAnother} />
       } else if (room.status === 'waiting' && code) {
         const here = room.seats.filter((s) => s?.connected).length
-        const host = room.host === you
+        const host = !watching && room.host === you
         overlay = (
           <>
             <p className="overlay-kicker">{here < 2 ? 'Waiting for friends' : `${here} at the table`}</p>
@@ -792,6 +806,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
                   Update ready
                 </button>
               )}
+              {watch.chip}
               {isOnline && !card && <ChatButton disabled={!room || !chat.people.length} onClick={() => setSheet({ id: 'reactions' })} />}
             </div>
           </div>
@@ -900,7 +915,7 @@ export function tableGame<S extends TableState, A, V extends TableView>(def: Tab
               }}
             />
           )}
-          {sheet?.id === 'reactions' && <ChatSheet key="reactions" defaults={REACTIONS} cooling={chat.cooling} people={chat.people} onSend={(t) => chat.send(t) && close()} onVoice={(c) => (chat.sendVoice(c), close())} isMuted={chat.isMuted} onMute={chat.setMute} onReport={chat.report} onClose={close} />}
+          {sheet?.id === 'reactions' && <ChatSheet key="reactions" defaults={REACTIONS} cooling={chat.cooling} people={chat.people} onSend={(t) => chat.send(t) && close()} onVoice={watching ? undefined : (c) => (chat.sendVoice(c), close())} isMuted={chat.isMuted} onMute={chat.setMute} onReport={chat.report} onClose={close} />}
         </AnimatePresence>
 
         <motion.div

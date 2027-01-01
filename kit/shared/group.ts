@@ -3,8 +3,8 @@
 import type { OnlineGameId } from './games'
 
 export const GROUP_PARTY = 'group' // kebab-case of the Group binding
-export const GROUP_MAX = 8 // here at once
-export const MEMBERS_MAX = 12 // remembered, here or not
+export const GROUP_MAX = 30 // here at once
+export const MEMBERS_MAX = 40 // remembered, here or not
 export const TITLE_MAX = 24
 export const GROUPS_MAX = 12 // kept in one person's list
 

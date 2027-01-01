@@ -83,10 +83,9 @@ describe('switching games', () => {
     expect(pick(d, 'stitchfour', at('hub', 'hub'), T)).toBe(true)
     expect(d.playing).toBe(false)
   })
-  it('too many people for the game', () => {
+  it('more people than seats is fine: they take turns', () => {
     const d = group(3)
-    expect(pick(d, 'stitchfour', at('hub', 'hub', 'hub'), T)).toBe(false)
-    expect(pick(d, 'whot', at('hub', 'hub', 'hub'), T)).toBe(true)
+    expect(pick(d, 'stitchfour', at('hub', 'hub', 'hub'), T)).toBe(true)
   })
   it('wins add up across games; late news from the last game does not mark the new one busy', () => {
     const d = group(2)

@@ -117,8 +117,11 @@ body.hub {
   min-width: 84px;
 }
 .people {
+  max-height: min(43dvh, 315px); /* a big group scrolls, and half a row says so */
   margin: 0;
   padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
 }
 .people li {
